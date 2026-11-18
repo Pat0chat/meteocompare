@@ -303,6 +303,8 @@ internal class BiasRefreshWorker(
         val cityRepo = entry.cityRepository()
         val fetchObs = entry.fetchBiasObservationsUseCase()
         val bootstrapHistory = entry.bootstrapBiasHistoryUseCase()
+        val biasRepo = entry.biasSampleRepository()
+        val calibrationPoints = entry.calibrationPointRepository()
 
         // Snapshot one-shot des favorites + modèles activés — pas besoin
         // d'écouter les Flow (le worker ne vit que le temps d'un cycle).
@@ -346,19 +348,33 @@ internal class BiasRefreshWorker(
                     BiasRefreshScheduler.PER_CITY_OPERATION_TIMEOUT_MS
                 ) {
                     runSuspendCatching {
+                        val calibration = calibrationPoints.resolve(city)
+                        // New reference: the old history is wiped and rebuilt in
+                        // full, never completed day by day.
+                        if (calibration.changed) {
+                            biasRepo.deleteCity(city.id)
+                            calibrationPoints.begin(city, calibration.point)
+                        }
+                        // Forecasts and references are read where the reference is measured.
+                        val site = calibration.point.site(city)
                         val bootstrap = if (enabledModels.isEmpty()) {
                             null
                         } else {
                             bootstrapHistory(
-                                city = city,
+                                city = site,
                                 models = enabledModels,
-                                requestedDays = BiasRefreshScheduler.historyLookbackDays(isManual)
+                                requestedDays = BiasRefreshScheduler.historyLookbackDays(
+                                    isManual || calibration.changed
+                                )
                             )
                         }
                         if (bootstrap != null && !bootstrap.hasUsableData) {
                             error("Previous Runs returned no usable J+1…J+7 sample for city=${city.id}")
                         }
-                        val referenceDays = fetchObs(city)
+                        val referenceDays = fetchObs(site, station = calibration.point.station)
+                        // Committed only once rebuilt: a failure is replayed in
+                        // full at the next cycle.
+                        if (calibration.changed) calibrationPoints.commit(city, calibration.point)
                         if (BuildConfig.DEBUG) {
                             if (bootstrap != null) {
                                 Log.d(

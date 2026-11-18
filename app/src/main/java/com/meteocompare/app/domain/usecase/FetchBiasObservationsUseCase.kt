@@ -2,8 +2,11 @@ package com.meteocompare.app.domain.usecase
 
 import com.meteocompare.app.core.util.apiTimezoneOrAuto
 import com.meteocompare.app.core.util.localDateIn
+import com.meteocompare.app.core.util.resolveZoneOrUtc
+import com.meteocompare.app.core.util.validZoneOrNull
 import com.meteocompare.app.data.remote.ClimateArchiveApi
 import com.meteocompare.app.data.repository.HistoricalWeatherRepository
+import com.meteocompare.app.data.repository.StationTmaxSource
 import com.meteocompare.app.domain.model.HistoricalRequestGate
 import com.meteocompare.app.domain.model.StorageWriteGate
 import com.meteocompare.app.domain.model.storageWrites
@@ -12,6 +15,7 @@ import com.meteocompare.app.di.IoDispatcher
 import com.meteocompare.app.domain.model.BiasVariable
 import com.meteocompare.app.domain.model.City
 import com.meteocompare.app.domain.model.ForecastPhysicalLimits
+import com.meteocompare.app.domain.model.MetarStation
 import com.meteocompare.app.domain.repository.BiasSampleRepository
 import com.meteocompare.app.domain.repository.ObservationBiasRecord
 import java.time.Clock
@@ -26,6 +30,18 @@ import kotlinx.coroutines.withContext
  * Récupère les données historiques de référence manquantes pour une ville et les
  * enregistre dans le repo de biais. La référence Open-Meteo est une réanalyse
  * (observations assimilées + modélisation), pas une mesure de station au point exact.
+ *
+ * ## Station reference
+ *
+ * With a calibration station, Tmax comes from its METAR reports: against
+ * stations the reanalysis is about 0.5 °C too cold for Tmax, and correcting
+ * towards it made D+1 Tmax worse (see `scripts/backtest/results`). A day
+ * without enough reports stays without Tmax: it is never filled from the
+ * reanalysis, so two references are never mixed in the same window.
+ *
+ * Rain and max wind stay on the reanalysis, read at the station's
+ * coordinates: METAR outside the US do not report rain, and an airport
+ * anemometer, more exposed, would inflate the wind shown in town.
  *
  * ## Stratégie delta
  *
@@ -68,6 +84,7 @@ import kotlinx.coroutines.withContext
 @Singleton
 class FetchBiasObservationsUseCase @Inject constructor(
     private val archiveApi: ClimateArchiveApi,
+    private val stationTmaxSource: StationTmaxSource,
     private val biasRepository: BiasSampleRepository,
     @param:IoDispatcher private val io: CoroutineDispatcher,
     private val history: Lazy<HistoricalWeatherRepository>,
@@ -77,17 +94,21 @@ class FetchBiasObservationsUseCase @Inject constructor(
     /**
      * @param city ville pour laquelle fetcher.
      * @param today utile pour tests : la date de référence "aujourd'hui".
+     * @param station calibration station; [city] must then carry its coordinates
+     *   (see [com.meteocompare.app.domain.model.CalibrationPoint.site]).
      * @return nombre de jours effectivement enregistrés (0 si rien à fetcher).
      */
     suspend operator fun invoke(
         city: City,
-        today: LocalDate = clock.instant().localDateIn(city.timezone)
+        today: LocalDate = clock.instant().localDateIn(city.timezone),
+        station: MetarStation? = null
     ): Int = withContext(io) {
         val storageTicket = storageWrites.ticket(city.id)
-        HistoricalRequestGate.archive(city.id) { fetchLocked(city, today, storageTicket) }
+        HistoricalRequestGate.archive(city.id) { fetchLocked(city, today, storageTicket, station) }
     }
 
-    private suspend fun fetchLocked(city: City, today: LocalDate, storageTicket: StorageWriteGate.Ticket): Int {
+    private suspend fun fetchLocked(city: City, today: LocalDate, storageTicket: StorageWriteGate.Ticket,
+                                    station: MetarStation?): Int {
         val end = today.minusDays(1)
         var earliestMissing = biasRepository.earliestMissingReferenceDate(
             cityId = city.id,
@@ -97,7 +118,9 @@ class FetchBiasObservationsUseCase @Inject constructor(
         // Reuse the full historical archive already downloaded by the popup. This
         // is the calibration writer, not a browsing side effect. Do not copy rows
         // that are already valid in Room or touch provisional model estimates.
-        val local = history.get().cachedCalibrationReferences(city,
+        // That archive is the reanalysis at the city itself: never copied into a
+        // station-based history.
+        val local = if (station != null) emptyList() else history.get().cachedCalibrationReferences(city,
             maxOf(earliestMissing, end.minusDays((MAX_BOOTSTRAP_DAYS - 1).toLong())), end)
         val covered = local.map { it.targetDate }.toMutableSet()
         if (local.isNotEmpty()) {
@@ -125,6 +148,11 @@ class FetchBiasObservationsUseCase @Inject constructor(
         val tempMax = response.daily.tempMax
         val precipSum = response.daily.precipSum
         val windMax = response.daily.windSpeedMax
+        // Archive unreachable: the days stay without Tmax and are requested again at the next cycle.
+        val stationTmax = station?.let {
+            val zone = validZoneOrNull(city.timezone) ?: resolveZoneOrUtc(response.timezone)
+            stationTmaxSource.dailyTmax(it.icao, cappedStart, end, zone).orEmpty()
+        }
 
         // Chaque série est lue indépendamment. Toutes les lignes sont ensuite
         // persistées en une transaction Room pour éviter 30 × 3 transactions.
@@ -138,7 +166,9 @@ class FetchBiasObservationsUseCase @Inject constructor(
             if (date < cappedStart || date > end) continue
             var recordedForDate = false
 
-            ForecastPhysicalLimits.temperature(tempMax.getOrNull(i))?.let { value ->
+            ForecastPhysicalLimits.temperature(
+                if (stationTmax != null) stationTmax[date] else tempMax.getOrNull(i)
+            )?.let { value ->
                 records += ObservationBiasRecord(
                     city.id, BiasVariable.TEMPERATURE, date, value, fetchedAt
                 )

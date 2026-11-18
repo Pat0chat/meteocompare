@@ -5,6 +5,7 @@
     <string name="history_reference">Historical reference</string>
     <string name="history_provisional">Provisional recent model estimate</string>
     <string name="history_calibration">Calibration reference</string>
+    <string name="history_station">Station measurement</string>
     <string name="history_missing">Data unavailable</string>
     <string name="history_reference_explanation">Estimated reference, not a station measurement. Provisional estimates are excluded from errors.</string>
     <string name="history_load">Load / refresh</string>

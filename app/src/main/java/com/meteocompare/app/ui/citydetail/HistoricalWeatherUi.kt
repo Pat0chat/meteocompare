@@ -74,6 +74,7 @@ private fun historySource(source: HistoricalSource?): String = stringResource(wh
     HistoricalSource.ARCHIVE_REFERENCE -> R.string.history_reference
     HistoricalSource.RECENT_MODEL_ESTIMATE -> R.string.history_provisional
     HistoricalSource.CALIBRATION_REFERENCE -> R.string.history_calibration
+    HistoricalSource.STATION_OBSERVATION -> R.string.history_station
     null -> R.string.history_missing
 })
 
@@ -290,7 +291,8 @@ internal fun HistoricalVerificationDialog(state: HistoryUiState, onDismiss: () -
                                                 HistoryValue(stringResource(R.string.history_predicted), fmt(metric, pair?.forecast), Modifier.weight(1f), metric.accent())
                                                 HistoryValue(stringResource(R.string.history_reference_short), fmt(metric, pair?.takeIf { it.error != null }?.reference), Modifier.weight(1f))
                                             }
-                                            pair?.referenceSource?.let { Text(historySource(it), style = MaterialTheme.typography.labelSmall,
+                                            pair?.referenceSource?.let { Text(historySource(it) + (report?.referenceStation
+                                                ?.takeIf { _ -> it == HistoricalSource.STATION_OBSERVATION }?.let { id -> " · $id" } ?: ""), style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant) }
                                         }
                                     }

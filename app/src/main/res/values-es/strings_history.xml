@@ -5,6 +5,7 @@
     <string name="history_reference">Referencia histórica</string>
     <string name="history_provisional">Estimación reciente provisional</string>
     <string name="history_calibration">Referencia de calibración</string>
+    <string name="history_station">Medición de estación</string>
     <string name="history_missing">Datos no disponibles</string>
     <string name="history_reference_explanation">Referencia estimada, no una medición de estación. Las estimaciones provisionales no se usan para calcular errores.</string>
     <string name="history_load">Cargar / actualizar</string>

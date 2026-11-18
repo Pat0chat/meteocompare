@@ -48,6 +48,7 @@ class HistoricalWeatherRepository @Inject constructor(
     private val biasDao: BiasSampleDao,
     private val evolutionDao: ForecastEvolutionDao,
     private val bootstrap: BootstrapBiasHistoryUseCase,
+    private val calibrationPoints: CalibrationPointRepository,
     private val networkMonitor: com.meteocompare.app.core.network.NetworkMonitor,
     private val clock: Clock,
     private val json: Json,
@@ -219,7 +220,8 @@ class HistoricalWeatherRepository @Inject constructor(
         val current = today(city)
         val count = days.coerceIn(1, 30)
         val dates = (count downTo 1).map { current.minusDays(it.toLong()) }
-        val forecastCells = bootstrap.fillMissing(city, models, current, dates) {
+        // Same place as the calibration worker: a station-based history never gets city-point forecasts.
+        val forecastCells = bootstrap.fillMissing(calibrationPoints.stored(city).site(city), models, current, dates) {
             val zone = resolveZoneOrUtc(city.timezone)
             biasDao.historyForecastsAllLeads(city.id, dates.first().toEpochDay(), dates.last().toEpochDay())
                 .mapNotNull { row ->
@@ -270,7 +272,7 @@ class HistoricalWeatherRepository @Inject constructor(
     internal data class ReferenceValue(val value: Double, val source: HistoricalSource, val fetchedAt: Long?)
     internal data class ReportContext(val city: City, val date: LocalDate, val current: LocalDate,
         val reference: HistoricalDay?, val references: Map<Pair<Long, String>, ReferenceValue>,
-        val snapshots: List<HistoricalSnapshot>, val zone: java.time.ZoneId)
+        val snapshots: List<HistoricalSnapshot>, val zone: java.time.ZoneId, val station: String? = null)
 
     /** Local common input for the lifetime of a popup; lead changes do not reload snapshots or references. */
     internal suspend fun prepareReport(city: City, date: LocalDate, reference: HistoricalDay?): ReportContext = withContext(io) {
@@ -279,11 +281,15 @@ class HistoricalWeatherRepository @Inject constructor(
         if (historyLocationExcluded(city.id) || date >= current) return@withContext ReportContext(city, date, current, null, emptyMap(), emptyList(), zone)
         val first = current.minusDays(30).toEpochDay(); val last = current.minusDays(1).toEpochDay()
         val refs = mutableMapOf<Pair<Long, String>, ReferenceValue>()
+        val station = calibrationPoints.stored(city).station
         for (row in biasDao.historyReferences(city.id, first, last)) {
-            validateHistoryValue(row.variable, row.value)?.let { refs[row.targetDateEpochDay to row.variable] = ReferenceValue(it, HistoricalSource.CALIBRATION_REFERENCE, row.fetchedAtEpochMs) }
+            val source = if (station != null && row.variable == BiasVariable.TEMPERATURE.name) HistoricalSource.STATION_OBSERVATION
+                else HistoricalSource.CALIBRATION_REFERENCE
+            validateHistoryValue(row.variable, row.value)?.let { refs[row.targetDateEpochDay to row.variable] = ReferenceValue(it, source, row.fetchedAtEpochMs) }
         }
         // Match the existing precedence: historical archive over calibration, never a provisional estimate.
-        for (day in mergeHistoricalDays(read(city).days, listOfNotNull(reference)).filter { it.source == HistoricalSource.ARCHIVE_REFERENCE }) {
+        // With a station, forecasts and references are both read at the station: the city-point archive must not replace them.
+        if (station == null) for (day in mergeHistoricalDays(read(city).days, listOfNotNull(reference)).filter { it.source == HistoricalSource.ARCHIVE_REFERENCE }) {
             val target = LocalDate.parse(day.date).toEpochDay()
             if (target !in first..last) continue
             for (variable in BiasVariable.entries) {
@@ -293,7 +299,7 @@ class HistoricalWeatherRepository @Inject constructor(
         }
         val snapshots = evolutionDao.verificationSnapshots(city.id, date.toEpochDay(), date.atStartOfDay(zone).toInstant().toEpochMilli())
             .filter { it.value.isFinite() }.map { HistoricalSnapshot(it.modelKey, it.variable, date.toString(), it.snapshotAtEpochMs, it.value, it.sourceApiKey) }
-        ReportContext(city, date, current, reference, refs, snapshots, zone)
+        ReportContext(city, date, current, reference, refs, snapshots, zone, station?.icao)
     }
 
     internal suspend fun report(context: ReportContext, lead: Int): HistoricalDayReport = withContext(io) {
@@ -316,7 +322,7 @@ class HistoricalWeatherRepository @Inject constructor(
         val rows = pairs.values.toList()
         val (week, month) = historicalAccuracies(rows, current, lead, unique = true)
         HistoricalDayReport(date.toString(), reference, rows.filter { it.date == date.toString() }, snapshots,
-            week, month, lead, timezone = zone.id, locality = city.name)
+            week, month, lead, timezone = zone.id, locality = city.name, referenceStation = context.station)
     }
 
     private fun validResponseZone(city: City, response: ArchiveResponseDto): Boolean {

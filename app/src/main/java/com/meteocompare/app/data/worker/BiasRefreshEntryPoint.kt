@@ -1,5 +1,7 @@
 package com.meteocompare.app.data.worker
 
+import com.meteocompare.app.data.repository.CalibrationPointRepository
+import com.meteocompare.app.domain.repository.BiasSampleRepository
 import com.meteocompare.app.domain.repository.CityRepository
 import com.meteocompare.app.domain.repository.UserPreferencesRepository
 import com.meteocompare.app.domain.usecase.BootstrapBiasHistoryUseCase
@@ -28,6 +30,8 @@ internal interface BiasRefreshEntryPoint {
     fun cityRepository(): CityRepository
     fun fetchBiasObservationsUseCase(): FetchBiasObservationsUseCase
     fun bootstrapBiasHistoryUseCase(): BootstrapBiasHistoryUseCase
+    fun biasSampleRepository(): BiasSampleRepository
+    fun calibrationPointRepository(): CalibrationPointRepository
     fun userPreferencesRepository(): UserPreferencesRepository
 
 }

@@ -361,7 +361,7 @@
     <string name="bias_sheet_variable_wind_speed">Смещение максимального ветра</string>
     <string name="bias_sheet_title_prefix">"Среднее отклонение "</string>
     <string name="bias_sheet_title_suffix">" от исторического ориентира."</string>
-    <string name="bias_history_preparing">Местная надёжность рассчитывается. Ежедневно прогноз каждой модели, выпущенный накануне (D+1), сравнивается с реанализом. Показатели появятся после %1$d дн. сравнения; счётчик под названием показывает ход работы.</string>
+    <string name="bias_history_preparing">Местная надёжность рассчитывается. Ежедневно прогноз каждой модели, выпущенный накануне (D+1), сравнивается с измерениями ближайшей станции (Tmax) или, если её нет, с реанализом. Показатели появятся после %1$d дн. сравнения; счётчик под названием показывает ход работы.</string>
     <string name="bias_history_partial">Показатели надёжности доступны для %1$d из %2$d моделей. Остальные пополняются ежедневно; счётчик под названием показывает ход работы.</string>
     <string name="bias_history_best_progress">Наиболее продвинутая модель: %1$d/%2$d дн. сравнения.</string>
     <string name="bias_history_fetch_action">Загрузить историю сейчас</string>
@@ -381,7 +381,7 @@
     <string name="bias_reliability_local_index">Индекс местной надёжности</string>
     <string name="bias_reliability_score_suffix">/ 100</string>
     <string name="bias_reliability_rank">Местный рейтинг %1$d / %2$d</string>
-    <string name="bias_reliability_score_explanation">Информационная сводка прогнозов, сохранённых накануне, в сравнении с историческим реанализом Open-Meteo.</string>
+    <string name="bias_reliability_score_explanation">Информационная сводка прогнозов, сохранённых накануне, в сравнении с измерениями ближайшей станции для Tmax и с историческим реанализом Open-Meteo для остального.</string>
     <string name="bias_reliability_level_excellent">Отлично</string>
     <string name="bias_reliability_level_good">Хорошо</string>
     <string name="bias_reliability_level_fair">Удовлетворительно</string>
@@ -430,7 +430,7 @@
     <string name="bias_reliability_balance_over_badge">%1$d%% выше</string>
     <string name="bias_reliability_direction_balance">%1$d%% выше · %2$d%% близко · %3$d%% ниже</string>
     <string name="bias_reliability_sample_coverage">Использовано дней истории: %1$d в окне из %2$d дн.</string>
-    <string name="bias_reliability_method_note">Местный индекс основан на сохранённых прогнозах D+1 и реанализе Open-Meteo за сопоставимые даты. День с осадками: %1$s или более. Ориентировочный, не официальный рейтинг.</string>
+    <string name="bias_reliability_method_note">Местный индекс основан на сохранённых прогнозах D+1 в сравнении с ближайшей станцией (Tmax) или реанализом Open-Meteo за сопоставимые даты. День с осадками: %1$s или более. Ориентировочный, не официальный рейтинг.</string>
     <string name="bias_chip_calibrating_progress_a11y">Калибровка: собрано %1$d из %2$d образцов</string>
     <string name="sun_times_a11y">Восход в %1$s, закат в %2$s</string>
     <string name="mini_forecast_a11y_no_data">Прогноз на 24 ч недоступен</string>
