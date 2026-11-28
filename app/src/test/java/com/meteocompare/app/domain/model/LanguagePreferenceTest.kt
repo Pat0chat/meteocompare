@@ -14,6 +14,7 @@ class LanguagePreferenceTest {
         assertEquals("de", LanguagePreference.GERMAN.bcp47Tag)
         assertEquals("it", LanguagePreference.ITALIAN.bcp47Tag)
         assertEquals("tr", LanguagePreference.TURKISH.bcp47Tag)
+        assertEquals("ru", LanguagePreference.RUSSIAN.bcp47Tag)
     }
 
     @Test
@@ -24,6 +25,8 @@ class LanguagePreferenceTest {
         assertEquals(LanguagePreference.GERMAN, LanguagePreference.fromLanguageTag("de-DE"))
         assertEquals(LanguagePreference.ITALIAN, LanguagePreference.fromLanguageTag("it-IT"))
         assertEquals(LanguagePreference.TURKISH, LanguagePreference.fromLanguageTag("tr-TR"))
+        assertEquals(LanguagePreference.RUSSIAN, LanguagePreference.fromLanguageTag("ru-RU"))
+        assertEquals(LanguagePreference.RUSSIAN, LanguagePreference.fromLanguageTag("RU"))
     }
 
     @Test

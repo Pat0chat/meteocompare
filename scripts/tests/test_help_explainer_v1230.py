@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SCREEN = ROOT / 'app/src/main/java/com/meteocompare/app/ui/help/HowItWorksScreen.kt'
 RES = ROOT / 'app/src/main/res'
-LOCALES = ('values', 'values-en', 'values-de', 'values-es', 'values-it', 'values-tr')
+LOCALES = ('values', 'values-en', 'values-de', 'values-es', 'values-it', 'values-tr', 'values-ru')
 REQUIRED = {
     'help_title', 'help_subtitle', 'help_section_1_title', 'help_section_1_body',
     'help_section_2_title', 'help_section_2_body', 'help_section_3_title',

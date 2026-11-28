@@ -7,8 +7,8 @@ ROOT = Path(__file__).resolve().parents[2]
 JAVA = ROOT / 'app/src/main/java/com/meteocompare/app'
 
 class ConditionTimeWindowContractTest(unittest.TestCase):
-    def test_six_locales_explain_hourly_and_daily_ranges(self):
-        for locale in ('values', 'values-en', 'values-de', 'values-es', 'values-it', 'values-tr'):
+    def test_seven_locales_explain_hourly_and_daily_ranges(self):
+        for locale in ('values', 'values-en', 'values-de', 'values-es', 'values-it', 'values-tr', 'values-ru'):
             names = {e.get('name') for e in ET.parse(ROOT / 'app/src/main/res' / locale / 'strings.xml').findall('string')}
             self.assertTrue({'condition_explanation_window_title',
                 'condition_explanation_window_hourly_note',

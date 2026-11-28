@@ -14,7 +14,7 @@ STATES = ('reliable', 'estimated', 'ambiguous', 'incomplete', 'unavailable')
 
 
 class ConditionStatusV3ContractTest(unittest.TestCase):
-    def test_all_status_labels_and_explanations_exist_in_six_languages(self):
+    def test_all_status_labels_and_explanations_exist_in_seven_languages(self):
         required = {f'condition_status_{s}' for s in STATES} | {
             f'condition_status_{s}_desc' for s in STATES
         } | {
@@ -23,7 +23,7 @@ class ConditionStatusV3ContractTest(unittest.TestCase):
             'condition_explanation_source_title', 'condition_explanation_time_coverage',
             'condition_explanation_model_coverage', 'condition_explanation_agreement',
         }
-        for folder in ('values', 'values-en', 'values-de', 'values-es', 'values-it', 'values-tr'):
+        for folder in ('values', 'values-en', 'values-de', 'values-es', 'values-it', 'values-tr', 'values-ru'):
             path = RESOURCE / folder / 'strings.xml'
             names = {e.attrib['name'] for e in ET.parse(path).findall('./string')}
             self.assertFalse(required - names, f'{folder} missing {required - names}')

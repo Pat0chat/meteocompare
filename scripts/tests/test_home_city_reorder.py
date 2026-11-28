@@ -37,7 +37,7 @@ class HomeCityReorderContractTest(unittest.TestCase):
         keys = {'home_reorder_title', 'home_reorder_hint', 'home_reorder_up',
                 'home_reorder_down', 'home_reorder_drag', 'home_reorder_apply',
                 'home_reorder_save_error'}
-        for folder in ('values', 'values-en', 'values-de', 'values-es', 'values-it', 'values-tr'):
+        for folder in ('values', 'values-en', 'values-de', 'values-es', 'values-it', 'values-tr', 'values-ru'):
             with self.subTest(locale=folder):
                 root = ET.parse(ROOT / 'app/src/main/res' / folder / 'strings.xml').getroot()
                 strings = {e.attrib.get('name'): e.text for e in root.findall('string')}

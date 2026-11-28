@@ -122,6 +122,29 @@ class UnitConversionCorpusTest {
         proof("display.tsv", count, start)
     }
 
+    @Test fun russianFormatsMatchIndependentCommaDecimalReferences() {
+        // Russian uses the same decimal separator and the same international
+        // unit symbols as the existing French golden rows. Do not regenerate
+        // the original six-locale corpus merely to add an equivalent locale.
+        val ru = Locale.forLanguageTag("ru-RU")
+        val unitsById = profiles()
+        var count = 0
+        records("display.tsv").filter { it.getValue("locale") == "fr_FR" }.forEach { row ->
+            val id = row.getValue("id")
+            val units = unitsById.getValue(row.getValue("profile"))
+            val kind = WeatherUnit.valueOf(row.getValue("unit"))
+            val metric = row.getValue("metric").toDouble()
+            val digits = row.getValue("digits").toInt()
+            val delta = row.getValue("delta").toBooleanStrict()
+            assertEquals("$id Russian numeric text", row.getValue("expected_value"),
+                units.value(metric, kind, digits, ru, delta))
+            assertEquals("$id Russian value and unit", row.getValue("expected_format"),
+                units.format(metric, kind, digits, ru, delta))
+            count++
+        }
+        assertEquals(75_456, count)
+    }
+
     @Test fun missingAndNonFiniteValuesAlwaysStayUnavailable() {
         val start = System.nanoTime()
         val unitsById = profiles()
@@ -138,7 +161,7 @@ class UnitConversionCorpusTest {
                 "-infinity" -> Double.NEGATIVE_INFINITY
                 else -> error("Unexpected sentinel for $id")
             }
-            for (locale in arrayOf(Locale.US, Locale.FRANCE, Locale.GERMANY, Locale.forLanguageTag("tr-TR"))) {
+            for (locale in arrayOf(Locale.US, Locale.FRANCE, Locale.GERMANY, Locale.forLanguageTag("tr-TR"), Locale.forLanguageTag("ru-RU"))) {
                 assertEquals("$id value $locale", "—", units.value(value, kind, locale = locale))
                 assertEquals("$id full $locale", "—", units.format(value, kind, locale = locale))
             }

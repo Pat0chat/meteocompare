@@ -98,6 +98,8 @@ class MeteogramMathTest {
         assertEquals("O", meteogramWindCardinal(270, "es"))
         assertEquals("O", meteogramWindCardinal(270, "it"))
         assertEquals("W", meteogramWindCardinal(270, "de"))
+        assertEquals("З", meteogramWindCardinal(270, "ru"))
+        assertEquals("ЮЗ", meteogramWindCardinal(225, "ru"))
         assertEquals("N", meteogramWindCardinal(360, "en"))
         assertEquals("N", meteogramWindCardinal(22, "fr"))
         assertEquals("NE", meteogramWindCardinal(23, "fr"))

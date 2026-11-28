@@ -35,6 +35,16 @@ class WindCompassTest {
         assertNull(windCardinal(361, Locale.ENGLISH))
     }
 
+    @Test fun russianCardinalsCoverAllSectors() {
+        val ru = Locale.forLanguageTag("ru-RU")
+        listOf("С", "СВ", "В", "ЮВ", "Ю", "ЮЗ", "З", "СЗ").forEachIndexed { index, name ->
+            assertEquals(name, windCardinal(index * 45, ru))
+        }
+        assertEquals("С", windCardinal(360, ru))
+        assertNull(windCardinal(null, ru))
+        assertNull(windCardinal(-1, ru))
+    }
+
     @Test fun circularMeanHandlesNorthWrapAndOpposingVectors() {
         assertEquals(0, meanWindDirection(listOf(359, 1)))
         assertEquals(0, meanWindDirection(listOf(350, 10)))

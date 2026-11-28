@@ -12,6 +12,7 @@ import kotlin.math.sin
  * Null or invalid directions must never be presented as a measured direction.
  */
 private val eastWestCompass = arrayOf("N", "NE", "E", "SE", "S", "SO", "O", "NO")
+private val russianCompass = arrayOf("С", "СВ", "В", "ЮВ", "Ю", "ЮЗ", "З", "СЗ")
 private val englishCompass = arrayOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
 
 fun windCardinal(directionDegrees: Int?, locale: Locale): String? {
@@ -19,6 +20,7 @@ fun windCardinal(directionDegrees: Int?, locale: Locale): String? {
     val index = ((bearing % 360 + 22.5) / 45.0).toInt() % 8
     return when (locale.language) {
         "fr", "es", "it" -> eastWestCompass[index]  // Ouest / Oeste / Ovest
+        "ru" -> russianCompass[index]
         else -> englishCompass[index]                 // West / Westen
     }
 }

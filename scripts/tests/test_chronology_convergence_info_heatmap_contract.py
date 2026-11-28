@@ -49,7 +49,7 @@ class ChronologyConvergenceInfoHeatmapContract(unittest.TestCase):
 
     def test_convergence_dialog_resources_are_localized(self):
         resources = ROOT / 'app/src/main/res'
-        for folder in ('values', 'values-en', 'values-de', 'values-es', 'values-it', 'values-tr'):
+        for folder in ('values', 'values-en', 'values-de', 'values-es', 'values-it', 'values-tr', 'values-ru'):
             with self.subTest(language=folder):
                 entries = {entry.attrib.get('name'): entry.text for entry in ElementTree.parse(
                     resources / folder / 'strings.xml').getroot().findall('string')}

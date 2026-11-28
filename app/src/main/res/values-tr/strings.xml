@@ -112,6 +112,7 @@
     <string name="language_german">Almanca</string>
     <string name="language_italian">İtalyanca</string>
     <string name="language_turkish">Türkçe</string>
+    <string name="language_russian">Rusça</string>
     <string name="language_system_short">SYS</string>
     <string name="language_french_short">FR</string>
     <string name="language_english_short">EN</string>
@@ -119,6 +120,7 @@
     <string name="language_german_short">DE</string>
     <string name="language_italian_short">IT</string>
     <string name="language_turkish_short">TR</string>
+    <string name="language_russian_short">RU</string>
 
     <string name="models_analysed_one">%d model analiz edildi</string>
     <string name="models_analysed_many">%d model analiz edildi</string>

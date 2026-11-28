@@ -58,7 +58,7 @@ class ConditionPresentationV5Contract(unittest.TestCase):
             'condition_explanation_data_title', 'condition_explanation_source_title',
             'condition_explanation_alternatives_title', 'condition_explanation_reasons_title'
         }
-        for language in ('values', 'values-en', 'values-de', 'values-es', 'values-it', 'values-tr'):
+        for language in ('values', 'values-en', 'values-de', 'values-es', 'values-it', 'values-tr', 'values-ru'):
             entries = {node.attrib['name']: (node.text or '').strip()
                        for node in ET.parse(RES / language / 'strings.xml').findall('./string')}
             self.assertTrue(required.issubset(entries), language)
@@ -82,7 +82,7 @@ class ConditionPresentationV5Contract(unittest.TestCase):
                'condition_explanation_origin', 'condition_diagnostic_ambiguous',
                'condition_diagnostic_incomplete', 'condition_diagnostic_unavailable',
                'condition_diagnostic_daily_maximum', 'weather_legend_inferred_note'}
-        for language in ('values', 'values-en', 'values-de', 'values-es', 'values-it', 'values-tr'):
+        for language in ('values', 'values-en', 'values-de', 'values-es', 'values-it', 'values-tr', 'values-ru'):
             names = {e.attrib['name'] for e in ET.parse(RES / language / 'strings.xml').findall('./string')}
             self.assertFalse(names & old, language)
 

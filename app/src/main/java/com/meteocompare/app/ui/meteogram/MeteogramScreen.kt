@@ -95,6 +95,7 @@ import com.meteocompare.app.core.locale.LocalClockFormatPreference
 import com.meteocompare.app.core.locale.WeatherTimeFormat
 import com.meteocompare.app.core.units.LocalWeatherUnits
 import com.meteocompare.app.core.units.WeatherUnits
+import com.meteocompare.app.core.util.windCardinal
 import com.meteocompare.app.ui.graphicview.GraphicForecastUiState
 import com.meteocompare.app.ui.graphicview.GraphicForecastViewModel
 import com.meteocompare.app.ui.theme.WeatherAccentTheme
@@ -267,17 +268,9 @@ internal fun meteogramDomain(
 }
 
 /** Meteorological wind direction is where the wind COMES FROM, not where it travels.
- *  Western compass points use O (ouest/oeste/ovest) in FR/ES/IT and W elsewhere. */
-internal fun meteogramWindCardinal(degrees: Int?, language: String): String? {
-    val direction = degrees?.takeIf { it in 0..360 } ?: return null
-    val west = language.lowercase(Locale.ROOT) in setOf("fr", "es", "it")
-    val sectors = if (west) {
-        listOf("N", "NE", "E", "SE", "S", "SO", "O", "NO")
-    } else {
-        listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
-    }
-    return sectors[((direction % 360 + 22) / 45) % 8]
-}
+ *  Delegate to the shared localized compass used by the chronology and widgets. */
+internal fun meteogramWindCardinal(degrees: Int?, language: String): String? =
+    windCardinal(degrees, Locale.forLanguageTag(language))
 
 /** Same day/night backdrop in EVERY chart, independently of the meteorogram preset. */
 internal fun meteogramDayNightAlpha(daylight: Boolean): Float = if (daylight) 0.16f else 0.12f

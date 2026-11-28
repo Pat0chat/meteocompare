@@ -77,13 +77,16 @@ class MeteorogramSeparationTest(unittest.TestCase):
         self.assertIn('meteogramWindCardinal(direction, cardinalLanguage)', wind)
         self.assertIn('drawContext.canvas.nativeCanvas.drawText(label', wind)
         self.assertIn('drawWindArrow(x, arrowY, arrowSize, direction.toFloat())', wind)
-        for locale in ('values', 'values-en', 'values-de', 'values-es', 'values-it'):
+        for locale in ('values', 'values-en', 'values-de', 'values-es', 'values-it', 'values-tr', 'values-ru'):
             resources = {item.attrib.get('name'): item.text for item in
                          ET.parse(RES / locale / 'strings.xml').getroot()}
             self.assertIn('meteogram_wind_origin', resources)
             self.assertNotIn('Wind', resources['meteogram_weather'] if locale=='values' else '')
-        self.assertIn('listOf("N", "NE", "E", "SE", "S", "SO", "O", "NO")', self.code)
-        self.assertIn('listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")', self.code)
+        compass = (ROOT / 'app/src/main/java/com/meteocompare/app/core/util/WindCompass.kt').read_text(encoding='utf-8')
+        self.assertIn('windCardinal(degrees, Locale.forLanguageTag(language))', self.code)
+        self.assertIn('arrayOf("N", "NE", "E", "SE", "S", "SO", "O", "NO")', compass)
+        self.assertIn('arrayOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")', compass)
+        self.assertIn('arrayOf("С", "СВ", "В", "ЮВ", "Ю", "ЮЗ", "З", "СЗ")', compass)
 
 if __name__ == '__main__':
     unittest.main()
