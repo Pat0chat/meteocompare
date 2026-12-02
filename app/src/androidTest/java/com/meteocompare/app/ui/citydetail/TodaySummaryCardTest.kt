@@ -22,6 +22,7 @@ import com.meteocompare.app.R
 import com.meteocompare.app.domain.model.CityForecast
 import com.meteocompare.app.domain.model.ConfidenceScore
 import com.meteocompare.app.domain.model.DayConfidence
+import com.meteocompare.app.domain.model.HourlyForecast
 import com.meteocompare.app.domain.model.PrecipitationConfidence
 import com.meteocompare.app.domain.model.PrecipitationConsensusMeta
 import java.time.ZoneId
@@ -1208,7 +1209,15 @@ class TodaySummaryCardTest {
         val gustForecast = base.copy(
             seriesByModel = base.seriesByModel.entries.mapIndexed { modelIndex, (model, series) ->
                 model to series.copy(
+                    // A missing daily consensus is not a missing hourly peak.
+                    // Remove both precipitation sources for this gust-only case.
+                    hourly = series.hourly.copy(
+                        precipitation = emptyList(),
+                        precipitationProbability = emptyList()
+                    ),
                     daily = series.daily.copy(
+                        precipitationSum = emptyList(),
+                        precipitationProbabilityMax = emptyList(),
                         windSpeedMax = emptyList(),
                         windGustsMax = series.daily.dates.indices.map { 30.0 + modelIndex * 2.0 }
                     )
@@ -1251,6 +1260,63 @@ class TodaySummaryCardTest {
         composeRule.onNodeWithTag(TAG_TODAY_SUMMARY_WIND_CENTRAL, useUnmergedTree = true)
             .assertTextEquals("32 km/h")
             .assertIsDisplayed()
+    }
+
+    private fun renderPeakWithoutDailyPrecipitation(amountMm: Double?) {
+        val date = TestFixtures.today
+        val hourEnd = date.atStartOfDay(ZoneId.of("Europe/Paris")).toInstant().plusSeconds(3600)
+        val base = TestFixtures.forecast()
+        val forecast = base.copy(seriesByModel = base.seriesByModel.mapValues { (_, series) ->
+            series.copy(
+                hourly = HourlyForecast(
+                    timestamps = listOf(hourEnd),
+                    temperature2m = emptyList(),
+                    precipitation = listOf(amountMm),
+                    windSpeed10m = emptyList()
+                ),
+                daily = series.daily.copy(
+                    precipitationSum = emptyList(),
+                    precipitationProbabilityMax = emptyList()
+                )
+            )
+        })
+        render(
+            today = DayConfidence(date = date, tempMax = null, tempMin = null,
+                precipitation = null, windMax = null),
+            modelCount = forecast.seriesByModel.size,
+            forecast = forecast
+        )
+    }
+
+    @Test
+    fun hourly_peak_is_visible_without_daily_precipitation_consensus() {
+        renderPeakWithoutDailyPrecipitation(12.5)
+        composeRule.onNodeWithTag(TAG_TODAY_SUMMARY_PRECIP_PANEL, useUnmergedTree = true)
+            .assertExists()
+        composeRule.onNodeWithTag("daily_precipitation_peak", useUnmergedTree = true)
+            .assertExists().assertHasClickAction()
+        composeRule.onNodeWithTag(TAG_TODAY_SUMMARY_PRECIP_CENTRAL, useUnmergedTree = true)
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun dry_hourly_peak_is_visible_without_daily_precipitation_consensus() {
+        renderPeakWithoutDailyPrecipitation(0.0)
+        composeRule.onNodeWithTag(TAG_TODAY_SUMMARY_PRECIP_PANEL, useUnmergedTree = true)
+            .assertExists()
+        composeRule.onNodeWithTag("daily_precipitation_peak", useUnmergedTree = true)
+            .assertExists()
+        composeRule.onNodeWithTag(TAG_TODAY_SUMMARY_PRECIP_CENTRAL, useUnmergedTree = true)
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun missing_hourly_precipitation_does_not_create_peak_panel() {
+        renderPeakWithoutDailyPrecipitation(null)
+        composeRule.onNodeWithTag(TAG_TODAY_SUMMARY_PRECIP_PANEL, useUnmergedTree = true)
+            .assertDoesNotExist()
+        composeRule.onNodeWithTag("daily_precipitation_peak", useUnmergedTree = true)
+            .assertDoesNotExist()
     }
 
 }

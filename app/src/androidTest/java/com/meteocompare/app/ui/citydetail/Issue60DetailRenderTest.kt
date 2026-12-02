@@ -37,7 +37,17 @@ class Issue60DetailRenderTest {
             DailyPeakSummary(peak, ZoneId.of("Asia/Manila"), WeatherUnits(UnitSystem.IMPERIAL), showModels = true)
         } }
         composeRule.onNodeWithTag("daily_precipitation_peak").assertExists()
-        composeRule.onNodeWithText("in/h", substring = true).assertExists()
-        composeRule.onNodeWithText("(1/24 h)", substring = true).assertExists()
+        // The summary and the per-model row both contain the rate unit. Match
+        // their complete texts independently, including the numeric conversion.
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val rate = String.format(context.resources.configuration.locales[0], "%.2f in/h", 1.0)
+        composeRule.onNodeWithText(
+            context.getString(R.string.precipitation_peak_summary, rate, rate, rate)
+        ).assertExists()
+        composeRule.onNodeWithText(
+            context.getString(R.string.precipitation_peak_coverage, 1, 0)
+        ).assertExists()
+        composeRule.onNodeWithText("${WeatherModel.GFS.displayName} · $rate (1/24 h)")
+            .assertExists()
     }
 }
