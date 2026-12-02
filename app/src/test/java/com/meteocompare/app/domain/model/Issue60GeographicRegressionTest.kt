@@ -36,6 +36,22 @@ class Issue60GeographicRegressionTest {
     )
     private val day = LocalDate.of(2026, 7, 15)
 
+    @Test fun `scenario intervals preserve local hour across all geographic fixtures and seasons`() {
+        for (fixture in cases) for (month in listOf(1, 7)) {
+            val zone = ZoneId.of(fixture.city.timezone)
+            val start = LocalDate.of(2026, month, 15).atTime(22, 0).atZone(zone).toInstant()
+            val model = WeatherModel.GFS
+            val hourly = HourlyForecast((0..12).map { start.plusSeconds(it * 3600L) },
+                List(13) { 24.0 }, listOf(99.0) + List(12) { if (it in listOf(1, 2, 5)) 0.8 else 0.0 },
+                List(13) { 15.0 }, weatherCode = List(13) { if (it in listOf(1, 2, 5)) 61 else 0 })
+            val series = ForecastSeries(model, hourly, DailyForecast(emptyList(), emptyList(), emptyList(), emptyList(), emptyList()))
+            val scenario = com.meteocompare.app.domain.util.WeatherScenarioBuilder.next12h(CityForecast(fixture.city, mapOf(model to series)), start).single()
+            assertEquals(fixture.city.name, start, scenario.startInstant)
+            assertEquals(fixture.city.name, listOf(ScenarioWindow(1, 3), ScenarioWindow(5, 6)), scenario.wetWindows)
+            assertEquals(fixture.city.name, 12, scenario.members.single().hours.size)
+        }
+    }
+
     @Test fun `all geographic fixtures preserve global models and distinguish missing regional data`() {
         for (fixture in cases) {
             val city = fixture.city

@@ -1331,4 +1331,16 @@ datos</string>
     <string name="convective_summary_expanded">Expandido</string>
     <string name="convective_summary_collapsed">Contraído</string>
     <string name="adaptation_rain_peak_value">Pico %1$s</string>
+    <string name="home_scenario_details">Detalles del escenario</string>
+    <string name="home_scenario_wet_windows">Precipitaciones posibles: %1$s</string>
+    <string name="home_scenario_gust_rising">Rachas en aumento desde %1$s</string>
+    <string name="home_scenario_gust_easing">Rachas en descenso desde %1$s</string>
+    <string name="home_scenario_support_explain">Apoyo ponderado · %1$d/%2$d familias. No es una probabilidad.</string>
+    <string name="home_scenario_by_model">Intervalos por modelo</string>
+    <string name="home_scenario_window_guide">1 celda = 1 h · total de 12 h (— si incompleto).</string>
+    <string name="home_scenario_wet">Precip.</string>
+    <string name="home_scenario_dry">Seco</string>
+    <string name="home_scenario_unknown">Desconocido</string>
+    <string name="home_scenario_hourly_ranges">Rangos horarios</string>
+    <string name="home_scenario_hourly_guide">Línea: mín–máx · punto: mediana. —: sin datos. Proporción: modelos disponibles. Lluvia y rachas: intervalo; temperatura y nubes: inicio.</string>
 </resources>

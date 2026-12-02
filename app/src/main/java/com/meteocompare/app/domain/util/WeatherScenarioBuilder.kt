@@ -7,6 +7,8 @@ import com.meteocompare.app.domain.model.ForecastPhysicalLimits
 import com.meteocompare.app.domain.model.WeatherCondition
 import com.meteocompare.app.domain.model.WeatherModel
 import com.meteocompare.app.domain.model.WeatherScenario
+import com.meteocompare.app.domain.model.ScenarioHour
+import com.meteocompare.app.domain.model.ScenarioMember
 import com.meteocompare.app.domain.model.WeatherScenarioKind
 import com.meteocompare.app.domain.model.WeatherScenarioTiming
 import com.meteocompare.app.domain.usecase.ForecastConsensus
@@ -51,7 +53,8 @@ object WeatherScenarioBuilder {
                     totalModelCount,
                     totalFamilyCount,
                     familyWeights,
-                    totalVoteWeight
+                    totalVoteWeight,
+                    startInstant
                 )
             }
             .sortedWith(
@@ -157,7 +160,23 @@ object WeatherScenarioBuilder {
             temperatureMaxC = temperatures.maxOrNull(),
             precipitationTotalMm = totalPrecip,
             cloudCoverMedianPercent = clouds.medianInt(),
-            gustMaxKmh = gusts.maxOrNull()
+            gustMaxKmh = gusts.maxOrNull(),
+            member = ScenarioMember(model, (0 until HOUR_COUNT).map { offset ->
+                val sample = samples.firstOrNull { it.offset == offset }
+                ScenarioHour(
+                    offset = offset,
+                    temperatureC = sample?.temperature,
+                    precipitationMm = sample?.precipitation,
+                    cloudPercent = sample?.cloudCover,
+                    gustKmh = sample?.gust,
+                    wet = when {
+                        sample == null -> null
+                        sample in wetSamples -> true
+                        sample.precipitation != null -> false
+                        else -> null
+                    }
+                )
+            })
         )
     }
 
@@ -223,7 +242,8 @@ object WeatherScenarioBuilder {
         totalModelCount: Int,
         totalFamilyCount: Int,
         weights: Map<WeatherModel, Double>,
-        totalVoteWeight: Double
+        totalVoteWeight: Double,
+        startInstant: Instant
     ): WeatherScenario = WeatherScenario(
         kind = key.kind,
         timing = key.timing,
@@ -239,7 +259,9 @@ object WeatherScenarioBuilder {
         cloudCoverMinPercent = mapNotNull { it.cloudCoverMedianPercent }.minOrNull(),
         cloudCoverMaxPercent = mapNotNull { it.cloudCoverMedianPercent }.maxOrNull(),
         gustMinKmh = mapNotNull { it.gustMaxKmh }.minOrNull(),
-        gustMaxKmh = mapNotNull { it.gustMaxKmh }.maxOrNull()
+        gustMaxKmh = mapNotNull { it.gustMaxKmh }.maxOrNull(),
+        startInstant = startInstant,
+        members = map { it.member }
     )
 
     private data class ScenarioKey(
@@ -255,7 +277,8 @@ object WeatherScenarioBuilder {
         val temperatureMaxC: Double?,
         val precipitationTotalMm: Double?,
         val cloudCoverMedianPercent: Int?,
-        val gustMaxKmh: Double?
+        val gustMaxKmh: Double?,
+        val member: ScenarioMember
     )
 
     private data class Sample(

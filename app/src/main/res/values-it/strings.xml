@@ -1331,4 +1331,16 @@ dato</string>
     <string name="convective_summary_expanded">Espanso</string>
     <string name="convective_summary_collapsed">Compresso</string>
     <string name="adaptation_rain_peak_value">Picco %1$s</string>
+    <string name="home_scenario_details">Dettagli dello scenario</string>
+    <string name="home_scenario_wet_windows">Precipitazioni possibili: %1$s</string>
+    <string name="home_scenario_gust_rising">Raffiche in aumento dalle %1$s</string>
+    <string name="home_scenario_gust_easing">Raffiche in calo dalle %1$s</string>
+    <string name="home_scenario_support_explain">Supporto ponderato · %1$d/%2$d famiglie. Non è una probabilità.</string>
+    <string name="home_scenario_by_model">Intervalli per modello</string>
+    <string name="home_scenario_window_guide">1 cella = 1 h · totale di 12 h (— se incompleto).</string>
+    <string name="home_scenario_wet">Precip.</string>
+    <string name="home_scenario_dry">Secco</string>
+    <string name="home_scenario_unknown">Sconosciuto</string>
+    <string name="home_scenario_hourly_ranges">Intervalli orari</string>
+    <string name="home_scenario_hourly_guide">Linea: min–max · punto: mediana. —: dati mancanti. Rapporto: modelli disponibili. Pioggia e raffiche: intervallo; temperatura e nuvole: inizio.</string>
 </resources>

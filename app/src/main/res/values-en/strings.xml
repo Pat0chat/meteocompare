@@ -1342,4 +1342,16 @@
     <string name="convective_summary_expanded">Expanded</string>
     <string name="convective_summary_collapsed">Collapsed</string>
     <string name="adaptation_rain_peak_value">Peak %1$s</string>
+    <string name="home_scenario_details">Scenario details</string>
+    <string name="home_scenario_wet_windows">Possible precipitation: %1$s</string>
+    <string name="home_scenario_gust_rising">Gusts strengthening from %1$s</string>
+    <string name="home_scenario_gust_easing">Gusts easing from %1$s</string>
+    <string name="home_scenario_support_explain">Weighted support · %1$d/%2$d families. Not a probability.</string>
+    <string name="home_scenario_by_model">Time windows by model</string>
+    <string name="home_scenario_window_guide">1 cell = 1 h · 12 h total (— if incomplete).</string>
+    <string name="home_scenario_wet">Precip.</string>
+    <string name="home_scenario_dry">Dry</string>
+    <string name="home_scenario_unknown">Unknown</string>
+    <string name="home_scenario_hourly_ranges">Hourly ranges</string>
+    <string name="home_scenario_hourly_guide">Line: min–max · dot: median. —: missing. Ratio: available models. Rain and gusts: interval; temperature and clouds: start.</string>
 </resources>

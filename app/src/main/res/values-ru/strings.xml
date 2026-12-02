@@ -1231,4 +1231,16 @@
     <string name="convective_summary_expanded">Развёрнуто</string>
     <string name="convective_summary_collapsed">Свёрнуто</string>
     <string name="adaptation_rain_peak_value">Пик %1$s</string>
+    <string name="home_scenario_details">Подробности сценария</string>
+    <string name="home_scenario_wet_windows">Возможные осадки: %1$s</string>
+    <string name="home_scenario_gust_rising">Усиление порывов с %1$s</string>
+    <string name="home_scenario_gust_easing">Ослабление порывов с %1$s</string>
+    <string name="home_scenario_support_explain">Взвешенная поддержка · %1$d/%2$d семейств. Не вероятность.</string>
+    <string name="home_scenario_by_model">Интервалы по моделям</string>
+    <string name="home_scenario_window_guide">1 ячейка = 1 ч · сумма за 12 ч (— при пропусках).</string>
+    <string name="home_scenario_wet">Осадки</string>
+    <string name="home_scenario_dry">Сухо</string>
+    <string name="home_scenario_unknown">Неизвестно</string>
+    <string name="home_scenario_hourly_ranges">Почасовые диапазоны</string>
+    <string name="home_scenario_hourly_guide">Линия: мин–макс · точка: медиана. —: нет данных. Доля: доступные модели. Осадки и порывы: интервал; температура и облачность: начало.</string>
 </resources>

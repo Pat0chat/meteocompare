@@ -1343,4 +1343,16 @@
     <string name="convective_summary_expanded">Déplié</string>
     <string name="convective_summary_collapsed">Replié</string>
     <string name="adaptation_rain_peak_value">Pic %1$s</string>
+    <string name="home_scenario_details">Détails du scénario</string>
+    <string name="home_scenario_wet_windows">Précipitations possibles : %1$s</string>
+    <string name="home_scenario_gust_rising">Rafales en hausse à partir de %1$s</string>
+    <string name="home_scenario_gust_easing">Rafales en baisse à partir de %1$s</string>
+    <string name="home_scenario_support_explain">Soutien pondéré · %1$d/%2$d familles. Pas une probabilité.</string>
+    <string name="home_scenario_by_model">Créneaux par modèle</string>
+    <string name="home_scenario_window_guide">1 case = 1 h · total sur 12 h (— si incomplet).</string>
+    <string name="home_scenario_wet">Précip.</string>
+    <string name="home_scenario_dry">Sec</string>
+    <string name="home_scenario_unknown">Inconnu</string>
+    <string name="home_scenario_hourly_ranges">Plages horaires</string>
+    <string name="home_scenario_hourly_guide">Trait : min–max · point : médiane. — : manquant. Ratio : modèles disponibles. Pluie et rafales : intervalle ; température et nuages : début.</string>
 </resources>

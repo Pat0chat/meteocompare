@@ -1339,4 +1339,16 @@
     <string name="convective_summary_expanded">Genişletildi</string>
     <string name="convective_summary_collapsed">Daraltıldı</string>
     <string name="adaptation_rain_peak_value">Zirve %1$s</string>
+    <string name="home_scenario_details">Senaryo ayrıntıları</string>
+    <string name="home_scenario_wet_windows">Olası yağış: %1$s</string>
+    <string name="home_scenario_gust_rising">Rüzgâr hamleleri %1$s itibarıyla artıyor</string>
+    <string name="home_scenario_gust_easing">Rüzgâr hamleleri %1$s itibarıyla azalıyor</string>
+    <string name="home_scenario_support_explain">Ağırlıklı destek · %1$d/%2$d aile. Olasılık değildir.</string>
+    <string name="home_scenario_by_model">Modele göre zaman aralıkları</string>
+    <string name="home_scenario_window_guide">1 hücre = 1 sa · 12 saatlik toplam (— eksikse).</string>
+    <string name="home_scenario_wet">Yağış</string>
+    <string name="home_scenario_dry">Kuru</string>
+    <string name="home_scenario_unknown">Bilinmiyor</string>
+    <string name="home_scenario_hourly_ranges">Saatlik aralıklar</string>
+    <string name="home_scenario_hourly_guide">Çizgi: min–maks · nokta: medyan. —: eksik veri. Oran: mevcut modeller. Yağış ve hamleler: aralık; sıcaklık ve bulutlar: başlangıç.</string>
 </resources>

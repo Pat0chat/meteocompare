@@ -1325,4 +1325,16 @@ Daten</string>
     <string name="convective_summary_expanded">Ausgeklappt</string>
     <string name="convective_summary_collapsed">Eingeklappt</string>
     <string name="adaptation_rain_peak_value">Spitze %1$s</string>
+    <string name="home_scenario_details">Szenariodetails</string>
+    <string name="home_scenario_wet_windows">Möglicher Niederschlag: %1$s</string>
+    <string name="home_scenario_gust_rising">Böen nehmen zu ab %1$s</string>
+    <string name="home_scenario_gust_easing">Böen lassen nach ab %1$s</string>
+    <string name="home_scenario_support_explain">Gewichtete Unterstützung · %1$d/%2$d Familien. Keine Wahrscheinlichkeit.</string>
+    <string name="home_scenario_by_model">Zeitfenster je Modell</string>
+    <string name="home_scenario_window_guide">1 Zelle = 1 Std. · 12-Std.-Summe (— bei Lücken).</string>
+    <string name="home_scenario_wet">Niederschl.</string>
+    <string name="home_scenario_dry">Trocken</string>
+    <string name="home_scenario_unknown">Unbekannt</string>
+    <string name="home_scenario_hourly_ranges">Stündliche Spannen</string>
+    <string name="home_scenario_hourly_guide">Strich: Min–Max · Punkt: Median. —: fehlend. Verhältnis: verfügbare Modelle. Niederschlag und Böen: Intervall; Temperatur und Wolken: Beginn.</string>
 </resources>
