@@ -1,8 +1,10 @@
 package com.meteocompare.app.domain.model
 
 import java.time.Instant
-import kotlin.math.abs
 import kotlin.math.max
+
+/** Shared elapsed-hour horizon for grouping, charts and summaries. */
+internal const val SCENARIO_HOUR_COUNT = 12
 
 /**
  * Résumé d'un groupe de modèles qui racontent un scénario météo proche sur
@@ -36,7 +38,7 @@ data class WeatherScenario(
 ) {
     /** Union of wet slots, never an uninterrupted envelope over dry gaps. */
     val wetWindows: List<ScenarioWindow>
-        get() = scenarioWindows(members.flatMap { member -> member.hours.filter { it.wet == true }.map { it.offset } })
+        get() = scenarioWindows(members.flatMap { it.wetOffsets() })
 
     val gustChange: ScenarioGustChange?
         get() {
@@ -64,18 +66,18 @@ data class ScenarioGustChange(val increasing: Boolean, val earliestOffset: Int, 
 
 data class ScenarioMember(val model: WeatherModel, val hours: List<ScenarioHour>) {
     val wetWindows: List<ScenarioWindow>
-        get() = scenarioWindows(hours.filter { it.wet == true }.map { it.offset })
+        get() = scenarioWindows(wetOffsets())
 
     /** Conservative sustained change relative to the median of the first three slots.
      * Require complete data and at least three consecutive remaining slots beyond
      * max(15 km/h, 25% of baseline); never infer a trend from a single gust. */
     val gustChange: ScenarioGustChange?
         get() {
-            if (hours.map { it.offset } != (0..11).toList()) return null
-            val gusts = hours.map { it.gustKmh ?: return null }
+            if (hours.map { it.offset } != (0 until SCENARIO_HOUR_COUNT).toList()) return null
+            val gusts = hours.map { ForecastPhysicalLimits.gust(it.gustKmh) ?: return null }
             val baseline = gusts.take(3).sorted()[1]
-            val threshold = max(15.0, abs(baseline) * 0.25)
-            for (offset in 3..9) {
+            val threshold = max(15.0, baseline * 0.25)
+            for (offset in 3..(SCENARIO_HOUR_COUNT - 3)) {
                 val tail = gusts.drop(offset)
                 if (tail.all { it - baseline >= threshold }) return ScenarioGustChange(true, offset, offset)
                 if (tail.all { baseline - it >= threshold }) return ScenarioGustChange(false, offset, offset)
@@ -84,8 +86,12 @@ data class ScenarioMember(val model: WeatherModel, val hours: List<ScenarioHour>
         }
 }
 
+/** Align with the first-row policy used in the scenario popup and hourly sampling. */
+private fun ScenarioMember.wetOffsets(): List<Int> =
+    hours.distinctBy { it.offset }.filter { it.wet == true }.map { it.offset }
+
 private fun scenarioWindows(offsets: List<Int>): List<ScenarioWindow> = buildList<ScenarioWindow> {
-    for (offset in offsets.distinct().sorted()) {
+    for (offset in offsets.filter { it in 0 until SCENARIO_HOUR_COUNT }.distinct().sorted()) {
         val previous = lastOrNull()
         if (previous != null && previous.endOffset == offset) {
             set(lastIndex, previous.copy(endOffset = offset + 1))

@@ -8,6 +8,8 @@ import com.meteocompare.app.domain.util.dailyConvectivePotential
 import com.meteocompare.app.domain.util.ConvectiveSignal
 import com.meteocompare.app.domain.util.convectiveHours
 import com.meteocompare.app.domain.util.capeReadingAt
+import com.meteocompare.app.ui.citylist.ScenarioChartMetric
+import com.meteocompare.app.ui.citylist.scenarioChartSeries
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.Duration
@@ -49,6 +51,13 @@ class Issue60GeographicRegressionTest {
             assertEquals(fixture.city.name, start, scenario.startInstant)
             assertEquals(fixture.city.name, listOf(ScenarioWindow(1, 3), ScenarioWindow(5, 6)), scenario.wetWindows)
             assertEquals(fixture.city.name, 12, scenario.members.single().hours.size)
+            val chart = scenarioChartSeries(scenario, ScenarioChartMetric.PRECIPITATION)
+            assertEquals(fixture.city.name, 12, chart.slots.size)
+            // Rain accumulations are labelled at the end of the future slot, not its start.
+            for (offset in 0 until 12) {
+                val expected = if (offset in listOf(1, 2, 5)) 0.8 else 0.0
+                assertEquals(fixture.city.name + " slot $offset", expected, chart.slots[offset]!!.median, 1e-9)
+            }
         }
     }
 

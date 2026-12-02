@@ -61,7 +61,7 @@ private fun scenarioClock(scenario: WeatherScenario, timezone: ZoneId): Scenario
 @Composable
 internal fun HomeScenarioHorizon(scenario: WeatherScenario, timezone: ZoneId) {
     val clock = scenarioClock(scenario, timezone) ?: return
-    Text(clock.window(ScenarioWindow(0, 12)),
+    Text(clock.window(ScenarioWindow(0, SCENARIO_CHART_HOURS)),
         modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 7.dp),
         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
@@ -180,7 +180,7 @@ internal fun HomeScenarioDetailContent(scenario: WeatherScenario, timezone: Zone
 private fun ScenarioChartAxis(clock: ScenarioClock, modifier: Modifier = Modifier) {
     val caption = MaterialTheme.typography.labelSmall
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        listOf(0, 6, SCENARIO_CHART_HOURS).forEachIndexed { index, offset ->
+        listOf(0, SCENARIO_CHART_HOURS / 2, SCENARIO_CHART_HOURS).forEachIndexed { index, offset ->
             Text(clock.at(offset), modifier = Modifier.weight(1f), style = caption,
                 textAlign = when (index) { 0 -> TextAlign.Start; 1 -> TextAlign.Center; else -> TextAlign.End })
         }

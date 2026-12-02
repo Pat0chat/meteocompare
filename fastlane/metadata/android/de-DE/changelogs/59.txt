@@ -1,0 +1,1 @@
+#60: Modellabdeckung und nicht verfügbare Warnungen klarer gekennzeichnet. Lokale Temperaturabweichungen, CAPE und stündliche Niederschlagsspitzen mit Grafiken. #67: präzisere 12-Stunden-Szenarien, Regenzeitfenster, Böentrends und grafische Details. Russische Übersetzung, Korrekturen und mehr Regressionstests.

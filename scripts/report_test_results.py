@@ -37,6 +37,14 @@ UNIT_CORPUS_CONSUMERS = {
 }
 
 
+# These consumers validate exact fixture counts inside their JUnit methods.
+ADDITIONAL_CORPUS_METHODS = (
+    'ConditionStatusCorpusTest.replayStatusGrid',
+    'TemporalWindowsCorpusTest.physicalHourlyEvidenceMatchesReviewedUtcCorpus',
+    'CivilDayCoverageCorpusTest.pythonZoneinfoCorpusMatchesPhysicalHourCoverage',
+)
+
+
 @dataclass
 class Suite:
     total: int = 0
@@ -117,6 +125,10 @@ def scan_junit(path: Path) -> Suite:
             if previous is None or state != 'passed':
                 result.methods[key] = state
     return result
+
+
+def unverified_additional_corpora(suite: Suite) -> list[str]:
+    return [method for method in ADDITIONAL_CORPUS_METHODS if suite.methods.get(method) != 'passed']
 
 
 def read_corpus_manifest(path: Path) -> dict[str, int]:
@@ -298,6 +310,11 @@ def main(argv=None):
                    for key in ('debug', 'release')}
     python = python_status(args.python_log)
     markdown = render(suites, corpus, python, counts, unit_corpus, unit_counts)
+    markdown += "\n**Corpus supplémentaires (résultats JUnit)**\n\n"
+    for variant in ("debug", "release"):
+        missing = unverified_additional_corpora(suites[variant])
+        markdown += f"- {variant}: {len(ADDITIONAL_CORPUS_METHODS) - len(missing)}/{len(ADDITIONAL_CORPUS_METHODS)} validés"
+        markdown += (": " + ", ".join(missing) if missing else "") + "\n"
     print(markdown)
     if args.summary:
         args.summary.parent.mkdir(parents=True, exist_ok=True)
@@ -312,6 +329,7 @@ def main(argv=None):
             'unit_debug': asdict(suites['debug']), 'unit_release': asdict(suites['release']),
             'android': asdict(suites['android']), 'corpus': corpus,
             'unit_corpus': unit_corpus, 'python': python,
+            'unverified_additional_corpora': {key: unverified_additional_corpora(suites[key]) for key in ('debug', 'release')},
         }, ensure_ascii=False, indent=2), encoding='utf-8')
     if args.require_corpus:
         variants = ('debug', 'release') if args.require_corpus == 'both' else (args.require_corpus,)
@@ -321,6 +339,10 @@ def main(argv=None):
                     print(f'{name.upper()} CORPUS EXECUTION NOT PROVEN: {variant}: '
                           f'{report[variant]["validated"]}/{report[variant]["total"]} verified')
                     return 1
+            missing = unverified_additional_corpora(suites[variant])
+            if missing:
+                print(f'ADDITIONAL CORPUS EXECUTION NOT PROVEN: {variant}: {", ".join(missing)}')
+                return 1
     return 0
 
 

@@ -2,6 +2,7 @@ package com.meteocompare.app.ui.citylist
 
 import com.meteocompare.app.core.locale.WeatherTimeFormat
 import com.meteocompare.app.domain.model.ClockFormatPreference
+import com.meteocompare.app.domain.model.SCENARIO_HOUR_COUNT
 import com.meteocompare.app.domain.model.ScenarioWindow
 import java.time.Instant
 import java.time.ZoneId
@@ -15,7 +16,7 @@ internal class ScenarioClock(
     private val preference: ClockFormatPreference
 ) {
     private val crossesDate = start.atZone(zone).toLocalDate() !=
-        start.plusSeconds(12 * 3600L).atZone(zone).toLocalDate()
+        start.plusSeconds(SCENARIO_HOUR_COUNT * 3600L).atZone(zone).toLocalDate()
 
     fun at(offset: Int): String {
         val time = start.plusSeconds(offset * 3600L).atZone(zone)

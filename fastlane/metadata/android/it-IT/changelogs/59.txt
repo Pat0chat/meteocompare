@@ -1,0 +1,1 @@
+#60: copertura dei modelli e allerte non disponibili più chiare. Anomalie termiche locali, CAPE e picco orario delle precipitazioni con grafici. #67: scenari a 12 ore più precisi, intervalli di pioggia, tendenze delle raffiche e dettagli grafici. Traduzione russa, correzioni e più test di regressione.

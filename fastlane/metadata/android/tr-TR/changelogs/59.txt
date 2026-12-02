@@ -1,0 +1,1 @@
+#60: model kapsama alanı ve kullanılamayan resmî uyarılar daha anlaşılır. Yerel sıcaklık anomalileri, CAPE ve saatlik yağış zirvesi grafikleri. #67: daha kesin 12 saatlik senaryolar, yağış aralıkları, rüzgâr hamlesi eğilimleri ve grafik ayrıntılar. Rusça çeviri, düzeltmeler ve ek regresyon testleri.

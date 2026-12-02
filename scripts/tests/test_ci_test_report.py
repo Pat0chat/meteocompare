@@ -180,6 +180,20 @@ class GitHubTestSummaryTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('CORPUS EXECUTION NOT PROVEN', result.stdout)
 
+    def test_additional_corpus_gate_requires_passed_methods_not_only_files(self):
+        for method in report.ADDITIONAL_CORPUS_METHODS:
+            clazz, name = method.split('.')
+            junit(self.root, name, clazz)
+        self.assertEqual([], report.unverified_additional_corpora(report.scan_junit(self.root)))
+        for state in ('skipped', 'failed'):
+            clazz, name = report.ADDITIONAL_CORPUS_METHODS[0].split('.')
+            junit(self.root, name, clazz, state=state)
+            self.assertEqual([report.ADDITIONAL_CORPUS_METHODS[0]],
+                             report.unverified_additional_corpora(report.scan_junit(self.root)))
+        (self.root / f'TEST-{clazz}.xml').unlink()
+        self.assertEqual([report.ADDITIONAL_CORPUS_METHODS[0]],
+                         report.unverified_additional_corpora(report.scan_junit(self.root)))
+
     def test_instrumented_test_counts_are_read_from_xml(self):
         rows = ('<testcase classname="x.TodaySummaryCardTest" name="cloudTest" />'
                 '<testcase classname="x.TodaySummaryCardTest" name="failedTest">'

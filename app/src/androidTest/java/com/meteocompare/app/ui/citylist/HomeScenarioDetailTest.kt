@@ -90,4 +90,26 @@ class HomeScenarioDetailTest {
         next.assertIsNotEnabled()
     }
 
+    @Test fun invalid_and_missing_precipitation_stays_distinct_from_dry_hour() {
+        val original = scenarios.first()
+        val member = original.members.single()
+        val hours = member.hours.map { hour ->
+            when (hour.offset) {
+                0 -> hour.copy(precipitationMm = 5001.0, wet = null)
+                1 -> hour.copy(precipitationMm = 0.0, wet = false)
+                else -> hour
+            }
+        }
+        composeRule.setContent {
+            MeteoCompareTheme {
+                HomeScenarioDetailDialog(original.copy(members = listOf(member.copy(hours = hours))),
+                    ZoneId.of("Europe/Paris"), onDismiss = {})
+            }
+        }
+        val rain = composeRule.onNodeWithTag("home_scenario_value_precipitation", useUnmergedTree = true)
+        rain.performScrollTo().assertTextContains("—", substring = true)
+        rain.assertTextContains("0/1", substring = true)
+        composeRule.onNodeWithTag("home_scenario_next_hour", useUnmergedTree = true).performScrollTo().performClick()
+        rain.performScrollTo().assertTextContains("0", substring = true)
+    }
 }

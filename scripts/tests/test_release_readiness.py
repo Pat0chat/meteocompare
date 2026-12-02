@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / 'app'
-LOCALES = ('fr-FR', 'en-US', 'de-DE', 'es-ES', 'it-IT')
+LOCALES = ('fr-FR', 'en-US', 'de-DE', 'es-ES', 'it-IT', 'ru-RU', 'tr-TR')
 
 
 class ReleaseReadinessTests(unittest.TestCase):

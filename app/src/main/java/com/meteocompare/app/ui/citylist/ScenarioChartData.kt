@@ -1,10 +1,12 @@
 package com.meteocompare.app.ui.citylist
 
+import com.meteocompare.app.domain.model.ForecastPhysicalLimits
+import com.meteocompare.app.domain.model.SCENARIO_HOUR_COUNT
 import com.meteocompare.app.domain.model.ScenarioHour
 import com.meteocompare.app.domain.model.WeatherScenario
 
 /** Twelve elapsed-hour slots. Missing observations never become zero or shift another hour. */
-internal const val SCENARIO_CHART_HOURS = 12
+internal const val SCENARIO_CHART_HOURS = SCENARIO_HOUR_COUNT
 
 internal enum class ScenarioChartMetric(val value: (ScenarioHour) -> Double?) {
     TEMPERATURE({ it.temperatureC }),
@@ -13,9 +15,10 @@ internal enum class ScenarioChartMetric(val value: (ScenarioHour) -> Double?) {
     GUST({ it.gustKmh });
 
     fun accepts(value: Double): Boolean = value.isFinite() && when (this) {
-        TEMPERATURE -> true
+        TEMPERATURE -> ForecastPhysicalLimits.temperature(value) != null
         CLOUD -> value in 0.0..100.0
-        PRECIPITATION, GUST -> value >= 0.0
+        PRECIPITATION -> ForecastPhysicalLimits.precipitation(value) != null
+        GUST -> ForecastPhysicalLimits.gust(value) != null
     }
 }
 
@@ -30,7 +33,7 @@ internal data class ScenarioChartSeries(
 }
 
 internal fun scenarioChartSeries(scenario: WeatherScenario, metric: ScenarioChartMetric): ScenarioChartSeries {
-    val members = scenario.members.map { member -> member.hours.associateBy { it.offset } }
+    val members = scenario.members.map { member -> member.hours.distinctBy { it.offset }.associateBy { it.offset } }
     val slots = List(SCENARIO_CHART_HOURS) { offset ->
         val values = members.mapNotNull { it[offset]?.let(metric.value)?.takeIf(metric::accepts) }.sorted()
         if (values.isEmpty()) null else {

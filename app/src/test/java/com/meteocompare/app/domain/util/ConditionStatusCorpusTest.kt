@@ -56,6 +56,6 @@ class ConditionStatusCorpusTest {
                 cases++
             }
         }
-        assertEquals("Status corpus unexpectedly shrank", true, cases >= 1200)
+        assertEquals("Status corpus case count", 1200, cases)
     }
 }

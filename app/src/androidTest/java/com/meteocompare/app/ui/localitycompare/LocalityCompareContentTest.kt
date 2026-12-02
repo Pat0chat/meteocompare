@@ -603,4 +603,3 @@ class LocalityCompareContentTest {
         compose.onNodeWithTag("compare_rain_bar_lyon").assertDoesNotExist()
     }
 }
-
