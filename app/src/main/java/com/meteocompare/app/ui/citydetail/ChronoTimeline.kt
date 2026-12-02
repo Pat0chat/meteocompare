@@ -78,6 +78,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.meteocompare.app.R
 import com.meteocompare.app.ui.components.ConditionStatusIcon
 import com.meteocompare.app.ui.components.semanticTint
@@ -131,6 +132,8 @@ internal fun ChronoTimelineView(
             ?.takeIf { it >= 0 }
     }
     val ariaLabel = stringResource(R.string.timeline_layout_chrono)
+    val showRainPeak = remember(points) { points.any { it.precipitationPeak != null } }
+    val showCape = remember(points) { points.any { it.convectivePotential != null } }
 
     Surface(
         modifier = modifier
@@ -148,6 +151,8 @@ internal fun ChronoTimelineView(
                 width = labelWidth,
                 mode = mode,
                 showDailyRanges = showDailyRanges,
+                showRainPeak = showRainPeak,
+                showCape = showCape,
                 onConvergenceClick = onConvergenceClick
             )
 
@@ -161,6 +166,8 @@ internal fun ChronoTimelineView(
                         mode = mode,
                         showDailyRanges = showDailyRanges,
                         pointCount = points.size,
+                        showRainPeak = showRainPeak,
+                        showCape = showCape,
                         highlightedIndex = highlightedIndex,
                         modifier = Modifier.matchParentSize()
                     )
@@ -200,7 +207,9 @@ internal fun ChronoTimelineView(
                         }
                         ChronoConditionsLane(points = points, mode = mode)
                         ChronoRainLane(points = points, mode = mode, showDailyRanges = showDailyRanges)
+                        if (showRainPeak) ChronoAdaptationLane(points, mode, AdaptationMetric.RAIN_PEAK, showDailyRanges, zone)
                         ChronoCloudLane(points = points, mode = mode, showDailyRanges = showDailyRanges)
+                        if (showCape) ChronoAdaptationLane(points, mode, AdaptationMetric.CAPE, showDailyRanges, zone)
                         ChronoSunshineLane(points = points)
                         ChronoPressureLane(points = points, mode = mode, showDailyRanges = showDailyRanges)
                         ChronoMoistureLane(points = points, humidity = true, mode = mode, showDailyRanges = showDailyRanges)
@@ -219,13 +228,15 @@ private fun ChronoGridBackdrop(
     mode: DisplayMode,
     showDailyRanges: Boolean,
     pointCount: Int,
+    showRainPeak: Boolean,
+    showCape: Boolean,
     highlightedIndex: Int?,
     modifier: Modifier = Modifier
 ) {
     val scheme = MaterialTheme.colorScheme
     val rowDivider = scheme.outlineVariant.copy(alpha = 0.12f)
     val highlight = scheme.primaryContainer.copy(alpha = 0.16f)
-    val rowHeights = chronoRowHeights(mode, showDailyRanges, LocalDensity.current.fontScale)
+    val rowHeights = chronoRowHeights(mode, showDailyRanges, LocalDensity.current.fontScale, showRainPeak, showCape)
 
     Canvas(modifier = modifier) {
         if (pointCount <= 0) return@Canvas
@@ -261,6 +272,8 @@ private fun ChronoLabelsColumn(
     width: Dp,
     mode: DisplayMode,
     showDailyRanges: Boolean,
+    showRainPeak: Boolean,
+    showCape: Boolean,
     onConvergenceClick: (() -> Unit)? = null,
     units: WeatherUnits = LocalWeatherUnits.current
 ) {
@@ -322,12 +335,27 @@ private fun ChronoLabelsColumn(
                 tint = precipitationMetricAccent(),
                 iconTag = "timeline_title_rain_icon"
             )
+            if (showRainPeak) ChronoRowLabel(
+                icon = adaptationMetricIcon(AdaptationMetric.RAIN_PEAK),
+                title = stringResource(adaptationMetricTitle(AdaptationMetric.RAIN_PEAK, mode)),
+                interactionTag = "timeline_title_rain_peak",
+                support = units.label(WeatherUnit.PRECIPITATION_RATE),
+                height = adaptationLaneHeight(showDailyRanges, LocalDensity.current.fontScale),
+                tint = precipitationMetricAccent(), iconTag = "timeline_title_rain_peak_icon", compact = true
+            )
             ChronoRowLabel(
                 icon = Icons.Outlined.Cloud,
                 title = stringResource(R.string.engine_metric_cloud),
                 support = units.label(WeatherUnit.PERCENT),
                 height = chronoCloudRowHeight(mode, showDailyRanges, LocalDensity.current.fontScale),
                 tint = scheme.secondary
+            )
+            if (showCape) ChronoRowLabel(
+                icon = adaptationMetricIcon(AdaptationMetric.CAPE),
+                title = stringResource(adaptationMetricTitle(AdaptationMetric.CAPE, mode)),
+                support = "J/kg",
+                height = adaptationLaneHeight(showDailyRanges, LocalDensity.current.fontScale),
+                tint = scheme.tertiary, iconTag = "timeline_title_cape_icon", compact = true
             )
             ChronoRowLabel(
                 icon = Icons.Filled.WbSunny,
@@ -376,15 +404,17 @@ private fun ChronoLabelsColumn(
             )
         }
 
-        ChronoLabelGrid(mode = mode, showDailyRanges = showDailyRanges, modifier = Modifier.matchParentSize())
+        ChronoLabelGrid(mode = mode, showDailyRanges = showDailyRanges, showRainPeak = showRainPeak,
+            showCape = showCape, modifier = Modifier.matchParentSize())
     }
 }
 
 @Composable
-private fun ChronoLabelGrid(mode: DisplayMode, showDailyRanges: Boolean, modifier: Modifier = Modifier) {
+private fun ChronoLabelGrid(mode: DisplayMode, showDailyRanges: Boolean, showRainPeak: Boolean,
+    showCape: Boolean, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     val divider = scheme.outlineVariant.copy(alpha = 0.10f)
-    val rowHeights = chronoRowHeights(mode, showDailyRanges, LocalDensity.current.fontScale)
+    val rowHeights = chronoRowHeights(mode, showDailyRanges, LocalDensity.current.fontScale, showRainPeak, showCape)
 
     Canvas(modifier = modifier) {
         var y = 0f
@@ -415,7 +445,8 @@ private fun ChronoRowLabel(
     tint: Color,
     iconTag: String? = null,
     onClick: (() -> Unit)? = null,
-    interactionTag: String? = null
+    interactionTag: String? = null,
+    compact: Boolean = false
 ) {
     val clickModifier = if (onClick != null) {
         Modifier.clickable(
@@ -430,14 +461,14 @@ private fun ChronoRowLabel(
             .height(height)
             .then(clickModifier)
             .then(interactionTag?.let { Modifier.testTag(it) } ?: Modifier)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(horizontal = 10.dp, vertical = if (compact) 3.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.labelMedium,
+                style = if (compact) MaterialTheme.typography.labelSmall.copy(lineHeight = 13.sp) else MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
@@ -458,7 +489,7 @@ private fun ChronoRowLabel(
                 Spacer(Modifier.width(6.dp))
                 Text(
                     text = support,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = if (compact) MaterialTheme.typography.labelSmall.copy(lineHeight = 13.sp) else MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
                     maxLines = 1
                 )
@@ -1029,6 +1060,22 @@ private fun ChronoCloudLane(
 }
 
 @Composable
+private fun ChronoAdaptationLane(points: List<SimplifiedTimelinePoint>, mode: DisplayMode,
+    metric: AdaptationMetric, showRanges: Boolean, zone: ZoneId) {
+    val scale = remember(points, metric) { adaptationScale(points, metric) }
+    val height = adaptationLaneHeight(showRanges, LocalDensity.current.fontScale)
+    Row(Modifier.fillMaxWidth().height(height).testTag(if (metric == AdaptationMetric.RAIN_PEAK)
+        "timeline_chrono_rain_peak_lane" else "timeline_chrono_cape_lane")) {
+        points.forEach { point ->
+            ChronoCell {
+                TimelineAdaptationCell(point, mode, metric, showRanges, zone,
+                    modifier = Modifier.fillMaxHeight(), railScale = scale)
+            }
+        }
+    }
+}
+
+@Composable
 private fun ChronoSunshineLane(
     points: List<SimplifiedTimelinePoint>,
     units: WeatherUnits = LocalWeatherUnits.current
@@ -1450,13 +1497,16 @@ private val CHRONO_DAILY_APPARENT_HEIGHT = 50.dp
 internal fun chronoDailyApparentHeight(showDailyRanges: Boolean, fontScale: Float = 1f): Dp =
     CHRONO_DAILY_APPARENT_HEIGHT * if (showDailyRanges) fontScale.coerceAtLeast(1f) else 1f
 
-internal fun chronoRowHeights(mode: DisplayMode, showDailyRanges: Boolean, fontScale: Float = 1f): List<Dp> = listOf(
+internal fun chronoRowHeights(mode: DisplayMode, showDailyRanges: Boolean, fontScale: Float = 1f,
+    showRainPeak: Boolean = false, showCape: Boolean = false): List<Dp> = listOf(
     CHRONO_DATE_HEIGHT,
     chronoTemperatureRowHeight(mode, showDailyRanges, fontScale)
 ) + (if (mode == DisplayMode.DAILY) listOf(chronoDailyApparentHeight(showDailyRanges, fontScale)) else emptyList()) + listOf(
     CHRONO_CONDITIONS_HEIGHT,
-    chronoRainRowHeight(mode, showDailyRanges, fontScale),
-    chronoCloudRowHeight(mode, showDailyRanges, fontScale),
+    chronoRainRowHeight(mode, showDailyRanges, fontScale)
+) + (if (showRainPeak) listOf(adaptationLaneHeight(showDailyRanges, fontScale)) else emptyList()) + listOf(
+    chronoCloudRowHeight(mode, showDailyRanges, fontScale)
+) + (if (showCape) listOf(adaptationLaneHeight(showDailyRanges, fontScale)) else emptyList()) + listOf(
     CHRONO_SUNSHINE_HEIGHT,
     chronoPressureRowHeight(mode, showDailyRanges, fontScale),
     chronoMoistureRowHeight(mode, showDailyRanges, fontScale),

@@ -21,6 +21,20 @@ class ForecastMapperTest {
     }
 
     @Test
+    fun `CAPE aligns to valid timestamps and rejects corrupt values without dropping model`() {
+        val dto = ForecastResponseDto(timezone = "UTC", hourly = HourlyDto(
+            time = listOf("2026-07-23T12:00", "invalid", "2026-07-23T14:00", "2026-07-23T15:00", "2026-07-23T16:00"),
+            temperature2m = listOf(25.0, 26.0, 27.0, 28.0, 29.0),
+            cape = listOf(0.0, 1000.0, 2000.0, -1.0, Double.NaN)
+        ))
+        val hourly = mapper.toSeries(WeatherModel.GFS, dto).hourly
+        assertEquals(listOf(25.0, 27.0, 28.0, 29.0), hourly.temperature2m)
+        assertEquals(listOf(0.0, 2000.0, null, null), hourly.cape)
+        assertEquals(List<Double?>(4) { null }, mapper.toSeries(WeatherModel.GFS,
+            dto.copy(hourly = dto.hourly!!.copy(cape = null))).hourly.cape)
+    }
+
+    @Test
     fun `apparent temperature is aligned and invalid values are rejected`() {
         val dto = ForecastResponseDto(
             timezone = "UTC",

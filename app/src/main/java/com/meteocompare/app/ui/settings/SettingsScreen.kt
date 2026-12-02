@@ -799,6 +799,11 @@ private fun CompactModelRow(
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold
             )
+            if (model == WeatherModel.BOM_ACCESS) {
+                Text(stringResource(R.string.model_discontinued_lot1),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             Spacer(Modifier.height(2.dp))
             Text(
                 text = stringResource(

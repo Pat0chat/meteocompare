@@ -56,7 +56,8 @@ class ForecastMapper @Inject constructor() {
                 directNormalIrradiance = alignValues(validRows, h.directNormalIrradiance) {
                     it?.takeIf { watts -> watts.isFinite() && watts in 0.0..1500.0 }
                 },
-                windGusts10m = alignValues(validRows, h.windGusts10m, ForecastPhysicalLimits::gust)
+                windGusts10m = alignValues(validRows, h.windGusts10m, ForecastPhysicalLimits::gust),
+                cape = alignValues(validRows, h.cape, ForecastPhysicalLimits::cape)
             )
         } ?: HourlyForecast(
             timestamps = emptyList(),

@@ -25,6 +25,8 @@ import com.meteocompare.app.domain.util.resolveDailyCondition
 import com.meteocompare.app.domain.util.DailyConditionPeriod
 import com.meteocompare.app.domain.util.ConditionDecision
 import com.meteocompare.app.domain.util.HourlySampling
+import com.meteocompare.app.domain.util.DailyPrecipitationPeak
+import com.meteocompare.app.domain.util.DailyConvectivePotential
 import com.meteocompare.app.domain.util.ConditionDecisionEngine
 import com.meteocompare.app.domain.util.inZone
 import com.meteocompare.app.domain.util.ConditionOrigin
@@ -197,7 +199,10 @@ internal data class SimplifiedTimelinePoint(
     /** Consensus détaillé par variable, source de vérité des insights. */
     val metricConsensus: Map<ForecastMetric, MetricConsensus> = emptyMap(),
     /** Variables qui dépassent les seuils de divergence. */
-    val divergenceReasons: Set<DivergenceReason> = emptySet()
+    val divergenceReasons: Set<DivergenceReason> = emptySet(),
+    // Presentation-only diagnostics. Never inputs to the consensus/insight engine.
+    val precipitationPeak: DailyPrecipitationPeak? = null,
+    val convectivePotential: DailyConvectivePotential? = null
 ) {
     /** Dérivés de la source unique [divergenceReasons], donc jamais incohérents. */
     val isRainDivergent: Boolean

@@ -39,6 +39,24 @@ class BatchedForecastSplitterTest {
     // ─────────────────────── Mode single-modèle ───────────────────────
 
     @Test
+    fun `CAPE is optional per model and survives cache JSON round trip`() {
+        val response = json.decodeFromString<BatchedForecastResponseDto>(
+            """{"timezone":"UTC","hourly":{"time":["2026-07-23T12:00","2026-07-23T13:00"],
+                "temperature_2m_ncep_gfs_seamless":[20,21],"temperature_2m_ecmwf_ifs":[21,22],
+                "cape_ncep_gfs_seamless":[1500,null]}}"""
+        )
+        val split = BatchedForecastSplitter.split(response, listOf(WeatherModel.GFS, WeatherModel.ECMWF))
+        assertEquals(2, split.size)
+        val gfs = split.getValue(WeatherModel.GFS)
+        assertEquals(listOf(1500.0, null), gfs.hourly?.cape)
+        assertNull(split.getValue(WeatherModel.ECMWF).hourly?.cape)
+        val cached = json.encodeToString(ForecastResponseDto.serializer(), gfs)
+        assertEquals(gfs, json.decodeFromString(ForecastResponseDto.serializer(), cached))
+        val old = json.decodeFromString<ForecastResponseDto>("""{"timezone":"UTC","hourly":{"time":["2026-07-23T12:00"],"temperature_2m":[20]}}""")
+        assertNull(old.hourly?.cape)
+    }
+
+    @Test
     fun `single-model - variables non-suffixees assignees au seul modele demande`() {
         val response = json.decodeFromString<BatchedForecastResponseDto>(
             """{

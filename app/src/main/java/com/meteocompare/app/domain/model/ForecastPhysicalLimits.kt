@@ -22,6 +22,10 @@ object ForecastPhysicalLimits {
     fun temperature(value: Double?): Double? =
         value?.takeIf { it.isFinite() && it in MIN_TEMPERATURE_C..MAX_TEMPERATURE_C }
 
+    /** Broad corruption guard, not a storm threshold. */
+    fun cape(value: Double?): Double? =
+        value?.takeIf { it.isFinite() && it in 0.0..20_000.0 }
+
     fun precipitation(value: Double?): Double? =
         value?.takeIf { it.isFinite() && it in 0.0..MAX_PRECIPITATION_MM }
 

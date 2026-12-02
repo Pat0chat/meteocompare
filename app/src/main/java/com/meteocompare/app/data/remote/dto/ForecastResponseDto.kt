@@ -72,7 +72,9 @@ data class HourlyDto(
     val directNormalIrradiance: List<Double?>? = null,
     /** Maximum des rafales à 10 m sur l’heure précédente, en unité vent demandée. */
     @SerialName("wind_gusts_10m")
-    val windGusts10m: List<Double?>? = null
+    val windGusts10m: List<Double?>? = null,
+    /** Optional instantaneous convective available potential energy (J/kg). */
+    val cape: List<Double?>? = null
 )
 
 @Serializable

@@ -137,6 +137,8 @@ internal fun SimplifiedTimelineCard(
     val dayFormatter = remember(locale) { DateTimeFormatter.ofPattern("EEE d", locale) }
     val precipitationAccent = precipitationMetricAccent()
     val windAccent = windMetricAccent()
+    val showRainPeak = remember(points) { points.any { it.precipitationPeak != null } }
+    val showCape = remember(points) { points.any { it.convectivePotential != null } }
     val listState = rememberLazyListState()
     val chronoScrollState = rememberScrollState()
     val snapFlingBehavior = rememberSnapFlingBehavior(listState)
@@ -272,6 +274,9 @@ internal fun SimplifiedTimelineCard(
                                 isLast = index == points.lastIndex,
                                 isFocused = highlightedKey == timelinePointKey(point),
                                 showDailyRanges = showDailyRanges,
+                                zone = zone,
+                                showRainPeak = showRainPeak,
+                                showCape = showCape,
                                 onConvergenceClick = { showConvergenceInfo = true }
                             )
                         }
@@ -687,6 +692,9 @@ private fun TimelinePointColumn(
     isLast: Boolean,
     isFocused: Boolean,
     showDailyRanges: Boolean = false,
+    zone: ZoneId,
+    showRainPeak: Boolean,
+    showCape: Boolean,
     onConvergenceClick: (() -> Unit)? = null,
     units: WeatherUnits = LocalWeatherUnits.current
 ) {
@@ -879,6 +887,9 @@ private fun TimelinePointColumn(
                 timelineMetricRange(point, TimelineRangeMetric.RAIN_AMOUNT, units, displayLocale) else null,
             rangeTag = "${rangePrefix}_rain_amount_range"
         )
+        if (showRainPeak) TimelineAdaptationCell(point, mode, AdaptationMetric.RAIN_PEAK,
+            showDailyRanges, zone,
+            modifier = Modifier.height(adaptationColumnHeight(showDailyRanges, LocalDensity.current.fontScale)), units = units)
         TimelineMetric(
             icon = Icons.Outlined.Cloud,
             value = point.cloudCoverPercent?.let { "$it%" } ?: "—",
@@ -890,6 +901,9 @@ private fun TimelinePointColumn(
             iconTag = "${rangePrefix}_cloud_icon",
             valueTag = "${rangePrefix}_cloud_value"
         )
+        if (showCape) TimelineAdaptationCell(point, mode, AdaptationMetric.CAPE,
+            showDailyRanges, zone,
+            modifier = Modifier.height(adaptationColumnHeight(showDailyRanges, LocalDensity.current.fontScale)), units = units)
         TimelineMetric(
             icon = Icons.Filled.WbSunny,
             value = formatSunshineDuration(
@@ -1286,7 +1300,7 @@ private fun orderedDivergenceReasons(
  * wrap to a tiny second line. Rows with no range retain the same alignment.
  */
 @Composable
-private fun TimelineMetric(
+internal fun TimelineMetric(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     value: String,
     tint: Color,
@@ -1296,14 +1310,15 @@ private fun TimelineMetric(
     compact: Boolean = false,
     iconTag: String? = null,
     valueTag: String? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    singleLineHeight: androidx.compose.ui.unit.Dp = 20.dp
 ) {
     val semanticModifier = if (semanticLabel != null) Modifier.semantics(mergeDescendants = true) {
         contentDescription = "$semanticLabel $value${range?.let { " $it" } ?: ""}"
     } else Modifier
     if (!compact && range == null) {
         // Preserve the established layout when ranges are off.
-        Row(modifier = modifier.height(20.dp).then(semanticModifier),
+        Row(modifier = modifier.height(singleLineHeight).then(semanticModifier),
             verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, contentDescription = null, tint = tint,
                 modifier = Modifier.size(12.dp).then(iconTag?.let { Modifier.testTag(it) } ?: Modifier))

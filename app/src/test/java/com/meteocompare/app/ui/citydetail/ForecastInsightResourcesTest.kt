@@ -93,4 +93,11 @@ class ForecastInsightResourcesTest {
             weatherChangeTitleRes(insight)
         )
     }
+    @Test
+    fun `high absolute temperature is not a local heat anomaly title without evidence`() {
+        val ordinaryShift = ForecastInsight(kind = ForecastInsightKind.TEMPERATURE_CHANGE, value = 8, targetValue = 36)
+        assertEquals(R.string.forecast_insight_title_temperature_unusual_warming, temperatureChangeTitleRes(ordinaryShift))
+        assertEquals(R.string.local_thermal_warm_insight, temperatureChangeTitleRes(ordinaryShift.copy(targetValue = 28, localHeatAnomalyC = 6.0)))
+        assertEquals(R.string.forecast_insight_title_temperature_frost, temperatureChangeTitleRes(ordinaryShift.copy(targetValue = -2, localHeatAnomalyC = 6.0)))
+    }
 }

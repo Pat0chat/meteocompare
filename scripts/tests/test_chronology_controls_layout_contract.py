@@ -47,7 +47,7 @@ class ChronologyUiContract(unittest.TestCase):
         self.assertIn('TimelineRangeMetric.HOURLY_APPARENT_TEMPERATURE', CHRONO)
 
     def test_daily_columns_use_shared_icon_rail_and_secondary_ranges(self):
-        body = section(COLUMNS, 'private fun TimelineMetric(',
+        body = section(COLUMNS, 'internal fun TimelineMetric(',
                        'private fun TimelineSupportingText(')
         self.assertIn('Box(Modifier.width(15.dp)', body)
         self.assertIn('modifier = Modifier.weight(1f)', body)

@@ -47,7 +47,8 @@ class ForecastDataChainContractTest {
                 "wind_speed_10m_${key}": [55.5],
                 "wind_direction_10m_${key}": [166],
                 "wind_gusts_10m_${key}": [77.7],
-                "weather_code_${key}": [61]
+                "weather_code_${key}": [61],
+                "cape_${key}": [1234.0]
               },
               "daily": {
                 "time": ["2026-08-16"],
@@ -74,6 +75,7 @@ class ForecastDataChainContractTest {
         val series = mapper.toSeries(WeatherModel.GFS, dto!!)
         assertEquals(listOf(21.1), series.hourly.temperature2m)
         assertEquals(listOf(18.6), series.hourly.apparentTemperature)
+        assertEquals(listOf(1234.0), series.hourly.cape)
         assertEquals(listOf(2.2), series.hourly.precipitation)
         assertEquals(listOf(33), series.hourly.precipitationProbability)
         assertEquals(listOf(98), series.hourly.cloudCover)
@@ -207,7 +209,7 @@ class ForecastDataChainContractTest {
                 "cloud_cover", "cloud_cover_low", "cloud_cover_mid", "cloud_cover_high",
                 "sunshine_duration", "direct_normal_irradiance",
                 "wind_speed_10m", "wind_direction_10m",
-                "wind_gusts_10m", "weather_code"
+                "wind_gusts_10m", "weather_code", "cape"
             ),
             OpenMeteoApi.DEFAULT_HOURLY_VARS.split(',').toSet()
         )

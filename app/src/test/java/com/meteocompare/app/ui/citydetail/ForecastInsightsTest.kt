@@ -1,6 +1,7 @@
 package com.meteocompare.app.ui.citydetail
 
 import com.meteocompare.app.domain.model.WeatherCondition
+import com.meteocompare.app.domain.model.DayNormals
 import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -85,17 +86,25 @@ class ForecastInsightsTest {
     }
 
     @Test
-    fun `heat threshold creates a useful temperature event`() {
-        val points = listOf(
-            point(hour = 0, temperature = 24.0),
-            point(hour = 3, temperature = 31.0)
-        )
+    fun `heat insight depends on local daily reference and never fixed 30 degree threshold`() {
+        val points = listOf(point(hour = 0, temperature = 24.0), point(hour = 3, temperature = 31.0))
+        val timeline = overview(points, timezone = "UTC")
+        val tropical = mapOf(723 to DayNormals(7, 23, 31.0, 24.0))
+        val temperate = mapOf(723 to DayNormals(7, 23, 25.0, 15.0))
+        assertFalse(buildForecastInsights(timeline).any { it.kind == ForecastInsightKind.TEMPERATURE_CHANGE })
+        assertFalse(buildForecastInsights(timeline, tropical).any { it.kind == ForecastInsightKind.TEMPERATURE_CHANGE })
+        val insight = buildForecastInsights(timeline, temperate).first { it.kind == ForecastInsightKind.TEMPERATURE_CHANGE }
+        assertEquals(6.0, insight.localHeatAnomalyC!!, 0.0)
+        assertEquals(ForecastInsightLevel.WATCH, insight.level)
+    }
 
-        val insights = buildForecastInsights(overview(points, timezone = "UTC"))
-
-        assertTrue(insights.any {
-            it.kind == ForecastInsightKind.TEMPERATURE_CHANGE && it.targetValue == 31
-        })
+    @Test
+    fun `local date selects correct reference across midnight`() {
+        val points = listOf(point(hour = 7, temperature = 20.0), point(hour = 9, temperature = 21.0))
+        val timeline = overview(points, timezone = "Asia/Manila")
+        val normals = mapOf(723 to DayNormals(7, 23, 30.0, 20.0), 724 to DayNormals(7, 24, 15.0, 10.0))
+        val insight = buildForecastInsights(timeline, normals).first { it.kind == ForecastInsightKind.TEMPERATURE_CHANGE }
+        assertEquals(6.0, insight.localHeatAnomalyC!!, 0.0)
     }
 
     @Test

@@ -81,7 +81,8 @@ internal sealed interface GraphicForecastUiState {
         val solarByDate: Map<LocalDate, GraphicSolarWindow>,
         val modelValuesByInstant: Map<Instant, List<GraphicModelValue>>,
         val vigilance: VigilanceForecast? = null,
-        val calculatedAt: Instant
+        val calculatedAt: Instant,
+        val vigilanceLoading: Boolean = false
     ) : GraphicForecastUiState
 
     data class Error(val message: String) : GraphicForecastUiState
@@ -108,6 +109,7 @@ class GraphicForecastViewModel @Inject constructor(
     private var loadJob: Job? = null
     private var vigilanceJob: Job? = null
     private var latestVigilance: VigilanceForecast? = null
+    private var vigilanceLoading = false
     private var latestUv: UvForecast? = null
     private var uvCityId: String? = null
     private var uvJob: Job? = null
@@ -174,10 +176,12 @@ class GraphicForecastViewModel @Inject constructor(
                                         forecast = result.data,
                                         now = now,
                                         engineContext = engineContext,
-                                        vigilance = latestVigilance
+                                        vigilance = null
                                     )
                                 }
-                                _state.value = loaded
+                                // A vigilance response may arrive during computation. Publish the
+                                // newest state on Main, not the earlier snapshot.
+                                _state.value = loaded.copy(vigilance = latestVigilance, vigilanceLoading = vigilanceLoading)
                             }
 
                             is ApiResult.Error -> if (_state.value !is GraphicForecastUiState.Loaded) {
@@ -218,29 +222,29 @@ class GraphicForecastViewModel @Inject constructor(
 
     private fun launchVigilance(city: City) {
         latestVigilance = null
+        vigilanceLoading = city.isFrenchLocation
+        _state.update { current ->
+            if (current is GraphicForecastUiState.Loaded && current.city.id == city.id) {
+                current.copy(vigilance = null, vigilanceLoading = vigilanceLoading)
+            } else current
+        }
         if (!city.isFrenchLocation) return
         vigilanceJob = viewModelScope.launch {
-            runSuspendCatching {
+            val result = runSuspendCatching {
                 vigilanceRepository.getVigilance(
                     city = city,
                     includeCoast = city.marineEnabled,
                     forceRefresh = false
                 )
-            }.onSuccess { result ->
-                if (result is ApiResult.Success) {
-                    latestVigilance = result.data
-                    _state.update { current ->
-                        if (current is GraphicForecastUiState.Loaded) {
-                            current.copy(vigilance = result.data)
-                        } else current
-                    }
-                }
             }.onFailure { error ->
-                android.util.Log.w(
-                    "MeteoCompare/GraphicForecast",
-                    "Unable to load vigilance for city=$cityId",
-                    error
-                )
+                android.util.Log.w("MeteoCompare/GraphicForecast", "Unable to load vigilance for city=$cityId", error)
+            }.getOrNull()
+            latestVigilance = if (result is ApiResult.Success) result.data else null
+            vigilanceLoading = false
+            _state.update { current ->
+                if (current is GraphicForecastUiState.Loaded && current.city.id == city.id) {
+                    current.copy(vigilance = latestVigilance, vigilanceLoading = false)
+                } else current
             }
         }
     }

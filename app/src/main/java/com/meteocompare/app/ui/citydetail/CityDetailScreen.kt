@@ -4,6 +4,10 @@ import com.meteocompare.app.core.util.windCardinal
 import com.meteocompare.app.domain.util.HourlySampling
 import com.meteocompare.app.domain.util.forecastDailyWindDirection
 import com.meteocompare.app.domain.util.dailyAtmosphericMetrics
+import com.meteocompare.app.domain.util.dailyThermalAnomalies
+import com.meteocompare.app.domain.util.dailyConvectivePotential
+import com.meteocompare.app.domain.util.convectiveHours
+import com.meteocompare.app.domain.model.ForecastPhysicalLimits
 
 import com.meteocompare.app.core.locale.LocalClockFormatPreference
 import com.meteocompare.app.core.locale.WeatherTimeFormat
@@ -124,6 +128,10 @@ import com.meteocompare.app.domain.model.BiasVariable
 import com.meteocompare.app.domain.model.CityDetailContentTab
 import com.meteocompare.app.domain.model.CityDetailSection
 import com.meteocompare.app.domain.model.CityDetailViewMode
+import com.meteocompare.app.domain.model.ModelAvailability
+import com.meteocompare.app.domain.model.modelAvailability
+import com.meteocompare.app.domain.util.dailyPrecipitationPeak
+import com.meteocompare.app.domain.util.DailyPrecipitationPeak
 import com.meteocompare.app.domain.model.CityForecast
 import com.meteocompare.app.domain.model.ConfidenceScore
 import com.meteocompare.app.domain.model.DailyForecast
@@ -698,16 +706,22 @@ private fun LoadedView(
         val currentHour = computeHourlyHorizon(forecast.city.timezone, presentationNow).first
         currentHourlyApparentTemperature(baseHourlyTimeline, currentHour)
     }
-    val hourlyTimelinePoints = remember(baseHourlyTimeline, uvForecast) {
-        baseHourlyTimeline.withUvIndex(uvForecast)
+    val enrichedHourlyTimeline = remember(baseHourlyTimeline, forecast, presentationNow) {
+        baseHourlyTimeline.withAdaptationMetrics(forecast, DisplayMode.HOURLY, presentationNow)
     }
-    val dailyTimelinePoints = remember(baseDailyTimeline, uvForecast) {
-        baseDailyTimeline.withUvIndex(uvForecast)
+    val enrichedDailyTimeline = remember(baseDailyTimeline, forecast, presentationNow) {
+        baseDailyTimeline.withAdaptationMetrics(forecast, DisplayMode.DAILY, presentationNow)
+    }
+    val hourlyTimelinePoints = remember(enrichedHourlyTimeline, uvForecast) {
+        enrichedHourlyTimeline.withUvIndex(uvForecast)
+    }
+    val dailyTimelinePoints = remember(enrichedDailyTimeline, uvForecast) {
+        enrichedDailyTimeline.withUvIndex(uvForecast)
     }
     val overviewTimeline = remember(baseHourlyTimeline, baseDailyTimeline, forecast.city.timezone) {
         overviewFromTimelines(baseHourlyTimeline, baseDailyTimeline, forecast.city.timezone)
     }
-    val forecastEvents = remember(overviewTimeline) { detectForecastEvents(overviewTimeline) }
+    val forecastEvents = remember(overviewTimeline, normals) { detectForecastEvents(overviewTimeline, normals) }
     val insights = remember(forecastEvents) { buildForecastInsights(forecastEvents) }
     val evolutionHighlight = (evolutionState as? ForecastEvolutionState.Loaded)?.highlight
     val hasInsightSection = insights.isNotEmpty() || evolutionHighlight != null
@@ -731,13 +745,13 @@ private fun LoadedView(
         TimelineRange.HOURLY -> hourlyTimelinePoints
         TimelineRange.DAILY -> dailyTimelinePoints
     }
-    val timelineEvents = remember(timelineMode, timelineAnalysisPoints, forecast.city.timezone) {
+    val timelineEvents = remember(timelineMode, timelineAnalysisPoints, forecast.city.timezone, normals) {
         detectForecastEvents(
             OverviewTimeline(
                 mode = timelineMode,
                 analysisPoints = timelineAnalysisPoints,
                 timezone = forecast.city.timezone
-            )
+            ), normals
         )
     }
     val timelineDisplayPoints = remember(timelineAnalysisPoints, timelineRange) {
@@ -860,6 +874,7 @@ private fun LoadedView(
             summaryDay?.let { today ->
                 TodaySummaryCard(
                     today = today,
+                    normals = normals,
                     modelCount = forecast.availableModels.size,
                     forecast = forecast,
                     engine = engineContext.engine,
@@ -1072,7 +1087,7 @@ private fun LoadedView(
         }
 
         if (forecast.errors.isNotEmpty()) {
-            item("errors") { PartialErrorsSection(forecast.errors) }
+            item("errors") { PartialErrorsSection(forecast) }
         }
     }
 
@@ -1269,6 +1284,48 @@ internal fun DetailedComparisonContent(
                     }
                     WeatherLegend()
                 }
+                val zone = resolveCityZone(forecast.city.timezone)
+                if (mode == DisplayMode.DAILY) {
+                    val potentials = remember(forecast, cityToday, zone) {
+                        (0 until ForecastDisplayHorizon.DAYS).map { cityToday.plusDays(it.toLong()) }
+                            .map { it to forecast.dailyConvectivePotential(it, zone) }
+                            .filter { it.second.peakCape != null || it.second.strongestSignal != null }
+                    }
+                    DetailTableCard {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(stringResource(R.string.convective_title), style = MaterialTheme.typography.titleSmall)
+                            AdaptationCaption(stringResource(R.string.convective_explanation))
+                            val locale = LocalConfiguration.current.locales[0]
+                            val dateFormat = remember(locale) { DateTimeFormatter.ofPattern("EEE d MMM", locale) }
+                            if (potentials.isEmpty()) AdaptationCaption(stringResource(R.string.convective_cape_unavailable))
+                            potentials.forEach { (date, potential) ->
+                                HorizontalDivider()
+                                Text(date.format(dateFormat), style = MaterialTheme.typography.labelLarge)
+                                ConvectivePotentialGraphic(potential, zone, units)
+                            }
+                        }
+                    }
+                } else {
+                    val hours = remember(forecast, presentationNow) {
+                        val (start, end) = computeHourlyHorizon(forecast.city.timezone, presentationNow)
+                        forecast.convectiveHours(start, end)
+                    }
+                    Text(stringResource(R.string.convective_title), style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.padding(12.dp))
+                    if (hours.any { it.capeModelCount > 0 }) {
+                        DetailTableCard {
+                            HourlyForecastTable(
+                                forecast = forecast, now = presentationNow,
+                                valueExtractor = { hourly, idx -> ForecastPhysicalLimits.cape(hourly.cape.getOrNull(idx)) },
+                                valueFormatter = { "${units.number(it)} J/kg" }, modifier = Modifier.padding(8.dp)
+                            )
+                        }
+                    } else {
+                        Text(stringResource(R.string.convective_cape_unavailable), modifier = Modifier.padding(8.dp))
+                    }
+                    Text(stringResource(R.string.convective_explanation), style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(8.dp))
+                }
             }
 
             CityDetailContentTab.TEMPERATURE -> {
@@ -1285,6 +1342,24 @@ internal fun DetailedComparisonContent(
                         )
                     }
                     MinMaxForecastLegend(normalsAvailable = normals != null)
+                    val anomalies = remember(forecast, cityToday, normals) {
+                        (0 until ForecastDisplayHorizon.DAYS).map { cityToday.plusDays(it.toLong()) }
+                            .mapNotNull { date -> forecast.dailyThermalAnomalies(date, normals)?.let { date to it } }
+                    }
+                    DetailTableCard {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(stringResource(R.string.local_thermal_title), style = MaterialTheme.typography.titleSmall)
+                            AdaptationCaption(stringResource(R.string.local_thermal_explanation))
+                            val locale = LocalConfiguration.current.locales[0]
+                            val dateFormat = remember(locale) { DateTimeFormatter.ofPattern("EEE d MMM", locale) }
+                            if (anomalies.isEmpty()) AdaptationCaption(stringResource(R.string.local_thermal_unavailable))
+                            anomalies.forEach { (date, anomaly) ->
+                                HorizontalDivider()
+                                Text(date.format(dateFormat), style = MaterialTheme.typography.labelLarge)
+                                ThermalAnomalyGraphic(anomaly, units)
+                            }
+                        }
+                    }
                 } else {
                     val apparentPrefix = stringResource(R.string.apparent_temperature_widget_prefix)
                     DetailTableCard {
@@ -1384,6 +1459,27 @@ internal fun DetailedComparisonContent(
                         onBiasChipClick = onBiasChipClick,
                         legend = { PrecipitationLegend() }
                     )
+                    val zone = resolveCityZone(forecast.city.timezone)
+                    val peaks = remember(forecast, cityToday, zone) {
+                        (0 until ForecastDisplayHorizon.DAYS).map { cityToday.plusDays(it.toLong()) }
+                            .map { it to forecast.dailyPrecipitationPeak(it, zone) }
+                            .filter { it.second.byModel.isNotEmpty() }
+                    }
+                    if (peaks.isNotEmpty()) {
+                        DetailTableCard {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(stringResource(R.string.precipitation_peak_title), style = MaterialTheme.typography.titleSmall)
+                                Text(stringResource(R.string.precipitation_peak_explanation), style = MaterialTheme.typography.bodySmall)
+                                val locale = LocalConfiguration.current.locales[0]
+                                val dateFormat = remember(locale) { DateTimeFormatter.ofPattern("EEE d MMM", locale) }
+                                peaks.forEach { (date, peak) ->
+                                    HorizontalDivider()
+                                    Text(date.format(dateFormat), style = MaterialTheme.typography.labelLarge)
+                                    PrecipitationPeakGraphic(peak, zone, units)
+                                }
+                            }
+                        }
+                    }
                 } else {
                     DetailTableCard {
                         HourlyForecastTable(
@@ -1404,6 +1500,7 @@ internal fun DetailedComparisonContent(
                     }
                     HourlyPrecipitationLegend()
                 }
+
             }
 
             CityDetailContentTab.WIND -> {
@@ -1709,7 +1806,8 @@ internal fun TodaySummaryCard(
     engine: ForecastEngine = ForecastEngine.DEFAULT,
     forecast: CityForecast? = null,
     units: WeatherUnits = LocalWeatherUnits.current,
-    now: Instant = Instant.now()
+    now: Instant = Instant.now(),
+    normals: Map<Int, DayNormals>? = null
 ) {
     val solarWindow = remember(forecast, today.date) {
         forecast?.let { detailSolarWindow(it, today.date) }
@@ -1955,21 +2053,70 @@ internal fun TodaySummaryCard(
                             UvIndexGauge(value = uvIndex, modifier = Modifier.fillMaxWidth())
                         }
                     }
+                    val peak = remember(forecast, today.date, solarZone) {
+                        forecast?.dailyPrecipitationPeak(today.date, solarZone)
+                    }
+                    val anomalies = remember(forecast, today.date, normals) {
+                        forecast?.dailyThermalAnomalies(today.date, normals)
+                    }
+                    val convection = remember(forecast, today.date, solarZone) {
+                        forecast?.dailyConvectivePotential(today.date, solarZone)
+                    }
+                    val capeHours = remember(forecast, today.date, solarZone) {
+                        forecast?.convectiveHours(today.date.atStartOfDay(solarZone).toInstant(),
+                            today.date.plusDays(1).atStartOfDay(solarZone).toInstant()).orEmpty()
+                    }
                     DetailMetricGrid(
                         today = today,
                         samples = remember(forecast, today.date) {
                             buildTodaySummaryDispersionSamples(forecast, today.date)
                         },
                         windDirectionLabel = windDirectionLabel,
-                        engine = engine
+                        engine = engine,
+                        anomalies = anomalies,
+                        peak = peak,
+                        zone = solarZone,
+                        units = units
                     )
                     if (cloudLayerHours.isNotEmpty()) {
                         Spacer(Modifier.height(8.dp))
                         SummarySectionDivider()
                         TodayCloudLayersCard(cloudLayerHours, solarZone, dateLocale)
                     }
+                    if (convection != null && (convection.peakCape != null || convection.strongestSignal != null)) {
+                        Spacer(Modifier.height(6.dp))
+                        SummarySectionDivider(Modifier.testTag("today_cape_section_divider"))
+                        TodayConvectivePotentialGraphic(convection, solarZone, units, capeHours,
+                            today.date.atStartOfDay(solarZone).toInstant(),
+                            today.date.plusDays(1).atStartOfDay(solarZone).toInstant(),
+                            currentHour = computeHourlyHorizon(solarZone.id, now).first,
+                            localityKey = forecast?.city?.id.orEmpty())
+                    }
+
                 }
             }
+        }
+    }
+}
+
+@Composable
+internal fun DailyPeakSummary(peak: DailyPrecipitationPeak, zone: java.time.ZoneId, units: WeatherUnits, showModels: Boolean) {
+    val locale = LocalConfiguration.current.locales[0]
+    val clock = WeatherTimeFormat.clock(locale, LocalClockFormatPreference.current)
+    fun rate(mm: Double?) = units.format(mm, WeatherUnit.PRECIPITATION_RATE, 1, locale)
+    Column(Modifier.testTag("daily_precipitation_peak"), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(stringResource(R.string.precipitation_peak_summary, rate(peak.medianMm), rate(peak.minMm), rate(peak.maxMm)),
+            style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.precipitation_peak_coverage, peak.byModel.size, peak.completeModels),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        peak.strongest?.takeIf { it.amountMm > 0.0 }?.let { strongest ->
+            Text(stringResource(R.string.precipitation_peak_window,
+                strongest.start.atZone(zone).format(clock), strongest.end.atZone(zone).format(clock)),
+                style = MaterialTheme.typography.bodySmall)
+        }
+        if (showModels) peak.byModel.entries.sortedBy { it.key.ordinal }.forEach { (model, value) ->
+            Text("${model.displayName} · ${rate(value.amountMm)} (${value.validHours}/${value.expectedHours} h)",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -2210,19 +2357,24 @@ private fun DetailMetricGrid(
     today: DayConfidence,
     samples: TodaySummaryDispersionSamples,
     windDirectionLabel: String?,
-    engine: ForecastEngine
+    engine: ForecastEngine,
+    anomalies: com.meteocompare.app.domain.util.DailyThermalAnomalies? = null,
+    peak: DailyPrecipitationPeak? = null,
+    zone: java.time.ZoneId = java.time.ZoneOffset.UTC,
+    units: WeatherUnits = LocalWeatherUnits.current
 ) {
     val apparentMin = remember(samples.apparentMin) { apparentDispersion(samples.apparentMin) }
     val apparentMax = remember(samples.apparentMax) { apparentDispersion(samples.apparentMax) }
     val hasAnyMetric = apparentMin != null || apparentMax != null || today.tempMin != null || today.tempMax != null ||
-        today.precipitation != null || today.windMax != null || today.windGustMax != null
+        today.precipitation != null || today.windMax != null || today.windGustMax != null ||
+        anomalies != null || peak?.byModel?.isNotEmpty() == true
     if (!hasAnyMetric) return
 
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
-        if (today.tempMin != null || today.tempMax != null || apparentMin != null || apparentMax != null) {
+        if (today.tempMin != null || today.tempMax != null || apparentMin != null || apparentMax != null || anomalies != null) {
             // One °C domain for all four bands: air Min/Max and feels-like Min/Max.
             val tempDomain = compactTemperatureDispersionDomain(today, samples, apparentMin, apparentMax)
             SummaryMetricSection(tag = TAG_TODAY_SUMMARY_TEMP_PANEL) {
@@ -2305,15 +2457,19 @@ private fun DetailMetricGrid(
                         testTag = "today_apparent_max_central"
                     )
                 }
+                if (anomalies != null) {
+                    Spacer(Modifier.height(5.dp))
+                    ThermalAnomalyGraphic(anomalies, units)
+                }
             }
         }
 
-        today.precipitation?.let { precipitation ->
-            if (today.tempMin != null || today.tempMax != null || apparentMin != null || apparentMax != null) {
+        if (today.precipitation != null || peak?.byModel?.isNotEmpty() == true) {
+            if (today.tempMin != null || today.tempMax != null || apparentMin != null || apparentMax != null || anomalies != null) {
                 SummarySectionDivider()
             }
-            val rain = precipitationDispersionPresentation(precipitation)
-            val rainHeaderDetail = rain.probabilityPercent?.let { probability ->
+            val rain = today.precipitation?.let(::precipitationDispersionPresentation)
+            val rainHeaderDetail = rain?.probabilityPercent?.let { probability ->
                 stringResource(R.string.metric_precip_probability_only, probability)
             }
 
@@ -2324,32 +2480,39 @@ private fun DetailMetricGrid(
                     accent = precipitationMetricAccent(),
                     trailing = rainHeaderDetail
                 )
-                DispersionMetricRow(
-                    semanticLabel = stringResource(R.string.var_precipitation),
-                    subLabel = stringResource(R.string.metric_precip_central_scenario),
-                    accent = precipitationMetricAccent(),
-                    central = rain.central,
-                    fallbackMin = rain.min,
-                    fallbackMax = rain.max,
-                    samples = samples.precipitation,
-                    unit = WeatherUnit.PRECIPITATION,
-                    digits = 1,
-                    // The rain probability and model split already explain uncertainty.
-                    nonNegative = true,
-                    engine = engine,
-                    centralTestTag = TAG_TODAY_SUMMARY_PRECIP_CENTRAL,
-                    rainDetails = rain,
-                    modelProbabilities = samples.precipitationProbabilities
-                )
-                RainModelSummary(
-                    presentation = rain,
-                    accent = precipitationMetricAccent()
-                )
+                if (rain != null) {
+                    DispersionMetricRow(
+                        semanticLabel = stringResource(R.string.var_precipitation),
+                        subLabel = stringResource(R.string.metric_precip_central_scenario),
+                        accent = precipitationMetricAccent(),
+                        central = rain.central,
+                        fallbackMin = rain.min,
+                        fallbackMax = rain.max,
+                        samples = samples.precipitation,
+                        unit = WeatherUnit.PRECIPITATION,
+                        digits = 1,
+                        // The rain probability and model split already explain uncertainty.
+                        nonNegative = true,
+                        engine = engine,
+                        centralTestTag = TAG_TODAY_SUMMARY_PRECIP_CENTRAL,
+                        rainDetails = rain,
+                        modelProbabilities = samples.precipitationProbabilities
+                    )
+                    RainModelSummary(
+                        presentation = rain,
+                        accent = precipitationMetricAccent()
+                    )
+                }
+                if (peak != null && peak.byModel.isNotEmpty()) {
+                    Spacer(Modifier.height(5.dp))
+                    PrecipitationPeakGraphic(peak, zone, units)
+                }
             }
         }
 
         if (today.windMax != null || today.windGustMax != null) {
-            if (today.tempMin != null || today.tempMax != null || apparentMin != null || apparentMax != null || today.precipitation != null) {
+            if (today.tempMin != null || today.tempMax != null || apparentMin != null || apparentMax != null || today.precipitation != null ||
+                anomalies != null || peak?.byModel?.isNotEmpty() == true) {
                 SummarySectionDivider()
             }
             val isGustOnly = today.windMax == null
@@ -2400,8 +2563,8 @@ private fun DetailMetricGrid(
 
 /** Séparation raccourcie et plus lisible, commune à tous les groupes du résumé. */
 @Composable
-internal fun SummarySectionDivider() {
-    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+internal fun SummarySectionDivider(modifier: Modifier = Modifier) {
+    Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         HorizontalDivider(
             modifier = Modifier
                 .fillMaxWidth(0.78f)
@@ -3858,22 +4021,35 @@ private fun ConfidenceBadge(percent: Int, onClick: () -> Unit = {}) {
 }
 
 @Composable
-private fun PartialErrorsSection(errors: Map<WeatherModel, String>) {
+internal fun PartialErrorsSection(forecast: CityForecast) {
+    val (outside, unavailable) = forecast.errors.entries
+        .filter { (model, _) -> model !in forecast.seriesByModel }
+        .partition { (model, _) ->
+            forecast.modelAvailability(model) == ModelAvailability.OUTSIDE_ESTIMATED_COVERAGE
+        }
     Column(modifier = Modifier.padding(horizontal = 16.dp)) {
         HorizontalDivider()
-        Spacer(Modifier.height(12.dp))
-        Text(
-            text = stringResource(R.string.models_unavailable),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.error
-        )
-        Spacer(Modifier.height(4.dp))
-        errors.forEach { (model, message) ->
-            Text(
-                text = "• ${model.displayName} : $message",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+        if (outside.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            Text(stringResource(R.string.model_outside_estimated_coverage),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            outside.forEach { (model, _) ->
+                Text("• ${model.displayName}", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (unavailable.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            Text(stringResource(R.string.models_unavailable),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.error)
+            unavailable.forEach { (model, message) ->
+                val reason = if (forecast.modelAvailability(model) == ModelAvailability.DISCONTINUED)
+                    stringResource(R.string.model_discontinued_lot1) else message
+                Text("• ${model.displayName} : $reason", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }

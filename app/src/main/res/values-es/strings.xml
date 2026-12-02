@@ -636,13 +636,13 @@ datos</string>
     <string name="forecast_insight_detail_rain_fused_uncertainty">Destaca un episodio, pero su intensidad o momento varía entre modelos.</string>
     <string name="forecast_insight_detail_rain_thunderstorm_uncertain">Destaca un riesgo de tormenta, aunque el momento sigue siendo incierto.</string>
     <string name="forecast_insight_title_temperature_frost">Riesgo de helada</string>
-    <string name="forecast_insight_title_temperature_heat">Calor notable</string>
-    <string name="forecast_insight_title_temperature_extreme_heat">Calor muy intenso</string>
+
+
     <string name="forecast_insight_title_temperature_uncertain">Temperatura incierta</string>
     <string name="forecast_insight_title_temperature_unusual_cooling">Enfriamiento inusual</string>
     <string name="forecast_insight_title_temperature_unusual_warming">Calentamiento inusual</string>
     <string name="forecast_insight_detail_temperature_frost">Las temperaturas podrían alcanzar o bajar de %1$s.</string>
-    <string name="forecast_insight_detail_temperature_heat">Podría alcanzarse un umbral de calor notable.</string>
+
     <string name="forecast_insight_detail_temperature_uncertain">Los escenarios de los modelos muestran un amplio rango de temperaturas.</string>
     <string name="forecast_insight_detail_temperature_unusual">Un cambio inusual para esta hora del día.</string>
     <string name="forecast_insight_metric_precipitation">%1$s %2$s</string>
@@ -1274,4 +1274,61 @@ datos</string>
     <string name="sunshine_source_total">Estimación a partir de la nubosidad total (fracción de cielo despejado).</string>
     <string name="sunshine_extrapolated">En algunos modelos se extrapola la fracción soleada de las horas disponibles a la duración del día.</string>
     <string name="home_manual_refresh_stale">Actualizar las previsiones obsoletas</string>
+
+    <string name="vigilance_unsupported_location">Servicio oficial de avisos no disponible para esta localidad</string>
+    <string name="vigilance_data_unavailable">Datos de avisos temporalmente no disponibles</string>
+    <string name="vigilance_incomplete_period">Los avisos no cubren todo el periodo mostrado</string>
+    <string name="model_outside_estimated_coverage">Fuera de la zona de cobertura estimada</string>
+    <string name="precipitation_peak_title">Pico de precipitación en una hora</string>
+    <string name="precipitation_peak_explanation">Máximo de las acumulaciones horarias disponibles (lluvia y otras precipitaciones). La interpolación puede suavizar los picos. Un día incompleto puede subestimar el máximo.</string>
+    <string name="precipitation_peak_summary">Mediana: %1$s · rango: %2$s – %3$s</string>
+    <string name="precipitation_peak_coverage">Modelos con datos: %1$d · días completos: %2$d</string>
+    <string name="precipitation_peak_window">Intervalo del pico más alto: %1$s – %2$s</string>
+    <string name="vigilance_loading_lot1">Cargando avisos oficiales…</string>
+    <string name="vigilance_timing_unavailable_lot1">Aviso comunicado, horario no disponible</string>
+    <string name="model_discontinued_lot1">Fuente discontinuada en Open-Meteo (BOM ACCESS)</string>
+
+    <!-- Issue #60, lot 2: climate and convection -->
+    <string name="local_thermal_title">Anomalías térmicas locales</string>
+    <string name="local_thermal_unavailable">Referencia climática o previsión diaria no disponible.</string>
+    <string name="local_thermal_max">Máxima</string>
+    <string name="local_thermal_min">Mínima</string>
+    <string name="local_thermal_much_cooler">Mucho más fresco</string>
+    <string name="local_thermal_cooler">Más fresco</string>
+    <string name="local_thermal_near">Cerca de la referencia</string>
+    <string name="local_thermal_warmer">Más cálido</string>
+    <string name="local_thermal_much_warmer">Mucho más cálido</string>
+
+    <string name="local_thermal_explanation">Diferencia entre la mediana de los modelos y la media ERA5 de la misma fecha durante unos 10 años. Umbrales orientativos de ±3 y ±5 °C, no percentiles ni avisos sanitarios.</string>
+    <string name="local_thermal_warm_insight">Calor por encima de la referencia local</string>
+    <string name="local_thermal_warm_insight_detail">La temperatura supera claramente la máxima diaria habitual. No es un aviso sanitario.</string>
+    <string name="convective_title">CAPE y potencial de tormentas</string>
+    <string name="convective_cape_unavailable">CAPE no disponible para los plazos mostrados.</string>
+    <string name="convective_cape_peak">Pico de la mediana disponible: %1$s J/kg (%2$s–%3$s) a las %4$s</string>
+    <string name="convective_cape_coverage">CAPE: %1$d/%2$d modelos a esa hora · %3$d plazos con CAPE</string>
+    <string name="convective_signal_thunder">Códigos de tormenta previstos</string>
+    <string name="convective_signal_wet">Inestabilidad y precipitación previstas</string>
+    <string name="convective_signal_unstable">Inestabilidad; sin otra señal confirmada</string>
+    <string name="convective_signal_none">Sin señal elevada en los datos disponibles; aún pueden producirse tormentas.</string>
+    <string name="convective_signal_counts">CAPE ≥ 1000: %1$d/%2$d · Con precipitación entre modelos inestables con datos: %3$d/%6$d · Códigos de tormenta: %4$d/%5$d</string>
+    <string name="convective_explanation">CAPE mide energía potencial (J/kg). El umbral 1000 es orientativo; la precipitación de la hora siguiente se asocia al mismo modelo. No indica probabilidad, intensidad de tormenta ni avisos oficiales.</string>
+    <string name="adaptation_reference_zero">0 = referencia climática local</string>
+    <string name="adaptation_median">Mediana de los picos</string>
+    <string name="adaptation_range_count">Rango %1$s – %2$s · %3$d modelos</string>
+    <string name="adaptation_hourly_rain_max">Máximo de los modelos en esta hora</string>
+    <string name="adaptation_hourly_rain_explanation">Mayor acumulación horaria disponible entre los modelos. No es un pico instantáneo; los datos interpolados pueden suavizar la intensidad.</string>
+    <string name="adaptation_rain_daily">Pico 1h med.</string>
+    <string name="adaptation_rain_hourly">Pico 1h máx.</string>
+    <string name="adaptation_cape_daily">Pico CAPE</string>
+    <string name="adaptation_cape_hourly">CAPE</string>
+    <string name="adaptation_cape_peak_median">Pico de la mediana</string>
+    <string name="adaptation_cape_chart_legend">J/kg · línea: mediana; barras: mín–máx</string>
+
+    <string name="adaptation_partial_day">Algunos modelos solo cubren parte del día.</string>
+    <string name="local_thermal_reference_label">Referencia local</string>
+    <string name="local_thermal_forecast_label">Mediana prevista</string>
+    <string name="convective_current_cape">CAPE actual</string>
+    <string name="convective_summary_expanded">Expandido</string>
+    <string name="convective_summary_collapsed">Contraído</string>
+    <string name="adaptation_rain_peak_value">Pico %1$s</string>
 </resources>
