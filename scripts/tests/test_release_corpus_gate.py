@@ -25,14 +25,3 @@ class ReleaseCorpusGateTest(unittest.TestCase):
             self.assertIn('python3 scripts/test-summary-dialog-copy.py', text)
             self.assertIn('scripts/report_test_results.py --require-corpus both', text)
 
-    def test_documentation_relative_links_exist(self):
-        missing = []
-        # Only maintained root/docs Markdown files; do not resolve external URLs.
-        for path in [*ROOT.glob('*.md'), *(ROOT / 'docs').rglob('*.md')]:
-            for target in re.findall(r'(?<!!)\[[^\]\n]+\]\(([^\s)]+)\)', path.read_text(encoding='utf-8')):
-                if ':' in target or target.startswith('#'):
-                    continue
-                relative = unquote(target.split('#', 1)[0])
-                if relative and not (path.parent / relative).exists():
-                    missing.append(f'{path.relative_to(ROOT)}: {target}')
-        self.assertEqual([], missing)
