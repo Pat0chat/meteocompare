@@ -70,6 +70,7 @@ class ConsolidationEquivalenceTest {
     }
 
     @Test fun `grouped daily convection equals separate days with gaps duplicates and civil transitions`() {
+        var executed = 0
         val random = Random(60)
         for ((zoneName, firstDate) in listOf("Europe/Paris" to LocalDate.of(2026, 10, 24),
             "Australia/Lord_Howe" to LocalDate.of(2026, 4, 4), "Pacific/Apia" to LocalDate.of(2011, 12, 29),
@@ -87,6 +88,7 @@ class ConsolidationEquivalenceTest {
                 }
                 val f = forecast(*rows.toTypedArray())
                 val grouped = f.dailyConvectivePotentials(firstDate, 3, zone)
+                assertEquals(3, grouped.size)
                 for ((d, summary) in grouped) {
                     val a = d.atStartOfDay(zone).toInstant()
                     val b = d.plusDays(1).atStartOfDay(zone).toInstant()
@@ -104,8 +106,11 @@ class ConsolidationEquivalenceTest {
                             .thenBy { it.coLocatedWetModelCount }.thenBy { it.unstableModelCount }.thenBy { it.capeMedian ?: -1.0 })
                     assertEquals(DailyConvectivePotential(peak, strongest, hours.count { it.capeMedian != null }), summary)
                     assertEquals(f.dailyConvectivePotential(d, zone), summary)
+                    executed++
                 }
             }
         }
+        assertEquals(240, executed)
+        println("METEOCOMPARE_CONSOLIDATION_V1 corpus=convection cases=$executed")
     }
 }

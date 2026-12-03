@@ -22,8 +22,11 @@ class Era5FrozenReferenceTest {
         val available = resource("manifest.json")?.use { true } ?: false
         if (System.getenv("METEOCOMPARE_REQUIRE_ERA5") == "1") assertTrue("Frozen ERA5 corpus is required", available)
         assumeTrue("ERA5 corpus not downloaded; see TESTING.md", available)
+        var checkedCities = 0
+        var checkedDays = 0
         for (city in cities) {
             val daily = rows("$city.daily.tsv")
+            assertEquals("$city archive days", 3653, daily.size)
             val response = ArchiveResponseDto(0.0, 0.0, "UTC", ArchiveDailyDto(
                 daily.map { it[0] }, daily.map { it[1].toDoubleOrNull() }, daily.map { it[2].toDoubleOrNull() }))
             val expected = rows("$city.normals.tsv").associate { row ->
@@ -68,7 +71,12 @@ class Era5FrozenReferenceTest {
                     }
                 }
             }
+            checkedCities++
+            checkedDays += daily.size
         }
-        assertEquals(25, cities.size)
+        assertEquals(25, checkedCities)
+        assertEquals(91325, checkedDays)
+        println("METEOCOMPARE_CONSOLIDATION_V1 corpus=era5_locations cases=$checkedCities")
+        println("METEOCOMPARE_CONSOLIDATION_V1 corpus=era5_days cases=$checkedDays")
     }
 }

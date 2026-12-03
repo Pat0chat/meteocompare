@@ -19,6 +19,10 @@ import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1] / 'app/src/test/resources/era5_reference'
 START, END = dt.date(2016, 1, 1), dt.date(2025, 12, 31)
+SOURCE = 'Open-Meteo Historical Weather API / ERA5 (Copernicus C3S/ECMWF)'
+# A ten-year request can count as hundreds of calls. Space requests for the
+# published free API minute/hour quotas (https://open-meteo.com/en/pricing).
+DOWNLOAD_INTERVAL_SECONDS = 240
 CITIES = {
     'paris': (48.86, 2.35), 'el-nido': (11.20, 119.41), 'bangkok': (13.75, 100.50),
     'tromso': (69.65, 18.96), 'phoenix': (33.45, -112.07), 'sydney': (-33.87, 151.21),
@@ -87,13 +91,15 @@ def process(download):
     with tempfile.TemporaryDirectory(dir=ROOT.parent) as tmp:
         target = Path(tmp) / 'era5_reference'
         target.mkdir()
-        for name, coords in CITIES.items():
+        for index, (name, coords) in enumerate(CITIES.items()):
             request_url = url(coords)
             if download:
+                if index:
+                    time.sleep(DOWNLOAD_INTERVAL_SECONDS)
+                print(f'Downloading ERA5 location {index + 1}/{len(CITIES)}: {name}', flush=True)
                 request = urllib.request.Request(request_url, headers={'User-Agent': 'MeteoCompare-ERA5-regression-fixtures/1'})
                 with urllib.request.urlopen(request, timeout=90) as r:
                     raw = r.read()
-                time.sleep(1)
             else:
                 raw = (ROOT / f'{name}.json').read_bytes()
             daily, normals, zone = derive(raw)
@@ -108,12 +114,13 @@ def process(download):
                     if (ROOT / filename).read_bytes() != content:
                         raise ValueError(f'Fixture mismatch: {filename}')
         if download:
-            metadata = {'source': 'Open-Meteo Historical Weather API / ERA5 (Copernicus C3S/ECMWF)',
+            metadata = {'source': SOURCE,
                         'start_date': str(START), 'end_date': str(END),
                         'retrieved_at_utc': dt.datetime.now(dt.timezone.utc).isoformat(), 'cities': entries}
             (target / 'manifest.json').write_text(json.dumps(metadata, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
             target.rename(ROOT)
-        elif manifest['cities'] != entries or manifest['start_date'] != str(START) or manifest['end_date'] != str(END):
+        elif (manifest['cities'] != entries or manifest['start_date'] != str(START)
+              or manifest['end_date'] != str(END) or manifest.get('source') != SOURCE):
             raise ValueError('Manifest mismatch')
     print(f'ERA5: {len(entries)} locations, fixed 2016–2025 inputs verified')
 

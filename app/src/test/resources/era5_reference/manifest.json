@@ -1,0 +1,233 @@
+{
+  "source": "Open-Meteo Historical Weather API / ERA5 (Copernicus C3S/ECMWF)",
+  "start_date": "2016-01-01",
+  "end_date": "2025-12-31",
+  "retrieved_at_utc": "2026-12-03T08:00:56.356825+00:00",
+  "cities": {
+    "paris": {
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=48.86&longitude=2.35&start_date=2016-01-01&end_date=2025-12-31&daily=temperature_2m_max%2Ctemperature_2m_min&timezone=auto&models=era5&temperature_unit=celsius",
+      "timezone": "Europe/Paris",
+      "sha256": {
+        "paris.json": "1679ad7b54ec7b19a59524d0fce4fb30c614074286bd6dba7de333fa3a5e3089",
+        "paris.daily.tsv": "32969c2b9c0b7cab1a8425a079d610927e87172764e9223dd8c56a9539e77c0b",
+        "paris.normals.tsv": "08605d4b6ef0778450fcaf42773b00a8ccf240882588f3bc5f16b9ef0ee93fe2"
+      }
+    },
+    "el-nido": {
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=11.2&longitude=119.41&start_date=2016-01-01&end_date=2025-12-31&daily=temperature_2m_max%2Ctemperature_2m_min&timezone=auto&models=era5&temperature_unit=celsius",
+      "timezone": "Asia/Manila",
+      "sha256": {
+        "el-nido.json": "b1ca9f2319737f4c8acd1bf93469cd0b68f5ea9479499ea6b3a01255db5563b6",
+        "el-nido.daily.tsv": "8879076f561896fba6138db90f985980bf0b7941dcdf3fb3230ae4c0dcaebccc",
+        "el-nido.normals.tsv": "b458cdb8a4fd820907993b5ea8c721717390044934851b1431376203fad63910"
+      }
+    },
+    "bangkok": {
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=13.75&longitude=100.5&start_date=2016-01-01&end_date=2025-12-31&daily=temperature_2m_max%2Ctemperature_2m_min&timezone=auto&models=era5&temperature_unit=celsius",
+      "timezone": "Asia/Bangkok",
+      "sha256": {
+        "bangkok.json": "573d1ca6c88666b695feec67f44d024df28cb5503e04a2543509d10f4d48d2c0",
+        "bangkok.daily.tsv": "ce20705c1b056d56e14335d900f160f8689924ce415aa32a70b505486ed49c9c",
+        "bangkok.normals.tsv": "f86477ca1bc5b7171f6867fe60be116029a19fdaac40cdf1d7276e7004bd2643"
+      }
+    },
+    "tromso": {
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=69.65&longitude=18.96&start_date=2016-01-01&end_date=2025-12-31&daily=temperature_2m_max%2Ctemperature_2m_min&timezone=auto&models=era5&temperature_unit=celsius",
+      "timezone": "Europe/Oslo",
+      "sha256": {
+        "tromso.json": "7ab89a3999d8c259a63dc475a2c735ea1f6f7de20e8dd795be0c2169932e0d0f",
+        "tromso.daily.tsv": "ede3ac5de755c729dfa4b4c8ce48da9cb2ab5a9350f6ae22488f1600232f4e82",
+        "tromso.normals.tsv": "4492559dee38e7081833efa614660ba08dc57da2fe8db92f913f1e3692f9b23d"
+      }
+    },
+    "phoenix": {
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=33.45&longitude=-112.07&start_date=2016-01-01&end_date=2025-12-31&daily=temperature_2m_max%2Ctemperature_2m_min&timezone=auto&models=era5&temperature_unit=celsius",
+      "timezone": "America/Phoenix",
+      "sha256": {
+        "phoenix.json": "8c824046b88a757a652251059b1b1e0f1f24413ba52acad210852f8d8de52a35",
+        "phoenix.daily.tsv": "6c2564e534af1a474d4e84bf78b5330e9b59afc3a3a1ec4a2edf5ad74d00cd62",
+        "phoenix.normals.tsv": "64ae4a87ff9850b4c9e9f4e9b13a00760fb366900d5cc2609f5f0762da25d527"
+      }
+    },
+    "sydney": {
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=-33.87&longitude=151.21&start_date=2016-01-01&end_date=2025-12-31&daily=temperature_2m_max%2Ctemperature_2m_min&timezone=auto&models=era5&temperature_unit=celsius",
+      "timezone": "Australia/Sydney",
+      "sha256": {
+        "sydney.json": "d929bbddf7a93456b50b2b2c0b6c567cf3e13cb27e5e401725c67a6b5744cd54",
+        "sydney.daily.tsv": "8b1a99de3fb0a58969bb59dd5dca0334b45d62f79f1c25de11fac2f34f513d8a",
+        "sydney.normals.tsv": "8acf5cf1e02aeb9fec908cb787cec8ae280f5b651db3b8c1f09b01157c818ddc"
+      }
+    },
+    "tokyo": {
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=35.68&longitude=139.69&start_date=2016-01-01&end_date=2025-12-31&daily=temperature_2m_max%2Ctemperature_2m_min&timezone=auto&models=era5&temperature_unit=celsius",
+      "timezone": "Asia/Tokyo",
+      "sha256": {
+        "tokyo.json": "1415f5ff327c26171e0ffc828b1df8bbbf095c5efcd047d40d859a7d23e069df",
+        "tokyo.daily.tsv": "7047cf8a70da060cbeeeca1652bedb00b81b30956afe682590bae51a56f264f0",
+        "tokyo.normals.tsv": "56f32569efd156565534e6ff62ac8317aa3ebe6d6a655b154f40afd53182a302"
+      }
+    },
+    "mumbai": {
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=19.08&longitude=72.88&start_date=2016-01-01&end_date=2025-12-31&daily=temperature_2m_max%2Ctemperature_2m_min&timezone=auto&models=era5&temperature_unit=celsius",
+      "timezone": "Asia/Kolkata",
+      "sha256": {
+        "mumbai.json": "a7387b4dae0d5b95e1eecfee158629fadd5ba2e051fe2f9349f4f758c52ee4e4",
+        "mumbai.daily.tsv": "4ecf9996c83a2f53337559ff8295e92e8f3a6d1b8d8f403a746275acb34fc53f",
+        "mumbai.normals.tsv": "bdd3b329fd1b5281c87d5142bc60035db6f3d3fd270a8df30abda865f5e02c75"
+      }
+    },
+    "zurich": {
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=47.38&longitude=8.54&start_date=2016-01-01&end_date=2025-12-31&daily=temperature_2m_max%2Ctemperature_2m_min&timezone=auto&models=era5&temperature_unit=celsius",
+      "timezone": "Europe/Zurich",
+      "sha256": {
+        "zurich.json": "7b3b88d13a45418a74f629c933153d031224b8ebd8eaed33a784dee56e7548e1",
+        "zurich.daily.tsv": "f410372ec25532ebb55205234ed0dddc7a2af8347e15fe315ad6eb52726bf6d7",
+        "zurich.normals.tsv": "9625c86b1a414992aa859e99c00a1848945bb80a57c35bbe419a750a3c3c7d25"
+      }
+    },
+    "prague": {
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=50.08&longitude=14.44&start_date=2016-01-01&end_date=2025-12-31&daily=temperature_2m_max%2Ctemperature_2m_min&timezone=auto&models=era5&temperature_unit=celsius",
+      "timezone": "Europe/Prague",
+      "sha256": {
+        "prague.json": "2318b535e453a5ee77dc29f9129597d6215599a09a139c29e4980d6453fbf32c",
+        "prague.daily.tsv": "49d0e499f7e8aa864f61aa5b84201eb0c77550afbe4e7d6feaa00773ec6db239",
+        "prague.normals.tsv": "61a9be7b3dc26e135bc3a7e5f039d517d18af9e603c2968c72a67ec8da6e31f0"
+      }
+    },
+    "auckland": {
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=-36.85&longitude=174.76&start_date=2016-01-01&end_date=2025-12-31&daily=temperature_2m_max%2Ctemperature_2m_min&timezone=auto&models=era5&temperature_unit=celsius",
+      "timezone": "Pacific/Auckland",
+      "sha256": {
+        "auckland.json": "cfaf053fb52691655436133dffe66264420f6e00c1e7d03fc514b2facbd79fe8",
+        "auckland.daily.tsv": "515665110fc1312f902d4efcc0dbb30a3141194f2583378e9fc71c786674182b",
+        "auckland.normals.tsv": "6da564bfa95b7080508fe993b35945e291f01f61af0788c9ac7b458bdebea20e"
+      }
+    },
+    "honolulu": {
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=21.31&longitude=-157.86&start_date=2016-01-01&end_date=2025-12-31&daily=temperature_2m_max%2Ctemperature_2m_min&timezone=auto&models=era5&temperature_unit=celsius",
+      "timezone": "Pacific/Honolulu",
+      "sha256": {
+        "honolulu.json": "9da11092e10ca955d37c4cbe929bea6bc7ecd401f5ef39394e303e5505f0cc0a",
+        "honolulu.daily.tsv": "d4f039798d667d5d540648e3d09abc546991232dfb75f633e84ce921b854bb69",
+        "honolulu.normals.tsv": "6dbc03e390f145baa8cf1c1c588b52946ebe5592d34187aacc4683456a48674b"
+      }
+    },
+    "cayenne": {
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=4.94&longitude=-52.33&start_date=2016-01-01&end_date=2025-12-31&daily=temperature_2m_max%2Ctemperature_2m_min&timezone=auto&models=era5&temperature_unit=celsius",
+      "timezone": "America/Cayenne",
+      "sha256": {
+        "cayenne.json": "03b562e5202c08412686f295372a07adb1506ccd300649c97a3de7785b98a7d9",
+        "cayenne.daily.tsv": "efa198b50e45273044e78e7de52b641183eef9da5218d8556c559b0b2adcf423",
+        "cayenne.normals.tsv": "61a386e7b538ce582f1051141074f28501c2e5b7f85ec08fd90ff8ad47f917bb"
+      }
+    },
+    "yakutsk": {
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=62.03&longitude=129.73&start_date=2016-01-01&end_date=2025-12-31&daily=temperature_2m_max%2Ctemperature_2m_min&timezone=auto&models=era5&temperature_unit=celsius",
+      "timezone": "Asia/Yakutsk",
+      "sha256": {
+        "yakutsk.json": "d62a44f7d4fd34e0529de6f69ff8cdbe288f3f8c666e880078f88f39c0fd86f8",
+        "yakutsk.daily.tsv": "5ec690a38bf1f97743a2fa118b6bfc13a6c94e2e3378104d0f19191497b70688",
+        "yakutsk.normals.tsv": "c95318549a18336b0733babc4a6339208dcdbd91d6299ef3ee94390b789163ea"
+      }
+    },
+    "oymyakon": {
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=63.46&longitude=142.77&start_date=2016-01-01&end_date=2025-12-31&daily=temperature_2m_max%2Ctemperature_2m_min&timezone=auto&models=era5&temperature_unit=celsius",
+      "timezone": "Asia/Ust-Nera",
+      "sha256": {
+        "oymyakon.json": "a20197c43673f164af3db8846996faa3f3ed106008b14b65f0847d7e3bb1296d",
+        "oymyakon.daily.tsv": "6fbeb231ca2bbc30d541c022e5e5765e831fe0a09dab08c17f45df61ded49c6a",
+        "oymyakon.normals.tsv": "a04ae70ebbb24a0c9da56eb8d7694d74b2eaddbb285a4e8bf90ae8f0f8565a4b"
+      }
+    },
+    "kuwait": {
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=29.38&longitude=47.99&start_date=2016-01-01&end_date=2025-12-31&daily=temperature_2m_max%2Ctemperature_2m_min&timezone=auto&models=era5&temperature_unit=celsius",
+      "timezone": "Asia/Kuwait",
+      "sha256": {
+        "kuwait.json": "590cc4647c03611e5ebe882776c470d2524c5e4c866af859f456d1d20d983058",
+        "kuwait.daily.tsv": "31154fea50cf3d048c69f557176f11821a72661a14816d7b7b02ccede4d255ec",
+        "kuwait.normals.tsv": "18e95cac4451adcacaa254beeb174eccce1645a350cdcf27e0c5a66284d267e7"
+      }
+    },
+    "la-paz": {
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=-16.5&longitude=-68.15&start_date=2016-01-01&end_date=2025-12-31&daily=temperature_2m_max%2Ctemperature_2m_min&timezone=auto&models=era5&temperature_unit=celsius",
+      "timezone": "America/La_Paz",
+      "sha256": {
+        "la-paz.json": "de9cc81d6a583b6d4e83f95a278c9377423815fa52cc01ee8918ccf1b11d7a4d",
+        "la-paz.daily.tsv": "b84e1950c73134554fac44b111c49994a51e21e7214ac5c59b3944cf9620f26c",
+        "la-paz.normals.tsv": "513d2e07039f9531fc74f4c4da087264d23e53d2231ce77007de9b53fe653b2c"
+      }
+    },
+    "lhasa": {
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=29.65&longitude=91.12&start_date=2016-01-01&end_date=2025-12-31&daily=temperature_2m_max%2Ctemperature_2m_min&timezone=auto&models=era5&temperature_unit=celsius",
+      "timezone": "Asia/Shanghai",
+      "sha256": {
+        "lhasa.json": "84a542ad5df799722db2910651503cfdfcc7694a2b175292564c7bce14edbeda",
+        "lhasa.daily.tsv": "05ce9d7461cf0ff53424f8a350e3e9852424d3d3ab3126e64de3b3654b14a838",
+        "lhasa.normals.tsv": "99f62bb5711f51f12c1990f85d2afc799c076b1c3730d2359c611adb99d0f12b"
+      }
+    },
+    "singapore": {
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=1.35&longitude=103.82&start_date=2016-01-01&end_date=2025-12-31&daily=temperature_2m_max%2Ctemperature_2m_min&timezone=auto&models=era5&temperature_unit=celsius",
+      "timezone": "Asia/Singapore",
+      "sha256": {
+        "singapore.json": "094e47e114cf2c92d3471185e5cc9b6790d982fcab8878398036c6bc3081d741",
+        "singapore.daily.tsv": "1da01e76fea047db1f496b6e69c8e603feeba0dc28c05a16c072cab0dec17710",
+        "singapore.normals.tsv": "1ca0035ac8846c1af56c2a7d13830d6aa7f1b58ac1ca93777bf6ee9d782f6b8a"
+      }
+    },
+    "cape-town": {
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=-33.92&longitude=18.42&start_date=2016-01-01&end_date=2025-12-31&daily=temperature_2m_max%2Ctemperature_2m_min&timezone=auto&models=era5&temperature_unit=celsius",
+      "timezone": "Africa/Johannesburg",
+      "sha256": {
+        "cape-town.json": "1c93b73e35ecac48421accb74e0665bf40c509773946fb5b6db88b3eed0d060d",
+        "cape-town.daily.tsv": "b37fb80ed7076ccea2dc9ace67542aec563166a6d05ea5320915b0d3fbeb9cf6",
+        "cape-town.normals.tsv": "81985570622652b5b5d80d8920c771652c249215c842cb9815eb0949969926a9"
+      }
+    },
+    "dakar": {
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=14.72&longitude=-17.47&start_date=2016-01-01&end_date=2025-12-31&daily=temperature_2m_max%2Ctemperature_2m_min&timezone=auto&models=era5&temperature_unit=celsius",
+      "timezone": "Africa/Dakar",
+      "sha256": {
+        "dakar.json": "f41ee1532d41f2145408a5bebb71ca2f4632c3b88a37947cfd9a9556124e31ad",
+        "dakar.daily.tsv": "0a56035ad959b515473a4f798c13db434be78a63645e7ef159e121b9d7b8e120",
+        "dakar.normals.tsv": "6533b6e0f3b657d6dd579cc2f0349d1ce7df3a10fb9643426a6d9b89af3def83"
+      }
+    },
+    "kathmandu": {
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=27.72&longitude=85.32&start_date=2016-01-01&end_date=2025-12-31&daily=temperature_2m_max%2Ctemperature_2m_min&timezone=auto&models=era5&temperature_unit=celsius",
+      "timezone": "Asia/Kathmandu",
+      "sha256": {
+        "kathmandu.json": "a54ca17b701afa2d52e694dacf214c1964f8e0f643a4e5277b13eeaf79026f73",
+        "kathmandu.daily.tsv": "fea8d100ab58319aebe4837b71ba409bb5180ddd4f13567820b9cfb506bac0f2",
+        "kathmandu.normals.tsv": "a649076f507f55d2073d468cdd045a7aee468488ab52cff29878887f4ebfea20"
+      }
+    },
+    "kiritimati": {
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=1.87&longitude=-157.43&start_date=2016-01-01&end_date=2025-12-31&daily=temperature_2m_max%2Ctemperature_2m_min&timezone=auto&models=era5&temperature_unit=celsius",
+      "timezone": "Pacific/Kiritimati",
+      "sha256": {
+        "kiritimati.json": "d03d1253b8994b60bff79a143e9bc940ebdbf2aaf6a1072e84065e2b272124fb",
+        "kiritimati.daily.tsv": "7017e55d943e1e3ee44b71cd9c035647aeeebb05e05242fb363dd8a93e1e4596",
+        "kiritimati.normals.tsv": "ac77a23869f3660c80f403f006ef8c24b81d86a95e4344baaa7436c3bff8d197"
+      }
+    },
+    "lord-howe": {
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=-31.55&longitude=159.08&start_date=2016-01-01&end_date=2025-12-31&daily=temperature_2m_max%2Ctemperature_2m_min&timezone=auto&models=era5&temperature_unit=celsius",
+      "timezone": "Australia/Lord_Howe",
+      "sha256": {
+        "lord-howe.json": "8afba8840cc11f2f545f0cbdd6b1d6cc25f0964c7672d75cf6993b9afcc62541",
+        "lord-howe.daily.tsv": "0ab59df871a7bbeb0c0c49b86ec5031d135dd090ff430c4a591bc76a4d829ab6",
+        "lord-howe.normals.tsv": "c683757dce91ee4dd5cc9d467e4b0a7fdd6ef04cacd392cae2504e0a3258bac8"
+      }
+    },
+    "st-johns": {
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=47.56&longitude=-52.71&start_date=2016-01-01&end_date=2025-12-31&daily=temperature_2m_max%2Ctemperature_2m_min&timezone=auto&models=era5&temperature_unit=celsius",
+      "timezone": "America/St_Johns",
+      "sha256": {
+        "st-johns.json": "7669660089d9aee5c6b3830b917b679c8d66fbea4c0a65af582d405e24c4930f",
+        "st-johns.daily.tsv": "fdc9d58f922effca0a8fc472a5932432a2dde028f28f0d741cb5c61b1a1b38b0",
+        "st-johns.normals.tsv": "042fa107581dfbc8d6cb3404d74467b960a61e76b1b26f9db9d782dbb5008973"
+      }
+    }
+  }
+}

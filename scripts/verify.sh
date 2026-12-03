@@ -26,8 +26,12 @@ python3 scripts/test-summary-dialog-copy.py
 python3 scripts/verify_atmospheric_localizations.py
 bash scripts/validate-fdroid-metadata.sh
 
-./gradlew testDebugUnitTest testReleaseUnitTest lintDebug assembleDebug
-python3 scripts/report_test_results.py --require-corpus both
+./gradlew testDebugUnitTest testReleaseUnitTest lintDebug lintRelease assembleDebug
+if [[ -f app/src/test/resources/era5_reference/manifest.json || "${METEOCOMPARE_REQUIRE_ERA5:-0}" == "1" ]]; then
+    python3 scripts/report_test_results.py --require-corpus both --require-era5
+else
+    python3 scripts/report_test_results.py --require-corpus both
+fi
 
 if [[ "${1:-}" == "--connected" ]]; then
     ./gradlew connectedDebugAndroidTest

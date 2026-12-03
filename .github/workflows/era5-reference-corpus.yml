@@ -1,0 +1,64 @@
+name: Acquire frozen ERA5 reference corpus
+
+# Explicit acquisition only. Never replace the reviewed fixtures automatically.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: era5-reference-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  acquire:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    env:
+      METEOCOMPARE_REQUIRE_ERA5: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Download ERA5 histories and verify frozen references
+        run: |
+          set -euo pipefail
+          python3 scripts/generate_era5_reference_corpus.py --download
+          python3 scripts/generate_era5_reference_corpus.py --check
+      - name: Validate Gradle Wrapper
+        uses: gradle/actions/wrapper-validation@v6
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Prepare Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          COMPILE_SDK="$(python3 -c 'import tomllib; print(tomllib.load(open("gradle/libs.versions.toml", "rb"))["versions"]["compileSdk"])')"
+          SDKMANAGER="${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$SDKMANAGER" ]]; then SDKMANAGER="$(command -v sdkmanager)"; fi
+          "$SDKMANAGER" "platform-tools" "platforms;android-${COMPILE_SDK}" "build-tools;36.0.0"
+      - name: Run real ERA5 regression tests on both JVM variants
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          ./gradlew --no-daemon :app:testDebugUnitTest --tests '*Era5FrozenReferenceTest' :app:testReleaseUnitTest --tests '*Era5FrozenReferenceTest'
+      - name: Require actual ERA5 execution receipts
+        run: python3 scripts/report_test_results.py --require-era5 --summary "$GITHUB_STEP_SUMMARY"
+      - name: Export verified corpus for manual review and versioning
+        uses: actions/upload-artifact@v7
+        with:
+          name: era5-reference-corpus
+          path: app/src/test/resources/era5_reference/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Preserve ERA5 test reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: era5-reference-test-results
+          path: app/build/test-results/
+          if-no-files-found: warn

@@ -1,0 +1,96 @@
+package com.meteocompare.app.performance
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.ExperimentalComposeUiApi
+import com.meteocompare.app.domain.model.*
+import com.meteocompare.app.domain.usecase.ConfidenceCalculator
+import com.meteocompare.app.domain.usecase.EqualWeighting
+import com.meteocompare.app.ui.citydetail.*
+import com.meteocompare.app.ui.citylist.*
+import com.meteocompare.app.ui.theme.MeteoCompareTheme
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.temporal.ChronoUnit
+
+/** Offline UI fixture, packaged exclusively in the benchmark variant. */
+class PerformanceActivity : ComponentActivity() {
+    @OptIn(ExperimentalComposeUiApi::class)
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Date relative to execution so the real detail's current-day logic stays valid.
+        val now = Instant.now().truncatedTo(ChronoUnit.HOURS)
+        val today = now.atZone(ZoneOffset.UTC).toLocalDate()
+        val dates = List(10) { today.plusDays(it.toLong()) }
+        val hours = List(264) { today.atStartOfDay(ZoneOffset.UTC).toInstant().plusSeconds(it * 3600L) }
+        val city = City("perf0", "Benchmark City 0", country = "Test", latitude = 0.0, longitude = 0.0, timezone = "UTC")
+        val models = listOf(WeatherModel.GFS, WeatherModel.ECMWF, WeatherModel.ICON_GLOBAL)
+        val forecast = CityForecast(city, models.mapIndexed { m, model ->
+            model to ForecastSeries(model, HourlyForecast(hours,
+                hours.indices.map { 20.0 + m + it % 8 }, hours.indices.map { if (it % 9 == 0) 1.0 else 0.0 },
+                hours.indices.map { 10.0 + m }, weatherCode = hours.indices.map { if (it % 9 == 0) 61 else 1 },
+                cloudCover = hours.indices.map { 30 }, cape = hours.indices.map { 500.0 + it % 8 * 200 }),
+                DailyForecast(dates, dates.indices.map { 28.0 + m }, dates.indices.map { 16.0 + m },
+                    dates.indices.map { 2.0 }, dates.indices.map { 18.0 }, weatherCode = dates.indices.map { 1 }))
+        }.toMap(), fetchedAt = now)
+        val calc = ConfidenceCalculator(EqualWeighting())
+        val weekly = calc.weeklyConfidence(forecast)
+        val detail = CityDetailUiState.Loaded(forecast, weekly, calc.hourlyTemperatureConfidence(forecast),
+            hourlyPrecipBands = calc.hourlyPrecipitationConfidence(forecast), hourlyWindBands = calc.hourlyWindConfidence(forecast),
+            currentTemp = calc.currentTemperature(forecast, now), dailyConditions = calc.dailyConditionsByModel(forecast),
+            normals = dates.map { DayNormals(it.monthValue, it.dayOfMonth, 24.0, 14.0) }.associateBy { it.key },
+            calculatedAt = now, fetchedAt = now)
+        val home = CityListUiState(items = List(25) { i ->
+            CityCardState(city.copy(id = "perf$i", name = "Benchmark City $i"), ForecastState.Loaded(
+                today = weekly.first(), currentTemp = 21.0, fetchedAt = now, calculatedAt = now,
+                sourceModels = models.toSet(), next24hTemps = List(24) { 20.0 + it % 8 },
+                next24hPrecipMm = List(24) { if (it % 9 == 0) 1.0 else 0.0 }))
+        }, isOnline = false)
+        val daily = buildSimplifiedTimeline(forecast, DisplayMode.DAILY, now, dailyHorizonDays = 10).withAdaptationMetrics(forecast, DisplayMode.DAILY, now)
+        val hourly = buildSimplifiedTimeline(forecast, DisplayMode.HOURLY, now).withAdaptationMetrics(forecast, DisplayMode.HOURLY, now)
+        check(daily.size == 10 && hourly.size == 24 && weekly.size == 10)
+        val initialScreen = intent.getStringExtra("screen") ?: "home"
+        setContent {
+            MeteoCompareTheme(dynamicColor = false) {
+                var screen by remember { mutableStateOf(initialScreen) }
+                var mode by remember { mutableStateOf(DisplayMode.DAILY) }
+                var focus by remember { mutableIntStateOf(0) }
+                var collapsed by remember { mutableStateOf(emptySet<CityDetailSection>()) }
+                var expandedCity by remember { mutableStateOf("perf0") }
+                Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
+                    when (screen) {
+                        "home" -> CityListContent(home, onCityClick = { screen = "detail" },
+                            onAddClick = {}, onDonateClick = {}, onSettingsClick = {}, onRemoveCity = {}, onRetry = {}, onRefresh = {},
+                            homeExpandedCityId = expandedCity, onHomeCityExpanded = { expandedCity = it })
+                        "detail" -> CityDetailContent(detail, isRefreshing = false, isOnline = false,
+                            biasState = BiasScreenState.EMPTY, onBack = { screen = "home" }, onRefresh = {},
+                            collapsedSections = collapsed, onSectionExpandedChange = { section, expanded ->
+                                collapsed = if (expanded) collapsed - section else collapsed + section
+                            })
+                        else -> Column {
+                            Button(onClick = { focus++ }, modifier = Modifier.testTag("perf_last")) { Text("Last") }
+                            val points = if (mode == DisplayMode.DAILY) daily else hourly
+                            Box(Modifier.testTag(if (mode == DisplayMode.DAILY) "perf_daily_ready" else "perf_hourly_ready")) {
+                                key(mode) {
+                                    SimplifiedTimelineCard(points, mode, "UTC", now = now,
+                                        focusPoint = points.last(), focusRequestId = focus,
+                                        range = TimelineRange.defaultFor(mode), availableRanges = TimelineRange.entries.toSet(),
+                                        onRangeChange = { mode = it.displayMode; focus = 0 })
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,7 +1,11 @@
 """Exercise the acquisition tool offline, without pretending synthetic data is ERA5."""
 import datetime as dt
 import json
+import io
+from pathlib import Path
+import tempfile
 import unittest
+from unittest.mock import patch
 from scripts import generate_era5_reference_corpus as corpus
 
 
@@ -51,6 +55,34 @@ class Era5ReferenceCorpusTest(unittest.TestCase):
         request = corpus.url(corpus.CITIES['paris'])
         for part in ('models=era5', 'start_date=2016-01-01', 'end_date=2025-12-31', 'timezone=auto', 'temperature_unit=celsius'):
             self.assertIn(part, request)
+
+
+    def test_acquisition_is_atomic_and_offline_check_rejects_tampering(self):
+        # Synthetic response only in a temporary directory, never in the corpus.
+        raw = json.dumps(self.payload()).encode()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / 'era5_reference'
+            cities = {'paris': (48.86, 2.35), 'tromso': (69.65, 18.96)}
+            with patch.object(corpus, 'ROOT', root), patch.object(corpus, 'CITIES', cities), \
+                    patch.object(corpus.time, 'sleep') as sleep:
+                with self.assertRaises(SystemExit):
+                    corpus.process(False)
+                with patch.object(corpus.urllib.request, 'urlopen', side_effect=[io.BytesIO(raw), OSError('network')]):
+                    with self.assertRaises(OSError):
+                        corpus.process(True)
+                self.assertFalse(root.exists())
+                sleep.reset_mock()
+                with patch.object(corpus.urllib.request, 'urlopen', side_effect=[io.BytesIO(raw), io.BytesIO(raw)]):
+                    corpus.process(True)
+                sleep.assert_called_once_with(corpus.DOWNLOAD_INTERVAL_SECONDS)
+                self.assertEqual(7, len(list(root.iterdir())))
+                with patch.object(corpus.urllib.request, 'urlopen', side_effect=AssertionError('offline only')):
+                    corpus.process(False)
+                    with self.assertRaises(SystemExit):
+                        corpus.process(True)
+                    (root / 'paris.daily.tsv').write_bytes(b'tampered')
+                    with self.assertRaises(ValueError):
+                        corpus.process(False)
 
 
 if __name__ == '__main__':

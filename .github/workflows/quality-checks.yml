@@ -26,6 +26,7 @@ jobs:
           python3 scripts/generate_condition_status_corpus.py --check
           python3 scripts/generate_temporal_windows_corpus.py --check
           python3 scripts/generate_civil_day_coverage_corpus.py --check
+          python3 scripts/generate_era5_reference_corpus.py --check
           python3 -m unittest scripts.tests.test_weather_regression_corpus -v
 
       - name: Validate all Python checks (no pytest required)
@@ -55,6 +56,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - uses: gradle/actions/wrapper-validation@v6
       - uses: gradle/actions/setup-gradle@v6
       - name: Prepare Android SDK
         shell: bash
@@ -64,18 +66,22 @@ jobs:
           SDKMANAGER="${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
           if [[ ! -x "$SDKMANAGER" ]]; then SDKMANAGER="$(command -v sdkmanager)"; fi
           "$SDKMANAGER" "platform-tools" "platforms;android-${COMPILE_SDK}" "build-tools;36.0.0"
+      - name: Verify frozen ERA5 reference corpus
+        run: python3 scripts/generate_era5_reference_corpus.py --check
       - name: Compile and run JVM suite and compile all instrumented tests
+        env:
+          METEOCOMPARE_REQUIRE_ERA5: '1'
         run: |
           set -euo pipefail
           chmod +x ./gradlew
           # Une erreur de telechargement du plugin KSP peut etre transitoire.
           # Ne retenter QUE cette erreur, jamais un test ou une compilation en echec.
-          if ./gradlew --no-daemon :app:testDebugUnitTest :app:testReleaseUnitTest :app:assembleDebugAndroidTest :app:lintDebug :app:assembleDebug 2>&1 | tee gradle-quality.log; then
+          if ./gradlew --no-daemon :app:testDebugUnitTest :app:testReleaseUnitTest :app:assembleDebugAndroidTest :app:lintDebug :app:lintRelease :app:assembleDebug 2>&1 | tee gradle-quality.log; then
             exit 0
           fi
           if grep -Fq "Plugin [id: 'com.google.devtools.ksp'" gradle-quality.log; then
             echo "::warning::KSP plugin introuvable lors de la resolution : nouvel essai avec metadonnees rafraichies"
-            ./gradlew --no-daemon --refresh-dependencies :app:testDebugUnitTest :app:testReleaseUnitTest :app:assembleDebugAndroidTest :app:lintDebug :app:assembleDebug 2>&1 | tee -a gradle-quality.log
+            ./gradlew --no-daemon --refresh-dependencies :app:testDebugUnitTest :app:testReleaseUnitTest :app:assembleDebugAndroidTest :app:lintDebug :app:lintRelease :app:assembleDebug 2>&1 | tee -a gradle-quality.log
           else
             exit 1
           fi
@@ -102,7 +108,7 @@ jobs:
       - name: Show JVM and corpus test counts
         if: always()
         run: |
-          python3 scripts/report_test_results.py --require-corpus both --summary "$GITHUB_STEP_SUMMARY"
+          python3 scripts/report_test_results.py --require-corpus both --require-era5 --summary "$GITHUB_STEP_SUMMARY"
       - name: Preserve JUnit XML for consolidated report
         if: always()
         uses: actions/upload-artifact@v7
@@ -112,7 +118,11 @@ jobs:
           if-no-files-found: warn
 
   android-device:
-    name: Run androidTest on API 35 emulator
+    name: Run androidTest on API ${{ matrix.api-level }} emulator
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: [35, 36]
     needs: [python, android-jvm]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -122,6 +132,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - uses: gradle/actions/wrapper-validation@v6
       - uses: gradle/actions/setup-gradle@v6
       - name: Enable KVM access
         run: |
@@ -131,7 +142,7 @@ jobs:
       - name: Run instrumented tests without external network fixtures
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: ${{ matrix.api-level }}
           target: google_apis
           arch: x86_64
           profile: pixel_5
@@ -145,13 +156,14 @@ jobs:
         run: |
           python3 scripts/summarize_android_test_results.py \
             --results app/build/outputs/androidTest-results/connected \
+            --api-level ${{ matrix.api-level }} --require-execution \
             --summary "$GITHUB_STEP_SUMMARY"
 
       - name: Preserve failing device test reports
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: androidTest-reports
+          name: androidTest-reports-api${{ matrix.api-level }}
           path: |
             app/build/reports/androidTests/
             app/build/outputs/androidTest-results/
@@ -174,7 +186,7 @@ jobs:
         uses: actions/download-artifact@v7
         continue-on-error: true
         with:
-          name: androidTest-reports
+          pattern: androidTest-reports-api*
           path: ci-artifacts/android
       - name: Download Python test log
         uses: actions/download-artifact@v7
@@ -187,12 +199,14 @@ jobs:
           python3 scripts/report_test_results.py \
             --debug ci-artifacts/unit/testDebugUnitTest \
             --release ci-artifacts/unit/testReleaseUnitTest \
-            --android ci-artifacts/android/outputs/androidTest-results/connected \
+            --android ci-artifacts/android \
             --python-log ci-artifacts/python/python-test-output.log \
+            --require-corpus both --require-era5 \
             --summary "$GITHUB_STEP_SUMMARY" \
             --markdown ci-test-summary.md \
             --json ci-test-summary.json
       - name: Export machine-readable and Markdown reports
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: quality-consolidated-test-report

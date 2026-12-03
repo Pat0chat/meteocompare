@@ -45,6 +45,19 @@ ADDITIONAL_CORPUS_METHODS = (
 )
 
 
+# Fixed counts emitted by the Kotlin consumers only after all assertions pass.
+CONSOLIDATION_CONSUMERS = {
+    'geographic': ('Issue60GeographicRegressionTest', 'seasonal geographic matrix keeps zeros missing data and convective signals distinct', 104),
+    'thermal': ('Issue60GeographicRegressionTest', '25 locations four seasons and thirteen thermal boundaries with model medians', 1300),
+    'calendar': ('Issue60GeographicRegressionTest', 'calendar boundaries and half hour transitions keep exact local days', 125),
+    'convection': ('ConsolidationEquivalenceTest', 'grouped daily convection equals separate days with gaps duplicates and civil transitions', 240),
+    'era5_locations': ('Era5FrozenReferenceTest', 'frozen ERA5 archive agrees with independent decimal means for 25 locations', 25),
+    'era5_days': ('Era5FrozenReferenceTest', 'frozen ERA5 archive agrees with independent decimal means for 25 locations', 91325),
+}
+ERA5_KEYS = ('era5_locations', 'era5_days')
+CONSOLIDATION_RECEIPT = re.compile(r'(?m)^METEOCOMPARE_CONSOLIDATION_V1 corpus=([a-z0-9_]+) cases=(\d+)\s*$')
+
+
 @dataclass
 class Suite:
     total: int = 0
@@ -57,6 +70,7 @@ class Suite:
     methods: dict[str, str] = field(default_factory=dict)
     # stdout receipts emitted AFTER the exact number of production assertions has passed.
     receipts: dict[str, list[dict]] = field(default_factory=dict)
+    consolidation_receipts: dict[str, list[int]] = field(default_factory=dict)
 
 
 CORPUS_RECEIPT = re.compile(
@@ -102,6 +116,16 @@ def scan_junit(path: Path) -> Suite:
                     result.receipts.setdefault(file, []).append({
                         'cases': int(match.group(2)), 'elapsed_ms': int(match.group(3))
                     })
+            for match in CONSOLIDATION_RECEIPT.finditer(node.text or ''):
+                key, number = match.groups()
+                consumer = CONSOLIDATION_CONSUMERS.get(key)
+                if consumer is None or not any(
+                    (case.attrib.get('classname', '') or root.attrib.get('name', '')).rsplit('.', 1)[-1] == consumer[0]
+                    and case.attrib.get('name') == consumer[1] for case in cases
+                ):
+                    result.warnings.append(f'{xml}: unexpected consolidation receipt for {key}')
+                    continue
+                result.consolidation_receipts.setdefault(key, []).append(int(number))
         for case in cases:
             result.total += 1
             method = case.attrib.get('name', '')
@@ -124,6 +148,16 @@ def scan_junit(path: Path) -> Suite:
             previous = result.methods.get(key)
             if previous is None or state != 'passed':
                 result.methods[key] = state
+    return result
+
+
+def consolidation_status(suite: Suite):
+    result = {}
+    for key, (klass, method, count) in CONSOLIDATION_CONSUMERS.items():
+        state = suite.methods.get(f'{klass}.{method}', 'missing')
+        proven = state == 'passed' and suite.consolidation_receipts.get(key) == [count]
+        result[key] = {'expected': count, 'validated': count if proven else 0,
+                       'state': 'verified' if proven else ('unproven' if state == 'passed' else state)}
     return result
 
 
@@ -300,6 +334,8 @@ def main(argv=None):
     parser.add_argument('--json', type=Path)
     parser.add_argument('--require-corpus', choices=('debug', 'release', 'both'),
                         help='Fail CI unless all fixture rows have verified JVM execution receipts')
+    parser.add_argument('--require-era5', action='store_true',
+                        help='Require real ERA5 consumer receipts for both JVM variants')
     args = parser.parse_args(argv)
     counts = read_corpus_manifest(args.manifest)
     unit_counts = read_unit_corpus_manifest(args.unit_manifest)
@@ -315,6 +351,16 @@ def main(argv=None):
         missing = unverified_additional_corpora(suites[variant])
         markdown += f"- {variant}: {len(ADDITIONAL_CORPUS_METHODS) - len(missing)}/{len(ADDITIONAL_CORPUS_METHODS)} validés"
         markdown += (": " + ", ".join(missing) if missing else "") + "\n"
+    consolidation = {key: consolidation_status(suites[key]) for key in ('debug', 'release')}
+    markdown += '\n**Corpus de consolidation v1.25.0 (preuves après assertions)**\n\n'
+    markdown += '| Corpus | Attendus | Debug validés (état) | Release validés (état) |\n|---|---:|---|---|\n'
+    labels = {'geographic': 'Géographique', 'thermal': 'Anomalies thermiques', 'calendar': 'Calendrier',
+              'convection': 'Convection', 'era5_locations': 'ERA5 localités', 'era5_days': 'ERA5 journées d’entrée'}
+    for key, label in labels.items():
+        debug, release = consolidation['debug'][key], consolidation['release'][key]
+        markdown += (f'| {label} | {debug["expected"]} | {debug["validated"]} ({debug["state"]}) | '
+                     f'{release["validated"]} ({release["state"]}) |\n')
+    markdown += '\nLes journées ERA5 sont des lignes historiques contrôlées, pas un nombre de paires valides ni de prévisions.\n'
     print(markdown)
     if args.summary:
         args.summary.parent.mkdir(parents=True, exist_ok=True)
@@ -328,7 +374,7 @@ def main(argv=None):
         args.json.write_text(json.dumps({
             'unit_debug': asdict(suites['debug']), 'unit_release': asdict(suites['release']),
             'android': asdict(suites['android']), 'corpus': corpus,
-            'unit_corpus': unit_corpus, 'python': python,
+            'unit_corpus': unit_corpus, 'python': python, 'consolidation_corpus': consolidation,
             'unverified_additional_corpora': {key: unverified_additional_corpora(suites[key]) for key in ('debug', 'release')},
         }, ensure_ascii=False, indent=2), encoding='utf-8')
     if args.require_corpus:
@@ -342,6 +388,17 @@ def main(argv=None):
             missing = unverified_additional_corpora(suites[variant])
             if missing:
                 print(f'ADDITIONAL CORPUS EXECUTION NOT PROVEN: {variant}: {", ".join(missing)}')
+                return 1
+            missing_consolidation = [key for key, entry in consolidation[variant].items()
+                                     if key not in ERA5_KEYS and entry['state'] != 'verified']
+            if missing_consolidation or suites[variant].warnings or suites[variant].failed:
+                print(f'CONSOLIDATION CORPUS EXECUTION NOT PROVEN: {variant}: {missing_consolidation}')
+                return 1
+    if args.require_era5:
+        for variant in ('debug', 'release'):
+            missing_era5 = [key for key in ERA5_KEYS if consolidation[variant][key]['state'] != 'verified']
+            if missing_era5 or suites[variant].warnings or suites[variant].failed:
+                print(f'ERA5 CORPUS EXECUTION NOT PROVEN: {variant}: {missing_era5}')
                 return 1
     return 0
 

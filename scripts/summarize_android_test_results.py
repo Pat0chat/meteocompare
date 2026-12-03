@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Publish Android instrumented-test failures in the GitHub Actions job summary.
 
-Reads the XML produced by Gradle's connectedAndroidTest task. This tool does not
-change the test outcome and intentionally works even if reports are missing.
+Reads the XML produced by Gradle's connectedAndroidTest task. By default it
+reports missing results; --require-execution makes missing/all-skipped or
+failed reports block CI.
 """
 
 import argparse
@@ -63,9 +64,9 @@ def read_results(directory):
     return tests, failures, skipped, reports, warnings
 
 
-def format_summary(directory, result, limit=30):
+def format_summary(directory, result, limit=30, api_level=None):
     tests, failures, skipped, reports, warnings = result
-    lines = ['## Tests Android instrumentés — API 35', '']
+    lines = ['## Tests Android instrumentés' + (f' — API {api_level}' if api_level else ''), '']
     if not reports:
         lines += [
             'Aucun rapport XML JUnit n’a été trouvé.',
@@ -98,7 +99,7 @@ def format_summary(directory, result, limit=30):
         lines.append('')
     lines += [
         'Rapports HTML et XML complets : artefact du workflow '
-        '**`androidTest-reports`** (ou **`release-androidTest-reports`**).',
+        '**`androidTest-reports-apiXX`** (ou **`release-androidTest-reports-apiXX`**).',
         '',
     ]
     return '\n'.join(lines)
@@ -113,10 +114,12 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--results', type=Path, default=Path('app/build/outputs/androidTest-results/connected'))
     parser.add_argument('--summary', type=Path, help='GitHub job summary Markdown output')
+    parser.add_argument('--api-level', type=int)
+    parser.add_argument('--require-execution', action='store_true')
     args = parser.parse_args(argv)
 
     result = read_results(args.results)
-    summary = format_summary(args.results, result)
+    summary = format_summary(args.results, result, api_level=args.api_level)
     print(summary)
     if args.summary:
         args.summary.parent.mkdir(parents=True, exist_ok=True)
@@ -124,7 +127,8 @@ def main(argv=None):
             dest.write(summary + '\n')
     for classname, name, message, _ in result[1][:30]:
         print(f'::error title=AndroidTest {annotation_escape(name)}::{annotation_escape(classname + "." + name + ": " + message)}')
-    # The Gradle task retains ownership of the job's pass/fail status.
+    if args.require_execution and (result[0] <= result[2] or result[1] or result[4]):
+        return 1
     return 0
 
 

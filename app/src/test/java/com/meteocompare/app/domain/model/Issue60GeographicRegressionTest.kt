@@ -199,6 +199,7 @@ class Issue60GeographicRegressionTest {
             }
         }
         assertEquals(104, executed)
+        println("METEOCOMPARE_CONSOLIDATION_V1 corpus=geographic cases=$executed")
     }
 
     // Additional thermal fixtures; original geographic/model availability tests stay unchanged.
@@ -273,9 +274,11 @@ class Issue60GeographicRegressionTest {
             }
         }
         assertEquals(1300, executed)
+        println("METEOCOMPARE_CONSOLIDATION_V1 corpus=thermal cases=$executed")
     }
 
     @Test fun `calendar boundaries and half hour transitions keep exact local days`() {
+        var executed = 0
         val locations = cases.map { it.city } + extraThermalCities
         for (location in locations) for (date in listOf(LocalDate.of(2028, 2, 29),
             LocalDate.of(2027, 12, 31), LocalDate.of(2028, 1, 1), LocalDate.of(2026, 4, 5), LocalDate.of(2026, 10, 4))) {
@@ -296,11 +299,14 @@ class Issue60GeographicRegressionTest {
             val anomaly = forecast.dailyThermalAnomalies(date, mapOf(normal.key to normal))!!
             assertEquals(id, ThermalAnomalyBand.MUCH_WARMER, anomaly.max!!.band)
             assertEquals(id, ThermalAnomalyBand.NEAR_REFERENCE, anomaly.min!!.band)
+            executed++
         }
         val lordHowe = ZoneId.of("Australia/Lord_Howe")
         for ((date, minutes) in listOf(LocalDate.of(2026, 4, 5) to 1470L, LocalDate.of(2026, 10, 4) to 1410L)) {
             assertEquals(minutes, Duration.between(date.atStartOfDay(lordHowe), date.plusDays(1).atStartOfDay(lordHowe)).toMinutes())
         }
+        assertEquals(125, executed)
+        println("METEOCOMPARE_CONSOLIDATION_V1 corpus=calendar cases=$executed")
     }
 
 }

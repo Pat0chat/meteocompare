@@ -3,6 +3,7 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <application>
+        <activity android:name="com.meteocompare.app.performance.PerformanceActivity" android:exported="true" />
         <profileable
             android:shell="true"
             tools:targetApi="29" />
