@@ -1,7 +1,10 @@
 """Regression tests for the independent performance workflow and its report gate."""
 
 import json
+import os
 from pathlib import Path
+import shutil
+import subprocess
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
@@ -86,11 +89,68 @@ class PerformanceChecksTest(unittest.TestCase):
         self.assertIn('experimentalProperties["android.experimental.self-instrumenting"] = true', benchmark)
         self.assertIn('tasks.matching { it.name == "checkTestedAppObfuscationBenchmark" }', benchmark)
         self.assertIn('enabled = false', benchmark.split('tasks.matching {', 1)[1])
+        self.assertIn('signingConfig = signingConfigs.getByName("debug")', benchmark)
         self.assertIn('isMinifyEnabled = true', app)
         self.assertIn('isShrinkResources = true', app)
         self.assertIn('initWith(getByName("release"))', app)
         self.assertIn('isDebuggable = false', app)
         self.assertNotIn('checkTestedAppObfuscation', app)
+
+    @unittest.skipUnless(shutil.which('bash') and os.name == 'posix', 'requires POSIX Bash')
+    def test_apk_signature_preflight_blocks_instrumentation(self):
+        # Exercise the actual shell script with fake build/SDK commands; no Android needed.
+        for invalid in ('none', 'app-benchmark.apk', 'benchmark-benchmark.apk', 'missing'):
+            with self.subTest(invalid=invalid), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                scripts = root / 'scripts'
+                scripts.mkdir()
+                shutil.copyfile(ROOT / 'scripts/run_performance_checks.sh', scripts / 'run.sh')
+                sdk = root / 'sdk'
+                tools = sdk / 'build-tools/36.0.0'
+                tools.mkdir(parents=True)
+                commands = {
+                    root / 'gradlew': """#!/usr/bin/env bash
+set -eu
+printf '%s\\n' "$*" >> calls.log
+case "$*" in
+  *generateReleaseBaselineProfile*)
+    mkdir -p app/src/release/generated/baselineProfiles
+    echo profile > app/src/release/generated/baselineProfiles/baseline-prof.txt ;;
+  *assembleBenchmark*)
+    mkdir -p app/build/outputs/apk/benchmark benchmark/build/outputs/apk/benchmark
+    echo apk > app/build/outputs/apk/benchmark/app-benchmark.apk
+    if [[ "$INVALID_APK" != missing ]]; then
+      echo apk > benchmark/build/outputs/apk/benchmark/benchmark-benchmark.apk
+    fi ;;
+esac
+""",
+                    tools / 'adb': '#!/usr/bin/env bash\nexit 0\n',
+                    tools / 'apksigner': """#!/usr/bin/env bash
+set -eu
+printf '%s\\n' "$*" >> signatures.log
+[[ "$*" == verify* ]]
+[[ "${4##*/}" != "$INVALID_APK" ]]
+""",
+                }
+                for path, content in commands.items():
+                    path.write_text(content, encoding='utf-8')
+                    path.chmod(0o755)
+                env = dict(os.environ, ANDROID_SDK_ROOT=str(sdk), INVALID_APK=invalid,
+                           PATH=str(tools) + os.pathsep + os.environ['PATH'])
+                result = subprocess.run(['bash', str(scripts / 'run.sh')], cwd=root, env=env,
+                                        capture_output=True, text=True, timeout=30)
+                calls = (root / 'calls.log').read_text(encoding='utf-8')
+                signatures = (root / 'signatures.log').read_text(encoding='utf-8')
+                self.assertIn(':app:assembleBenchmark :benchmark:assembleBenchmark', calls)
+                self.assertIn('verify --verbose --print-certs', signatures)
+                self.assertTrue((root / 'performance-signatures.log').is_file())
+                if invalid == 'none':
+                    self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+                    self.assertIn(':benchmark:connectedBenchmarkAndroidTest', calls)
+                    self.assertEqual(2, len(signatures.splitlines()))
+                else:
+                    self.assertNotEqual(0, result.returncode)
+                    self.assertNotIn(':benchmark:connectedBenchmarkAndroidTest', calls)
 
     def test_workflow_uses_real_benchmarks_and_is_independent(self):
         workflows = ROOT / '.github/workflows'

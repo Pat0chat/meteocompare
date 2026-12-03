@@ -466,8 +466,19 @@ Pour vérifier la compilation des deux APK sans émulateur :
 .\gradlew.bat :app:assembleBenchmark :benchmark:assembleBenchmark
 ```
 
-Le runner génère ensuite un Baseline Profile applicatif, le copie dans le source
-set `benchmark` temporaire et exécute six macrobenchmarks (8 itérations chacun).
+La variante personnalisée `benchmark` du module `:benchmark` utilise explicitement
+la signature debug, comme la variante correspondante de `:app`. Elle ne requiert
+aucune clé de publication. Après génération du profil, le script assemble les deux
+APK et contrôle leur signature avec `apksigner verify --verbose --print-certs`
+(Build Tools 36.0.0, déjà installés par le workflow). Un APK absent, non signé ou
+invalide bloque l’exécution avant l’installation. Le journal
+`performance-signatures.log` est conservé dans l’artefact, même en cas d’échec.
+Le contrôle JUnit/JSON reste obligatoire : un `BUILD SUCCESSFUL` de Gradle ne
+garantit pas que les tests instrumentés ont réellement démarré.
+
+Le runner génère un Baseline Profile applicatif, le copie dans le source
+set `benchmark` temporaire, assemble et vérifie les APK, puis exécute six
+macrobenchmarks (8 itérations chacun).
 Les deux tests historiques démarrent l'application réelle avec/sans profil ;
 les quatre autres ouvrent `PerformanceActivity`, exclusivement dans la variante
 benchmark, sans modifier `src/main` : défilement d'une liste de 25 cartes

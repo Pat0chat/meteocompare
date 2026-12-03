@@ -20,6 +20,8 @@ android {
         create("benchmark") {
             // Le processus de test lui-même peut être debuggable.
             isDebuggable = true
+            // Une variante personnalisée n’hérite pas automatiquement de la signature debug.
+            signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += listOf("release")
         }
     }
