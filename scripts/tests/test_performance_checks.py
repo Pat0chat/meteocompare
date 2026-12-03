@@ -83,6 +83,19 @@ class PerformanceChecksTest(unittest.TestCase):
         baseline.write_text('{"schema":"invalid"}', encoding='utf-8')
         self.assertEqual(1, report.main(args + ['--baseline', str(baseline)]))
 
+    def test_fixture_controls_and_trace_capture_are_explicit(self):
+        activity = (ROOT / 'app/src/benchmark/java/com/meteocompare/app/performance/PerformanceActivity.kt').read_text(encoding='utf-8')
+        fixture = (ROOT / 'benchmark/src/main/java/com/meteocompare/benchmark/FixtureMacrobenchmark.kt').read_text(encoding='utf-8')
+        self.assertIn('safeDrawingPadding()', activity)
+        self.assertIn('contentDescription = "perf_day10:${dates.last()}"', activity)
+        self.assertIn('By.desc(Pattern.compile("perf_day10:', fixture)
+        self.assertIn('val targetTag = "timeline_point_date:$targetDate"', fixture)
+        self.assertIn('device.findObject(By.res(targetTag)) == null', fixture)
+        self.assertLess(fixture.index('button.click()'), fixture.index('awaitTag(targetTag)'))
+        detail = fixture.split('@Test fun openCityDetail()', 1)[1].split('@Test fun', 1)[0]
+        self.assertLess(detail.index('awaitTag("detail_loaded")'), detail.index('SystemClock.sleep(2_000)'))
+        self.assertIn('metrics = listOf(FrameTimingMetric())', fixture)
+
     def test_macrobenchmark_self_instruments_and_preserves_app_shrinking(self):
         benchmark = (ROOT / 'benchmark/build.gradle.kts').read_text(encoding='utf-8')
         app = (ROOT / 'app/build.gradle.kts').read_text(encoding='utf-8')

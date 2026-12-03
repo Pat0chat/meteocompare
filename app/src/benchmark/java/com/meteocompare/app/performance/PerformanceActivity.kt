@@ -9,6 +9,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -76,8 +77,16 @@ class PerformanceActivity : ComponentActivity() {
                             collapsedSections = collapsed, onSectionExpandedChange = { section, expanded ->
                                 collapsed = if (expanded) collapsed - section else collapsed + section
                             })
-                        else -> Column {
-                            Button(onClick = { focus++ }, modifier = Modifier.testTag("perf_last")) { Text("Last") }
+                        else -> Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+                            // API 35 enforces edge-to-edge for targetSdk 36. Keep the
+                            // fixture control out of the system bars, and expose its
+                            // actual target date as a stable accessibility selector.
+                            Button(
+                                onClick = { focus++ },
+                                modifier = Modifier.testTag("perf_last").semantics {
+                                    contentDescription = "perf_day10:${dates.last()}"
+                                }
+                            ) { Text("Go to day 10: ${dates.last()}") }
                             val points = if (mode == DisplayMode.DAILY) daily else hourly
                             Box(Modifier.testTag(if (mode == DisplayMode.DAILY) "perf_daily_ready" else "perf_hourly_ready")) {
                                 key(mode) {

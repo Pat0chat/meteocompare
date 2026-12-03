@@ -484,7 +484,13 @@ les quatre autres ouvrent `PerformanceActivity`, exclusivement dans la variante
 benchmark, sans modifier `src/main` : défilement d'une liste de 25 cartes
 chargées, ouverture du vrai composant de détail, changement de mode via le
 sélecteur de la vraie chronologie, et focus sur le dixième jour via un bouton
-de test. Les parcours dédiés utilisent une prévision synthétique de 3 modèles,
+de test. Le bouton est placé dans les insets de sécurité et expose une description
+d'accessibilité avec la date exacte du jour 10 ; le test vérifie l'absence de
+cette date avant la navigation et sa présence après le focus. Pour le détail,
+la capture reste ouverte deux secondes après l'état chargé et l'attente
+d'inactivité, afin de laisser SurfaceFlinger présenter les frames. Ces délais
+ne constituent pas une mesure de latence. Les traces restent obligatoires ;
+aucun résultat absent n'est accepté. Les parcours dédiés utilisent une prévision synthétique de 3 modèles,
 10 jours et 24 h visibles, avec horloge relative au jour du test. Ils n'incluent
 pas les ViewModels de production, la base Room, le réseau ou la navigation
 NavHost. Les quatre parcours mesurent les temps de frames et non la latence
