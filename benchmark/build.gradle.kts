@@ -13,6 +13,8 @@ android {
     }
 
     targetProjectPath = ":app"
+    // Les Macrobenchmarks pilotent l'app depuis leur propre processus.
+    experimentalProperties["android.experimental.self-instrumenting"] = true
 
     buildTypes {
         create("benchmark") {
@@ -35,6 +37,14 @@ androidComponents {
     ) { variant ->
         variant.enable = false
     }
+}
+
+// Contournement AGP 9.4 : ce contrôle de mapping est destiné aux tests
+// instrumentant le processus de l'app, pas aux Macrobenchmarks auto-instrumentés.
+// Voir https://issuetracker.google.com/issues/219002669 (commentaire 43).
+// Ne pas désactiver R8 dans :app ni les autres contrôles Gradle.
+tasks.matching { it.name == "checkTestedAppObfuscationBenchmark" }.configureEach {
+    enabled = false
 }
 
 dependencies {

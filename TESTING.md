@@ -452,6 +452,20 @@ compteur HotSpot `ThreadMXBean` fournit les octets alloués sur le thread du
 test ; ce n'est ni la mémoire résidente ni la mémoire Android. Les temps
 incluent les assertions de résultat. Les données ne sont pas des historiques ERA5 réels.
 
+Le module `:benchmark` s'auto-instrumente (`android.experimental.self-instrumenting`)
+afin de piloter l'application depuis un processus distinct. Avec AGP 9.4, le
+contrôle `:benchmark:checkTestedAppObfuscationBenchmark` peut exiger à tort un
+APK de test minifié lorsque l'application cible est minifiée. Le contournement
+est limité à cette tâche, conformément à la [discussion AGP, commentaire 43](https://issuetracker.google.com/issues/219002669).
+R8, le shrinking des ressources et le mode non debuggable de l'application
+Benchmark restent actifs. Aucun autre contrôle de build n'est neutralisé.
+Réévaluer ce contournement lors d'une mise à jour d'AGP.
+Pour vérifier la compilation des deux APK sans émulateur :
+
+```powershell
+.\gradlew.bat :app:assembleBenchmark :benchmark:assembleBenchmark
+```
+
 Le runner génère ensuite un Baseline Profile applicatif, le copie dans le source
 set `benchmark` temporaire et exécute six macrobenchmarks (8 itérations chacun).
 Les deux tests historiques démarrent l'application réelle avec/sans profil ;

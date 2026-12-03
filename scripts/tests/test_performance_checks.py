@@ -80,6 +80,18 @@ class PerformanceChecksTest(unittest.TestCase):
         baseline.write_text('{"schema":"invalid"}', encoding='utf-8')
         self.assertEqual(1, report.main(args + ['--baseline', str(baseline)]))
 
+    def test_macrobenchmark_self_instruments_and_preserves_app_shrinking(self):
+        benchmark = (ROOT / 'benchmark/build.gradle.kts').read_text(encoding='utf-8')
+        app = (ROOT / 'app/build.gradle.kts').read_text(encoding='utf-8')
+        self.assertIn('experimentalProperties["android.experimental.self-instrumenting"] = true', benchmark)
+        self.assertIn('tasks.matching { it.name == "checkTestedAppObfuscationBenchmark" }', benchmark)
+        self.assertIn('enabled = false', benchmark.split('tasks.matching {', 1)[1])
+        self.assertIn('isMinifyEnabled = true', app)
+        self.assertIn('isShrinkResources = true', app)
+        self.assertIn('initWith(getByName("release"))', app)
+        self.assertIn('isDebuggable = false', app)
+        self.assertNotIn('checkTestedAppObfuscation', app)
+
     def test_workflow_uses_real_benchmarks_and_is_independent(self):
         workflows = ROOT / '.github/workflows'
         data = (workflows / 'performance-checks.yml').read_text(encoding='utf-8')
