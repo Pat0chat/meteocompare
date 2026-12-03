@@ -1,6 +1,8 @@
 package com.meteocompare.app.performance
 
 import android.os.Bundle
+import android.os.Build
+import android.os.Trace
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
@@ -8,6 +10,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -63,20 +67,36 @@ class PerformanceActivity : ComponentActivity() {
         setContent {
             MeteoCompareTheme(dynamicColor = false) {
                 var screen by remember { mutableStateOf(initialScreen) }
+                val detailTrace = remember { DetailTransitionTrace() }
+                var detailDrawn by remember { mutableStateOf(false) }
+                val view = LocalView.current
                 var mode by remember { mutableStateOf(DisplayMode.DAILY) }
                 var focus by remember { mutableIntStateOf(0) }
                 var collapsed by remember { mutableStateOf(emptySet<CityDetailSection>()) }
                 var expandedCity by remember { mutableStateOf("perf0") }
                 Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
                     when (screen) {
-                        "home" -> CityListContent(home, onCityClick = { screen = "detail" },
+                        "home" -> CityListContent(home, onCityClick = {
+                            detailDrawn = false
+                            detailTrace.begin()
+                            screen = "detail"
+                        },
                             onAddClick = {}, onDonateClick = {}, onSettingsClick = {}, onRemoveCity = {}, onRetry = {}, onRefresh = {},
                             homeExpandedCityId = expandedCity, onHomeCityExpanded = { expandedCity = it })
-                        "detail" -> CityDetailContent(detail, isRefreshing = false, isOnline = false,
-                            biasState = BiasScreenState.EMPTY, onBack = { screen = "home" }, onRefresh = {},
-                            collapsedSections = collapsed, onSectionExpandedChange = { section, expanded ->
-                                collapsed = if (expanded) collapsed - section else collapsed + section
-                            })
+                        "detail" -> Box(Modifier.fillMaxSize()
+                            .testTag(if (detailDrawn) "perf_detail_drawn" else "perf_detail_pending")
+                            .drawWithContent {
+                                drawContent()
+                                // End at the first real draw, not at accessibility readiness
+                                // or after an arbitrary delay. Publish readiness outside draw.
+                                if (detailTrace.finish()) view.post { detailDrawn = true }
+                            }) {
+                            CityDetailContent(detail, isRefreshing = false, isOnline = false,
+                                biasState = BiasScreenState.EMPTY, onBack = { screen = "home" }, onRefresh = {},
+                                collapsedSections = collapsed, onSectionExpandedChange = { section, expanded ->
+                                    collapsed = if (expanded) collapsed - section else collapsed + section
+                                })
+                        }
                         else -> Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                             // API 35 enforces edge-to-edge for targetSdk 36. Keep the
                             // fixture control out of the system bars, and expose its
@@ -101,5 +121,27 @@ class PerformanceActivity : ComponentActivity() {
                 }
             }
         }
+    }
+}
+
+/** Main-thread, one-shot marker for the benchmark-only home-to-detail transition. */
+private class DetailTransitionTrace {
+    private var pending = false
+
+    fun begin() {
+        check(!pending) { "Detail transition already in progress" }
+        pending = true
+        if (Build.VERSION.SDK_INT >= 29) Trace.beginAsyncSection(SECTION, 1)
+    }
+
+    fun finish(): Boolean {
+        if (!pending) return false
+        pending = false
+        if (Build.VERSION.SDK_INT >= 29) Trace.endAsyncSection(SECTION, 1)
+        return true
+    }
+
+    private companion object {
+        const val SECTION = "mcDetailOpenToDraw"
     }
 }

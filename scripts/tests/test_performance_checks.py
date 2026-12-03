@@ -34,6 +34,12 @@ class PerformanceChecksTest(unittest.TestCase):
             records.append({'className': report.ALL_METHODS[method], 'name': method, 'repeatIterations': iterations,
                             'metrics': {'timeToInitialDisplayMs': {'median': median}},
                             'sampledMetrics': {'frameDurationCpuMs': {'P50': 5.2, 'P95': 14.5}}})
+            if method == report.DETAIL_METHOD:
+                records[-1]['metrics'] = {
+                    report.DETAIL_DURATION: {'median': 25.0, 'runs': [25.0] * 8},
+                    report.DETAIL_COUNT: {'median': 1.0, 'runs': [1.0] * 8},
+                }
+                records[-1]['sampledMetrics'] = {}
         ET.ElementTree(root).write(self.results / 'TEST.xml', encoding='utf-8')
         (self.outputs / 'app-benchmarkData.json').write_text(json.dumps({'benchmarks': records}), encoding='utf-8')
 
@@ -93,8 +99,38 @@ class PerformanceChecksTest(unittest.TestCase):
         self.assertIn('device.findObject(By.res(targetTag)) == null', fixture)
         self.assertLess(fixture.index('button.click()'), fixture.index('awaitTag(targetTag)'))
         detail = fixture.split('@Test fun openCityDetail()', 1)[1].split('@Test fun', 1)[0]
-        self.assertLess(detail.index('awaitTag("detail_loaded")'), detail.index('SystemClock.sleep(2_000)'))
-        self.assertIn('metrics = listOf(FrameTimingMetric())', fixture)
+        self.assertLess(detail.index('awaitTag("detail_loaded")'), detail.index('awaitTag("perf_detail_drawn")'))
+        self.assertIn('TraceSectionMetric("mcDetailOpenToDraw", mode = TraceSectionMetric.Mode.Sum)', detail)
+        self.assertNotIn('FrameTimingMetric()', detail)
+        self.assertNotIn('SystemClock.sleep', detail)
+        self.assertIn('metrics: List<Metric> = listOf(FrameTimingMetric())', fixture)
+        self.assertIn('Trace.beginAsyncSection(SECTION, 1)', activity)
+        self.assertIn('Trace.endAsyncSection(SECTION, 1)', activity)
+        self.assertIn('const val SECTION = "mcDetailOpenToDraw"', activity)
+        self.assertLess(activity.index('detailTrace.begin()'), activity.index('screen = "detail"'))
+        self.assertLess(activity.index('drawContent()'), activity.index('detailTrace.finish()'))
+
+    def test_detail_requires_one_positive_trace_per_iteration(self):
+        self.write_reports()
+        path = self.outputs / 'app-benchmarkData.json'
+        original = json.loads(path.read_text(encoding='utf-8'))
+        for name, invalid_runs in ((report.DETAIL_DURATION, None),
+                                   (report.DETAIL_DURATION, [20.0] * 7),
+                                   (report.DETAIL_DURATION, [20.0] * 7 + [0]),
+                                   (report.DETAIL_DURATION, [20.0] * 7 + [float('nan')]),
+                                   (report.DETAIL_COUNT, [1] * 7 + [0]),
+                                   (report.DETAIL_COUNT, [1] * 7 + [2])):
+            with self.subTest(name=name, runs=invalid_runs):
+                data = json.loads(json.dumps(original))
+                detail = next(record for record in data['benchmarks'] if record['name'] == report.DETAIL_METHOD)
+                if invalid_runs is None:
+                    del detail['metrics'][name]
+                else:
+                    detail['metrics'][name]['runs'] = invalid_runs
+                # A legacy frame metric must not satisfy the new contract.
+                detail['sampledMetrics']['frameDurationCpuMs'] = {'P50': 5.2}
+                path.write_text(json.dumps(data), encoding='utf-8')
+                self.assertTrue(report.collect(self.results, self.outputs)[1])
 
     def test_macrobenchmark_self_instruments_and_preserves_app_shrinking(self):
         benchmark = (ROOT / 'benchmark/build.gradle.kts').read_text(encoding='utf-8')

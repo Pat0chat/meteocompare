@@ -1,9 +1,11 @@
 package com.meteocompare.benchmark
 
 import android.content.Intent
-import android.os.SystemClock
 import androidx.benchmark.macro.CompilationMode
 import androidx.benchmark.macro.FrameTimingMetric
+import androidx.benchmark.macro.ExperimentalMetricApi
+import androidx.benchmark.macro.Metric
+import androidx.benchmark.macro.TraceSectionMetric
 import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.benchmark.macro.junit4.MacrobenchmarkRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -29,16 +31,16 @@ class FixtureMacrobenchmark {
         check(device.findObject(By.res("city_card_perf0")) == null) { "Home did not scroll away from first city" }
     }
 
-    @Test fun openCityDetail() = measure("home", "city_card_perf0") {
+    @OptIn(ExperimentalMetricApi::class)
+    @Test fun openCityDetail() = measure("home", "city_card_perf0",
+        metrics = listOf(TraceSectionMetric("mcDetailOpenToDraw", mode = TraceSectionMetric.Mode.Sum))) {
         // Tap the upper part of the expanded card, away from inner controls.
         val bounds = checkNotNull(device.findObject(By.res("city_card_perf0"))).visibleBounds
         device.click(bounds.centerX(), bounds.top + minOf(bounds.height() / 4, 60))
         awaitTag("detail_loaded")
         check(device.findObject(By.res("city_card_perf0")) == null) { "Home still visible" }
-        // Accessibility can expose the detail before SurfaceFlinger presents it.
-        // Keep the trace open for the real transition; don't generate dummy frames.
-        device.waitForIdle()
-        SystemClock.sleep(2_000)
+        // The benchmark-only activity closes the trace after drawing the actual detail.
+        awaitTag("perf_detail_drawn")
     }
 
     @Test fun switchHourlyDaily() = measure("timeline", "timeline_mode_selector") {
@@ -60,8 +62,9 @@ class FixtureMacrobenchmark {
         device.waitForIdle()
     }
 
-    private fun measure(screen: String, ready: String, block: MacrobenchmarkScope.() -> Unit) {
-        rule.measureRepeated(packageName = PACKAGE, metrics = listOf(FrameTimingMetric()),
+    private fun measure(screen: String, ready: String, metrics: List<Metric> = listOf(FrameTimingMetric()),
+        block: MacrobenchmarkScope.() -> Unit) {
+        rule.measureRepeated(packageName = PACKAGE, metrics = metrics,
             compilationMode = CompilationMode.None(), iterations = 8, setupBlock = {
                 pressHome()
                 startActivityAndWait(Intent().setClassName(PACKAGE, ACTIVITY)

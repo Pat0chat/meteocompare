@@ -16,6 +16,9 @@ METHODS = ('startupAndHomeScroll_withBaselineProfile', 'startupAndHomeScroll_wit
 FIXTURE_CLASS = 'com.meteocompare.benchmark.FixtureMacrobenchmark'
 FIXTURE_METHODS = ('populatedHomeScroll', 'openCityDetail', 'switchHourlyDaily', 'navigateTenDays')
 ITERATIONS = 8
+DETAIL_METHOD = 'openCityDetail'
+DETAIL_DURATION = 'mcDetailOpenToDrawSumMs'
+DETAIL_COUNT = 'mcDetailOpenToDrawCount'
 ALL_METHODS = {**{method: CLASS for method in METHODS}, **{method: FIXTURE_CLASS for method in FIXTURE_METHODS}}
 
 
@@ -78,7 +81,18 @@ def collect(results, outputs, snapshot=None):
         startup = metrics.get('timeToInitialDisplayMs')
         if method in METHODS and (not isinstance(startup, dict) or not number(startup.get('median')) or startup['median'] <= 0):
             errors.append(f'{method}: missing/invalid initial-display timing')
-        if method in FIXTURE_METHODS:
+        if method == DETAIL_METHOD:
+            # Mode.Sum emits a duration and count for every iteration. Reject a
+            # missing/zero slice, duplicate transitions, or a partial series.
+            for name in (DETAIL_DURATION, DETAIL_COUNT):
+                metric = metrics.get(name)
+                runs = metric.get('runs') if isinstance(metric, dict) else None
+                median = metric.get('median') if isinstance(metric, dict) else None
+                valid_value = (lambda value: number(value) and value == 1) if name == DETAIL_COUNT else (lambda value: number(value) and value > 0)
+                if (not isinstance(runs, list) or len(runs) != ITERATIONS
+                        or not all(valid_value(value) for value in runs) or not valid_value(median)):
+                    errors.append(f'{method}: missing/invalid {name} (expected {ITERATIONS} valid runs)')
+        elif method in FIXTURE_METHODS:
             frame = sampled.get('frameDurationCpuMs', metrics.get('frameDurationCpuMs', {}))
             if not isinstance(frame, dict) or not any(number(frame.get(key)) and frame[key] > 0
                                                       for key in ('P50', 'median', 'P90', 'P95', 'P99')):
@@ -130,7 +144,8 @@ def main(argv=None):
             errors.append(f'Baseline comparison: {exc}')
     lines = ['## Android Macrobenchmark — émulateur', '',
              'Mesures indicatives, sans seuil de latence bloquant.',
-             'Les deux démarrages réels ne garantissent pas une liste remplie ; les quatre parcours dédiés utilisent une fixture hors ligne de 25 villes et 10 jours.', '',
+             'Les deux démarrages réels ne garantissent pas une liste remplie ; les quatre parcours dédiés utilisent une fixture hors ligne de 25 villes et 10 jours.',
+             'Ouverture du détail : durée du clic traité par l’application au premier dessin Compose (pas une durée de frame ni une présentation GPU).', '',
              f'Validation de l’exécution : **{"ÉCHEC" if errors else "OK"}**', '',
              '| Scénario | Métrique | Statistiques (unité dans le nom) |', '|---|---|---|']
     lines.extend('| ' + ' | '.join(map(cell, row)) + ' |' for row in rows)

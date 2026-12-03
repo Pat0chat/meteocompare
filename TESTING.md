@@ -487,16 +487,22 @@ sélecteur de la vraie chronologie, et focus sur le dixième jour via un bouton
 de test. Le bouton est placé dans les insets de sécurité et expose une description
 d'accessibilité avec la date exacte du jour 10 ; le test vérifie l'absence de
 cette date avant la navigation et sa présence après le focus. Pour le détail,
-la capture reste ouverte deux secondes après l'état chargé et l'attente
-d'inactivité, afin de laisser SurfaceFlinger présenter les frames. Ces délais
-ne constituent pas une mesure de latence. Les traces restent obligatoires ;
-aucun résultat absent n'est accepté. Les parcours dédiés utilisent une prévision synthétique de 3 modèles,
+`TraceSectionMetric` (mode Sum) mesure la durée entre le callback du clic et
+la fin du premier dessin Compose du détail (`mcDetailOpenToDraw`). Le test
+attend aussi le marqueur d'accessibilité publié après ce dessin. Cette mesure
+n'inclut ni l'injection du clic ni la présentation GPU ; elle remplace uniquement
+la métrique de frames de ce parcours, qui échouait faute de slices FrameTimeline
+sur l'émulateur. Chaque itération doit fournir exactement une transition et une
+durée positive (`mcDetailOpenToDrawCount` et `mcDetailOpenToDrawSumMs`). Le
+workflow utilise API 35 (le marqueur asynchrone Android nécessite API 29+).
+Les traces restent obligatoires ; aucun résultat absent n'est accepté. Les parcours dédiés utilisent une prévision synthétique de 3 modèles,
 10 jours et 24 h visibles, avec horloge relative au jour du test. Ils n'incluent
 pas les ViewModels de production, la base Room, le réseau ou la navigation
-NavHost. Les quatre parcours mesurent les temps de frames et non la latence
+NavHost. Les trois autres parcours dédiés mesurent les temps de frames et non la latence
 bout-en-bout. Seul l'avertissement `EMULATOR` est neutralisé ; pas de dry run.
 Le workflow exige six succès JUnit, six résultats JSON avec huit itérations,
-les mesures de démarrage historiques, les temps de frames dédiés et les 60
+les mesures de démarrage historiques, les temps de frames des trois parcours,
+les huit durées du détail avec une transition chacune et les 60
 échantillons JVM complets. Un résultat ignoré, absent ou invalide est un échec.
 
 Le résumé GitHub et l'artefact `performance-api35-<run_id>-<run_attempt>`
@@ -506,7 +512,8 @@ profil et journaux, conservés 30 jours. Pour comparer à une autre release ayan
 exécuté ce même périmètre, indiquer son identifiant numérique de run dans
 `baseline_run_id` lors du déclenchement manuel. Les deux rapports précédents
 sont téléchargés du même dépôt ; les deltas sont indicatifs, sans seuil bloquant.
-Comparer à matériel, image Android, JDK et conditions identiques. Les anciens
+Comparer à matériel, image Android, JDK et conditions identiques. Le détail
+utilise une nouvelle métrique non comparable aux anciens temps de frames. Les anciens
 runs (avant l'extension) ne possèdent pas ces rapports normalisés. Aucun seuil
 chronométrique ne bloque la release et aucun profil n'est automatiquement committé.
 Le test JVM peut aussi être lancé localement :
