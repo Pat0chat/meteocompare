@@ -58,7 +58,7 @@ class ConfidenceCalculator @Inject constructor(
         engineContext: ForecastEngineContext = ForecastEngineContext.DEFAULT
     ): DayConfidence {
         val modelsAtDate = forecast.seriesByModel.mapNotNull { (model, series) ->
-            val idx = series.daily.dates.indexOf(date)
+            val idx = series.daily.indexOfDate(date)
             if (idx >= 0) Triple(model, series, idx) else null
         }
         val calibrationLeadDay = forecast.fetchedAt
@@ -348,7 +348,7 @@ class ConfidenceCalculator @Inject constructor(
             val nextSolar = forecastSolarWindow(forecast, date.plusDays(1))
 
             forecast.seriesByModel.forEach { (model, series) ->
-                val idx = series.daily.dates.indexOf(date)
+                val idx = series.daily.indexOfDate(date)
 
                 val full = ConditionDecisionEngine.period(series, date, zone)
                 val dayDecision = ConditionDecisionEngine.period(

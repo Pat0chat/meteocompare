@@ -17,8 +17,7 @@ fun ForecastSeries.dailyAtmosphericMetrics(date: LocalDate, zone: ZoneId): Daily
     val end = date.plusDays(1).atStartOfDay(zone).toInstant()
     val feelsLike = linkedMapOf<java.time.Instant, Double>()
     val pressure = linkedMapOf<java.time.Instant, Double>()
-    hourly.timestamps.forEachIndexed { index, timestamp ->
-        if (timestamp < start || timestamp >= end) return@forEachIndexed
+    hourly.forEachTimestampInRange(start, end) { index, timestamp ->
         ForecastPhysicalLimits.temperature(hourly.apparentTemperature.getOrNull(index))
             ?.let { feelsLike.putIfAbsent(timestamp, it) }
         ForecastPhysicalLimits.pressure(hourly.pressureMsl.getOrNull(index))

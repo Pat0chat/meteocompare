@@ -1,6 +1,7 @@
 package com.meteocompare.app.ui.citydetail
 
 import com.meteocompare.app.domain.model.CityForecast
+import com.meteocompare.app.domain.model.HourlyForecast
 import com.meteocompare.app.domain.model.WeatherModel
 import com.meteocompare.app.domain.usecase.ForecastConsensus
 import java.time.Instant
@@ -49,18 +50,15 @@ internal fun buildCloudLayersTimeline(
             // A merged cache may contain duplicate timestamps. Prefer the most
             // complete valid reading; never let an earlier null hide a later value.
             val hourly = series.hourly
-            val index = hourly.timestamps.indices.filter { hourly.timestamps[it] == hour }
-                .maxWithOrNull(compareBy<Int> { i ->
-                    listOf(hourly.cloudCover.getOrNull(i), hourly.cloudCoverLow.getOrNull(i),
-                        hourly.cloudCoverMid.getOrNull(i), hourly.cloudCoverHigh.getOrNull(i))
-                        .count { it in 0..100 }
-                }.thenBy { -it }) ?: return@mapNotNull null
-            val next = hourly.timestamps.indices
-                .filter { hourly.timestamps[it] == hour.plusSeconds(3600L) }
-                .maxWithOrNull(compareBy<Int> { i ->
-                    (if (hourly.sunshineDuration.getOrNull(i)?.let { it.isFinite() && it in 0.0..3600.0 } == true) 2 else 0) +
-                        (if (hourly.directNormalIrradiance.getOrNull(i)?.let { it.isFinite() && it in 0.0..1500.0 } == true) 1 else 0)
-                }.thenBy { -it })
+            val index = hourly.bestReadingAt(hour) { i ->
+                listOf(hourly.cloudCover.getOrNull(i), hourly.cloudCoverLow.getOrNull(i),
+                    hourly.cloudCoverMid.getOrNull(i), hourly.cloudCoverHigh.getOrNull(i))
+                    .count { it in 0..100 }
+            } ?: return@mapNotNull null
+            val next = hourly.bestReadingAt(hour.plusSeconds(3600L)) { i ->
+                (if (hourly.sunshineDuration.getOrNull(i)?.let { it.isFinite() && it in 0.0..3600.0 } == true) 2 else 0) +
+                    (if (hourly.directNormalIrradiance.getOrNull(i)?.let { it.isFinite() && it in 0.0..1500.0 } == true) 1 else 0)
+            }
             val sunshine = next?.let { series.hourly.sunshineDuration.getOrNull(it) }
                 ?.takeIf { it.isFinite() && it in 0.0..3600.0 }
                 ?.div(60.0)?.roundToInt()
@@ -89,6 +87,20 @@ internal fun buildCloudLayersTimeline(
             medianFor { it.mid }, medianFor { it.high }, modelRows)
     }
     return output.takeIf { result -> result.any(CloudLayerHour::hasCloudData) } ?: emptyList()
+}
+
+/** Highest valid-field score; equal scores retain the earliest original row. */
+private inline fun HourlyForecast.bestReadingAt(hour: Instant, score: (Int) -> Int): Int? {
+    var bestIndex: Int? = null
+    var bestScore = Int.MIN_VALUE
+    forEachTimestampInRange(hour, hour, includeEnd = true) { index, _ ->
+        val candidate = score(index)
+        if (bestIndex == null || candidate > bestScore) {
+            bestIndex = index
+            bestScore = candidate
+        }
+    }
+    return bestIndex
 }
 
 private fun Int?.validCloudPercentage(): Int? = this?.takeIf { it in 0..100 }

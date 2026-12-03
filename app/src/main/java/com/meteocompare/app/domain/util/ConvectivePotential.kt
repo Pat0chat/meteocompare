@@ -46,8 +46,10 @@ internal data class DailyConvectivePotential(
  */
 internal fun CityForecast.convectiveHours(start: Instant, endExclusive: Instant): List<ConvectiveHour> {
     if (start >= endExclusive) return emptyList()
-    val times = seriesByModel.values.flatMap { it.hourly.timestamps }
-        .filter { it >= start && it < endExclusive }.distinct().sorted()
+    val times = sortedSetOf<Instant>()
+    for (series in seriesByModel.values) {
+        series.hourly.forEachTimestampInRange(start, endExclusive) { _, time -> times.add(time) }
+    }
     return times.mapNotNull { time ->
         val cape = linkedMapOf<WeatherModel, Double>()
         var unstable = 0
@@ -85,14 +87,49 @@ internal fun CityForecast.convectiveHours(start: Instant, endExclusive: Instant)
 }
 
 internal fun CityForecast.dailyConvectivePotential(date: LocalDate, zone: ZoneId): DailyConvectivePotential {
-    val hours = convectiveHours(date.atStartOfDay(zone).toInstant(), date.plusDays(1).atStartOfDay(zone).toInstant())
-    val peak = hours.filter { it.capeMedian != null }.maxByOrNull { it.capeMedian!! }
-    val strongest = hours.filter { it.signal != ConvectiveSignal.NO_ELEVATED_SIGNAL }.maxWithOrNull(
-        compareBy<ConvectiveHour> { it.signal.ordinal }
-            .thenBy { it.thunderstormModelCount }.thenBy { it.coLocatedWetModelCount }
-            .thenBy { it.unstableModelCount }.thenBy { it.capeMedian ?: -1.0 }
-    )
-    return DailyConvectivePotential(peak, strongest, hours.count { it.capeMedian != null })
+    return convectiveHours(date.atStartOfDay(zone).toInstant(), date.plusDays(1).atStartOfDay(zone).toInstant())
+        .summarizeConvectiveHours()
+}
+
+/** Compute consecutive civil-day summaries from one hourly traversal. Use the same
+ * half-open instant intervals as dailyConvectivePotential, including skipped days. */
+internal fun CityForecast.dailyConvectivePotentials(
+    firstDate: LocalDate, dayCount: Int, zone: ZoneId
+): List<Pair<LocalDate, DailyConvectivePotential>> {
+    if (dayCount <= 0) return emptyList()
+    val hours = convectiveHours(firstDate.atStartOfDay(zone).toInstant(),
+        firstDate.plusDays(dayCount.toLong()).atStartOfDay(zone).toInstant())
+    var cursor = 0
+    return List(dayCount) { offset ->
+        val date = firstDate.plusDays(offset.toLong())
+        val start = date.atStartOfDay(zone).toInstant()
+        val end = date.plusDays(1).atStartOfDay(zone).toInstant()
+        while (cursor < hours.size && hours[cursor].instant < start) cursor++
+        val first = cursor
+        while (cursor < hours.size && hours[cursor].instant < end) cursor++
+        date to hours.subList(first, cursor).summarizeConvectiveHours()
+    }
+}
+
+private val convectiveSignalOrder = compareBy<ConvectiveHour> { it.signal.ordinal }
+    .thenBy { it.thunderstormModelCount }.thenBy { it.coLocatedWetModelCount }
+    .thenBy { it.unstableModelCount }.thenBy { it.capeMedian ?: -1.0 }
+
+/** First chronological winner on ties, as with maxByOrNull/maxWithOrNull. */
+internal fun List<ConvectiveHour>.summarizeConvectiveHours(): DailyConvectivePotential {
+    var peak: ConvectiveHour? = null
+    var strongest: ConvectiveHour? = null
+    var capeHours = 0
+    for (hour in this) {
+        val cape = hour.capeMedian
+        if (cape != null) {
+            capeHours++
+            if (peak == null || cape.compareTo(peak.capeMedian!!) > 0) peak = hour
+        }
+        if (hour.signal != ConvectiveSignal.NO_ELEVATED_SIGNAL &&
+            (strongest == null || convectiveSignalOrder.compare(hour, strongest) > 0)) strongest = hour
+    }
+    return DailyConvectivePotential(peak, strongest, capeHours)
 }
 
 /** Exact local-hour forecast only; preserve zero, gaps and repeated DST hours. */

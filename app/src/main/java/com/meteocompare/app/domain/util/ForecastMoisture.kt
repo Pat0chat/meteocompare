@@ -20,8 +20,7 @@ fun ForecastSeries.dailyMoisture(date: LocalDate, zone: ZoneId): DailyMoisture {
     // A missing/invalid duplicate must not mask a valid sample.
     val humidity = linkedMapOf<java.time.Instant, Int>()
     val dewPoint = linkedMapOf<java.time.Instant, Double>()
-    hourly.timestamps.forEachIndexed { i, time ->
-        if (time < begin || time >= end) return@forEachIndexed
+    hourly.forEachTimestampInRange(begin, end) { i, time ->
         hourly.relativeHumidity2m.getOrNull(i)?.let(ForecastPhysicalLimits::percentage)
             ?.let { humidity.putIfAbsent(time, it) }
         hourly.dewPoint2m.getOrNull(i)?.let(ForecastPhysicalLimits::dewPoint)

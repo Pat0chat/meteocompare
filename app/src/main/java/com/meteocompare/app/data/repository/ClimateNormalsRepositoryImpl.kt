@@ -16,15 +16,15 @@ import com.meteocompare.app.di.DefaultDispatcher
 import com.meteocompare.app.di.IoDispatcher
 import com.meteocompare.app.domain.model.City
 import com.meteocompare.app.domain.model.DayNormals
+import com.meteocompare.app.domain.model.ForecastPhysicalLimits
 import com.meteocompare.app.domain.repository.ClimateNormalsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.IOException
 import java.time.Clock
 import java.time.LocalDate
-import java.time.temporal.ChronoUnit
+import java.time.MonthDay
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.math.ceil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -57,7 +57,7 @@ class ClimateNormalsRepositoryImpl @Inject constructor(
 ) : ClimateNormalsRepository {
 
     companion object {
-        private const val YEARS_OF_HISTORY = 10
+        private const val YEARS_OF_HISTORY = ClimateArchiveAggregation.YEARS_OF_HISTORY
         private const val CACHE_FRESHNESS_MS = 180L * 24L * 60L * 60L * 1000L // 180 jours
         /** Série homogène pour une référence climatique : évite le Best Match multi-datasets. */
         internal const val NORMALS_REANALYSIS_MODEL = "era5"
@@ -71,95 +71,12 @@ class ClimateNormalsRepositoryImpl @Inject constructor(
         internal fun cacheCityId(cityId: String): String =
             "$CLIMATE_CACHE_NAMESPACE:$cityId"
 
-        /**
-         * Agrégation : pour chaque (month, day) rencontré dans la série, moyenne
-         * arithmétique de Tmax/Tmin sur toutes les années où la paire existe.
-         * Les NULL et valeurs non finies sont ignorés par paire thermique.
-         *
-         * Les champs `precipMeanNormal` et `windMeanNormal` restent volontairement
-         * null : des agrégats journaliers pluie/vent ne sont pas superposables à
-         * la bande horaire sans changer de fenêtre temporelle et de sémantique.
-         */
-        internal fun aggregate(response: ArchiveResponseDto): List<DayNormals> {
-            data class Acc(
-                var sumMax: Double = 0.0,
-                var sumMin: Double = 0.0,
-                var nTemp: Int = 0
-            )
-            val byMonthDay = HashMap<Int, Acc>()
+        internal fun aggregate(response: ArchiveResponseDto): List<DayNormals> =
+            ClimateArchiveAggregation.aggregate(response)
 
-            val n = response.daily.time.size
-            for (i in 0 until n) {
-                // Une ligne distante malformée ne doit pas faire perdre les
-                // milliers d'autres jours valides du lot.
-                val date = runCatching { LocalDate.parse(response.daily.time[i]) }
-                    .getOrNull() ?: continue
-                val key = DayNormals.key(date.monthValue, date.dayOfMonth)
-                val acc = byMonthDay.getOrPut(key) { Acc() }
-
-                // Température : max et min forment une paire. Une année sans
-                // cette paire ne contribue pas au repère thermique.
-                val tempMax = response.daily.tempMax.getOrNull(i)?.takeIf(Double::isFinite)
-                val tempMin = response.daily.tempMin?.getOrNull(i)?.takeIf(Double::isFinite)
-                if (tempMax != null && tempMin != null) {
-                    acc.sumMax += tempMax
-                    acc.sumMin += tempMin
-                    acc.nTemp += 1
-                }
-            }
-
-            return byMonthDay.entries
-                // DayNormals exige une base thermique exploitable.
-                .filter { (_, acc) -> acc.nTemp > 0 }
-                .map { (key, acc) ->
-                    DayNormals(
-                        month = key / 100,
-                        day = key % 100,
-                        tempMaxNormal = acc.sumMax / acc.nTemp,
-                        tempMinNormal = acc.sumMin / acc.nTemp,
-                        precipMeanNormal = null,
-                        windMeanNormal = null
-                    )
-                }
-                .sortedWith(compareBy({ it.month }, { it.day }))
-        }
-
-        /**
-         * Refuse les réponses archive manifestement partielles avant toute
-         * écriture Room. ERA5 doit être une série quotidienne quasi continue :
-         * on exige les dix années demandées et au moins 95 % des dates/paire
-         * Tmax-Tmin attendues.
-         */
         internal fun isArchivePayloadComplete(
-            response: ArchiveResponseDto,
-            startDate: LocalDate,
-            endDate: LocalDate
-        ): Boolean {
-            if (endDate < startDate) return false
-            val expectedDays = ChronoUnit.DAYS.between(startDate, endDate) + 1L
-            if (expectedDays <= 0L) return false
-
-            val validDates = response.daily.time.mapNotNull { raw ->
-                runCatching { LocalDate.parse(raw) }.getOrNull()
-                    ?.takeIf { it in startDate..endDate }
-            }.distinct()
-            val years = validDates.map(LocalDate::getYear).distinct()
-            val minCoverage = ceil(expectedDays * MIN_ARCHIVE_COVERAGE_RATIO).toLong()
-            if (years.size < YEARS_OF_HISTORY || validDates.size.toLong() < minCoverage) return false
-
-            val tempMin = response.daily.tempMin ?: return false
-            val pairedTemperatureDays = response.daily.time.indices.count { index ->
-                val date = response.daily.time.getOrNull(index)?.let { raw ->
-                    runCatching { LocalDate.parse(raw) }.getOrNull()
-                } ?: return@count false
-                if (date !in startDate..endDate) return@count false
-                response.daily.tempMax.getOrNull(index)?.isFinite() == true &&
-                    tempMin.getOrNull(index)?.isFinite() == true
-            }
-            return pairedTemperatureDays.toLong() >= minCoverage
-        }
-
-        private const val MIN_ARCHIVE_COVERAGE_RATIO = 0.95
+            response: ArchiveResponseDto, startDate: LocalDate, endDate: LocalDate
+        ): Boolean = ClimateArchiveAggregation.completeNormals(response, startDate, endDate) != null
     }
 
     override suspend fun getNormalsForCity(city: City): ApiResult<List<DayNormals>> = try {
@@ -180,8 +97,10 @@ class ClimateNormalsRepositoryImpl @Inject constructor(
             // « Best Match » n'est pas homogène sur 10 ans.
             val cacheId = cacheCityId(city.id)
             val movingZone = CurrentLocationStore.isCurrentCity(city.id)
-            val cached = if (movingZone) emptyList() else dao.getForCity(cacheId)
-            if (cached.isNotEmpty()) {
+            val rawCached = if (movingZone) emptyList() else dao.getForCity(cacheId)
+            val cached = rawCached.filter { it.hasValidThermalReference() }
+            // Valid partial caches remain usable; invalid rows trigger a refresh when online.
+            if (cached.isNotEmpty() && cached.size == rawCached.size) {
                 val oldest = dao.getOldestComputedAt(cacheId) ?: 0L
                 // Un recul d'horloge ne doit pas transformer un cache ERA5
                 // valide en refetch de dix années à chaque ouverture.
@@ -196,7 +115,8 @@ class ClimateNormalsRepositoryImpl @Inject constructor(
             // « frais » par cette version, mais reste un fallback de disponibilité
             // si le réseau est absent ou si la réanalyse ne répond pas.
             val legacyCached = if (!movingZone && cached.isEmpty()) dao.getForCity(city.id) else emptyList()
-            val fallbackCache = cached.ifEmpty { legacyCached }
+            val validLegacy = legacyCached.filter { it.hasValidThermalReference() }
+            val fallbackCache = cached.ifEmpty { validLegacy }
 
             // 2. Cache absent ou stale → fetch + agrégation
             if (!networkMonitor.isOnline()) {
@@ -237,7 +157,10 @@ class ClimateNormalsRepositoryImpl @Inject constructor(
                 is ApiResult.Success -> {
                     // Un HTTP 200 ne suffit pas : une réponse vide/partielle ne
                     // doit jamais remplacer un cache ERA5 10 ans déjà valide.
-                    if (!isArchivePayloadComplete(result.data, startDate, endDate)) {
+                    val normals = withContext(computation) {
+                        ClimateArchiveAggregation.completeNormals(result.data, startDate, endDate)
+                    }
+                    if (normals == null) {
                         return@withContext if (fallbackCache.isNotEmpty()) {
                             ApiResult.Success(fallbackCache.map { it.toDomain() })
                         } else {
@@ -248,7 +171,6 @@ class ClimateNormalsRepositoryImpl @Inject constructor(
                         }
                     }
 
-                    val normals = withContext(computation) { aggregate(result.data) }
                     val now = clock.millis()
                     val entities = normals.map { it.toEntity(cacheId, now) }
                     if (!movingZone) runSuspendCatching {
@@ -270,6 +192,11 @@ class ClimateNormalsRepositoryImpl @Inject constructor(
                 }
             }
         }
+
+    private fun ClimateNormalEntity.hasValidThermalReference(): Boolean =
+        runCatching { MonthDay.of(month, day) }.isSuccess &&
+            ForecastPhysicalLimits.temperature(tempMaxNormal) != null &&
+            ForecastPhysicalLimits.temperature(tempMinNormal) != null && tempMaxNormal >= tempMinNormal
 
     private fun ClimateNormalEntity.toDomain() = DayNormals(
         month = month, day = day,

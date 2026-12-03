@@ -24,11 +24,9 @@ private inline fun <T : Any> ForecastSeries.validHourlyByHour(
     valueAt: (Int) -> T?
 ): Map<Instant, T> {
     val result = linkedMapOf<Instant, T>()
-    hourly.timestamps.forEachIndexed { index, instant ->
-        if (!instant.isBefore(start) && instant.isBefore(end)) {
-            val value = valueAt(index) ?: return@forEachIndexed
-            result.putIfAbsent(instant, value)
-        }
+    hourly.forEachTimestampInRange(start, end) { index, instant ->
+        val value = valueAt(index) ?: return@forEachTimestampInRange
+        result.putIfAbsent(instant, value)
     }
     return result
 }
@@ -165,7 +163,8 @@ internal fun ForecastSeries.dailyPeriodMetrics(
     // Include H=end and H=first hour after sunrise when intervals overlap;
     // keep deduplication by exact Instant (important at DST and :30 UTC offsets).
     val probabilities = linkedMapOf<Instant, Int>()
-    hourly.timestamps.forEachIndexed { index, timestamp ->
+    val lastCandidate = end.coerceAtMost(Instant.MAX.minusSeconds(3600L)).plusSeconds(3600L)
+    hourly.forEachTimestampInRange(start, lastCandidate, includeEnd = true) { index, timestamp ->
         if (timestamp.isAfter(start) && timestamp.minusSeconds(3600L).isBefore(end)) {
             hourly.precipitationProbability.getOrNull(index)?.takeIf { it in 0..100 }
                 ?.let { probabilities.putIfAbsent(timestamp, it) }

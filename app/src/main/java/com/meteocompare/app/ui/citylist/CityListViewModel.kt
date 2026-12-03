@@ -1300,14 +1300,14 @@ class CityListViewModel @Inject constructor(
                 val sunriseFromApi = result.data.seriesByModel.values
                     .asSequence()
                     .mapNotNull { series ->
-                        val index = series.daily.dates.indexOf(today)
+                        val index = series.daily.indexOfDate(today)
                         if (index < 0) null else series.daily.sunrise.getOrNull(index)
                     }
                     .firstOrNull()
                 val sunsetFromApi = result.data.seriesByModel.values
                     .asSequence()
                     .mapNotNull { series ->
-                        val index = series.daily.dates.indexOf(today)
+                        val index = series.daily.indexOfDate(today)
                         if (index < 0) null else series.daily.sunset.getOrNull(index)
                     }
                     .firstOrNull()

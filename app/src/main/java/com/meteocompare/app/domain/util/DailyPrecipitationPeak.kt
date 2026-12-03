@@ -29,8 +29,7 @@ internal data class DailyPrecipitationPeak(val byModel: Map<WeatherModel, Hourly
     val maxMm: Double? get() = amounts.lastOrNull()
     val completeModels: Int get() = byModel.values.count { it.complete }
     val strongest: HourlyPrecipitationPeak? get() = byModel.values
-        .sortedWith(compareByDescending<HourlyPrecipitationPeak> { it.amountMm }.thenBy { it.start })
-        .firstOrNull()
+        .minWithOrNull(compareByDescending<HourlyPrecipitationPeak> { it.amountMm }.thenBy { it.start })
 }
 
 /** Open-Meteo timestamps each accumulation at H, representing [H-1h,H).
@@ -42,19 +41,29 @@ internal fun HourlyForecast.dailyPrecipitationPeak(date: LocalDate, zone: ZoneId
     val end = date.plusDays(1).atStartOfDay(zone).toInstant()
     val expected = kotlin.math.ceil(Duration.between(start, end).seconds / 3600.0).toInt()
     if (expected <= 0) return null
-    val values = sortedMapOf<Instant, Double>()
     val seen = hashSetOf<Instant>()
-    timestamps.forEachIndexed { index, timestamp ->
-        if (timestamp > start && timestamp <= end && timestamp.minusSeconds(3600) >= start &&
+    var validHours = 0
+    var peakAmount: Double? = null
+    var peakEnd: Instant? = null
+    forEachTimestampInRange(start, end, includeEnd = true) { index, timestamp ->
+        if (timestamp > start && timestamp.minusSeconds(3600) >= start &&
             Duration.between(start, timestamp).seconds % 3600L == 0L && seen.add(timestamp)) {
             // Same first-row policy as HourlyForecast.exactIndex, including invalid duplicates.
-            ForecastPhysicalLimits.precipitation(precipitation.getOrNull(index))?.let {
-                values[timestamp] = it
+            val amount = ForecastPhysicalLimits.precipitation(precipitation.getOrNull(index))
+                ?: return@forEachTimestampInRange
+            validHours++
+            val previous = peakAmount
+            // Match the sorted-map maximum, including signed zero and earliest ties.
+            val comparison = previous?.let { amount.compareTo(it) } ?: 1
+            if (comparison > 0 || (comparison == 0 && timestamp < requireNotNull(peakEnd))) {
+                peakAmount = amount
+                peakEnd = timestamp
             }
         }
     }
-    val peak = values.entries.maxByOrNull { it.value } ?: return null
-    return HourlyPrecipitationPeak(peak.value, peak.key.minusSeconds(3600), peak.key, values.size, expected)
+    val amount = peakAmount ?: return null
+    val timestamp = requireNotNull(peakEnd)
+    return HourlyPrecipitationPeak(amount, timestamp.minusSeconds(3600), timestamp, validHours, expected)
 }
 
 internal fun CityForecast.dailyPrecipitationPeak(date: LocalDate, zone: ZoneId): DailyPrecipitationPeak =

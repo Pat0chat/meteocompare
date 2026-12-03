@@ -89,4 +89,25 @@ class DailyPrecipitationPeakTest {
         assertEquals(h(1), peak.start)
         assertEquals(3, peak.validHours)
     }
+
+    @Test fun `single pass peak matches original sorted reference on varied snapshots`() {
+        val random = kotlin.random.Random(125)
+        val candidates = listOf(null, -0.0, 0.0, -1.0, 1.0, 9.0, Double.NaN, Double.POSITIVE_INFINITY, 5001.0)
+        repeat(400) { run ->
+            val times = List(80) { h(random.nextLong(-3, 29)) }.let { if (run % 2 == 0) it.sorted() else it }
+            val amounts = List(random.nextInt(0, 81)) { candidates.random(random) }
+            val seen = hashSetOf<Instant>()
+            val reference = sortedMapOf<Instant, Double>()
+            times.forEachIndexed { index, timestamp ->
+                if (timestamp > start && timestamp <= h(24) && seen.add(timestamp)) {
+                    ForecastPhysicalLimits.precipitation(amounts.getOrNull(index))?.let { reference[timestamp] = it }
+                }
+            }
+            val expected = reference.entries.maxByOrNull { it.value }?.let {
+                HourlyPrecipitationPeak(it.value, it.key.minusSeconds(3600), it.key, reference.size, 24)
+            }
+            assertEquals("fixture $run", expected, hourly(times, amounts).dailyPrecipitationPeak(day, zone))
+        }
+    }
+
 }

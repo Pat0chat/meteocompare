@@ -311,7 +311,7 @@ class ConfidenceExplanationViewModel @Inject constructor(
         )
 
         val modelsAtDate: List<ModelAt> = forecast.seriesByModel.mapNotNull { (model, series) ->
-            val idx = series.daily.dates.indexOf(date)
+            val idx = series.daily.indexOfDate(date)
             if (idx >= 0) ModelAt(model, idx, series) else null
         }
 

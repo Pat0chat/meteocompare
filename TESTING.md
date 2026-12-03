@@ -332,3 +332,61 @@ a réussi dans l'environnement d'édition : **35 tests exécutés avec succès**
 La chaîne Gradle Android n'y était pas installée et son téléchargement était
 bloqué ; **la suite Android (tests Compose et builder Android) reste à
 exécuter** avant publication.
+
+## Consolidation v1.25.0 : anomalies thermiques locales et ERA5
+
+Le corpus synthétique de l'issue #60 conserve les 104 scénarios historiques et ajoute
+25 localités × 4 dates saisonnières × 13 écarts (1 300 scénarios, Tmax/Tmin et trois
+modèles, ordre inversé) ainsi que 125 cas calendaires. Les repères synthétiques
+ne sont pas des données climatologiques réelles. Des tests distincts couvrent
+les doublons, les limites physiques, les médianes et les caches invalides.
+
+### Corpus ERA5 réel, figé et optionnel pendant le développement
+
+Sur une machine autorisée à joindre `archive-api.open-meteo.com`, exécuter une fois :
+
+```powershell
+python scripts/generate_era5_reference_corpus.py --download
+python scripts/generate_era5_reference_corpus.py --check
+```
+
+Le script demande explicitement ERA5 (2016–2025, Celsius, fuseau automatique) pour
+les 25 localités. Il conserve les réponses JSON brutes, les séries TSV, des moyennes
+calculées indépendamment avec `Decimal` et un manifeste SHA-256 avec les URL et la
+date de récupération. Il ne remplace jamais un corpus existant et ne crée pas de
+corpus partiel en cas d'erreur. Examiner les fichiers, leur licence/attribution
+(Open-Meteo / données de réanalyse Copernicus C3S/ECMWF), puis les versionner pour
+que les tests restent hors ligne. `--check` refuse un corpus absent ou modifié.
+
+Le test `Era5FrozenReferenceTest` est explicitement ignoré en l'absence de manifeste
+pendant le développement. Pour rendre sa présence obligatoire avant publication :
+
+```powershell
+$env:METEOCOMPARE_REQUIRE_ERA5 = '1'
+python scripts/generate_era5_reference_corpus.py --check
+.\gradlew.bat :app:testDebugUnitTest :app:testReleaseUnitTest :app:lintDebug :app:assembleDebug
+```
+
+Le test compare les moyennes calendaires Kotlin à celles du calcul décimal et les
+écarts de Tmax/Tmin pour les valeurs journalières archivées de 2025. Les valeurs
+archivées servent ici d'entrées de test, pas de prévisions réelles. Les seuils exacts
+sont couverts séparément par la matrice synthétique.
+
+### Mesure des performances avant/après sur Android
+
+Utiliser le même téléphone physique, même version Android, même compilation et
+profil, mêmes préférences et données météo mises en cache, sans changement de
+réseau pendant le scénario. Exécuter sur chaque version :
+
+```powershell
+.\gradlew.bat :app:connectedDebugAndroidTest
+.\gradlew.bat :benchmark:connectedBenchmarkAndroidTest
+```
+
+Le macrobenchmark existant mesure le démarrage et le défilement de l'accueil (8
+itérations, avec/sans profil). Pour le périmètre de cette consolidation, mesurer
+également avec Android Studio Profiler/Perfetto : ouverture du détail d'une même
+ville, basculement horaire/journalier, navigation sur les dix jours, et calcul du
+repère climatique depuis la même réponse d'archive. Comparer les médianes/p95 des
+durées, temps des frames et allocations, et vérifier les valeurs affichées. Ne pas
+confondre les gains de complexité théorique avec un gain mesuré sur appareil.

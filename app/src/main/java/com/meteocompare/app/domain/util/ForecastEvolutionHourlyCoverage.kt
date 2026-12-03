@@ -33,10 +33,9 @@ internal fun ForecastSeries.hasCompleteCivilDayHourlyCoverage(
     val last = first.plusSeconds((hours - 1L) * 3_600L)
     // Keep only this day's physical instants, not all days of every model.
     // Invalid duplicates are still ignored rather than masking valid rows.
-    val validInstants = hourly.timestamps.indices.asSequence().filter { index ->
-        val instant = hourly.timestamps[index]
-        if (instant < first || instant > last) return@filter false
-        when (variable) {
+    val validInstants = hashSetOf<java.time.Instant>()
+    hourly.forEachTimestampInRange(first, last, includeEnd = true) { index, instant ->
+        val valid = when (variable) {
             ForecastEvolutionVariable.TEMPERATURE ->
                 ForecastPhysicalLimits.temperature(hourly.temperature2m.getOrNull(index)) != null
             ForecastEvolutionVariable.PRECIPITATION ->
@@ -44,7 +43,8 @@ internal fun ForecastSeries.hasCompleteCivilDayHourlyCoverage(
             ForecastEvolutionVariable.WIND ->
                 ForecastPhysicalLimits.wind(hourly.windSpeed10m.getOrNull(index)) != null
         }
-    }.map { hourly.timestamps[it] }.toSet()
+        if (valid) validInstants.add(instant)
+    }
 
     return (0L until hours).all { offset ->
         first.plusSeconds(offset * 3_600L) in validInstants

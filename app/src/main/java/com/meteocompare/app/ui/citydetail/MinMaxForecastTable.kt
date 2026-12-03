@@ -316,7 +316,7 @@ private fun maxMinAt(
     date: LocalDate
 ): Pair<Double?, Double?> {
     val series = forecast.seriesByModel[model] ?: return null to null
-    val idx = series.daily.dates.indexOf(date)
+    val idx = series.daily.indexOfDate(date)
     if (idx < 0) return null to null
     return series.daily.tempMax.getOrNull(idx) to series.daily.tempMin.getOrNull(idx)
 }

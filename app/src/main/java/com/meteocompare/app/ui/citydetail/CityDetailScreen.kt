@@ -5,7 +5,8 @@ import com.meteocompare.app.domain.util.HourlySampling
 import com.meteocompare.app.domain.util.forecastDailyWindDirection
 import com.meteocompare.app.domain.util.dailyAtmosphericMetrics
 import com.meteocompare.app.domain.util.dailyThermalAnomalies
-import com.meteocompare.app.domain.util.dailyConvectivePotential
+import com.meteocompare.app.domain.util.dailyConvectivePotentials
+import com.meteocompare.app.domain.util.summarizeConvectiveHours
 import com.meteocompare.app.domain.util.convectiveHours
 import com.meteocompare.app.domain.model.ForecastPhysicalLimits
 
@@ -1287,8 +1288,7 @@ internal fun DetailedComparisonContent(
                 val zone = resolveCityZone(forecast.city.timezone)
                 if (mode == DisplayMode.DAILY) {
                     val potentials = remember(forecast, cityToday, zone) {
-                        (0 until ForecastDisplayHorizon.DAYS).map { cityToday.plusDays(it.toLong()) }
-                            .map { it to forecast.dailyConvectivePotential(it, zone) }
+                        forecast.dailyConvectivePotentials(cityToday, ForecastDisplayHorizon.DAYS, zone)
                             .filter { it.second.peakCape != null || it.second.strongestSignal != null }
                     }
                     DetailTableCard {
@@ -2059,12 +2059,12 @@ internal fun TodaySummaryCard(
                     val anomalies = remember(forecast, today.date, normals) {
                         forecast?.dailyThermalAnomalies(today.date, normals)
                     }
-                    val convection = remember(forecast, today.date, solarZone) {
-                        forecast?.dailyConvectivePotential(today.date, solarZone)
-                    }
                     val capeHours = remember(forecast, today.date, solarZone) {
                         forecast?.convectiveHours(today.date.atStartOfDay(solarZone).toInstant(),
                             today.date.plusDays(1).atStartOfDay(solarZone).toInstant()).orEmpty()
+                    }
+                    val convection = remember(forecast, capeHours) {
+                        forecast?.let { capeHours.summarizeConvectiveHours() }
                     }
                     DetailMetricGrid(
                         today = today,
@@ -2293,7 +2293,7 @@ private fun buildTodaySummaryDispersionSamples(
     val windGust = mutableListOf<DispersionSample>()
 
     forecast.seriesByModel.forEach { (model, series) ->
-        val index = series.daily.dates.indexOf(date)
+        val index = series.daily.indexOfDate(date)
         if (index < 0) return@forEach
         val atmospheric = series.dailyAtmosphericMetrics(date, zone)
         atmospheric.apparentMinC?.let { apparentMin += DispersionSample(model, it) }

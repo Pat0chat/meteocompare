@@ -12,7 +12,7 @@ import java.time.LocalDate
  */
 fun forecastDailyWindDirection(forecast: CityForecast, date: LocalDate): Int? =
     meanWindDirection(forecast.seriesByModel.values.mapNotNull { series ->
-        val index = series.daily.dates.indexOf(date)
+        val index = series.daily.indexOfDate(date)
         val speed = series.daily.windSpeedMax.getOrNull(index)
         if (speed == null || !speed.isFinite() || speed <= 0.0) null
         else series.daily.windDirection10mDominant.getOrNull(index)

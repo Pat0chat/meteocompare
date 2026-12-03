@@ -408,9 +408,8 @@ private fun indexHourlySnapshots(
     startHour: Instant,
     endExclusive: Instant
 ): Map<Instant, TimelineSnapshot> = buildMap {
-    series.hourly.timestamps.forEachIndexed { index, timestamp ->
-        // La vue 24 h n'a pas besoin d'allouer les snapshots des 10 jours.
-        if (timestamp < startHour || timestamp >= endExclusive) return@forEachIndexed
+    // La vue 24 h n'a pas besoin de parcourir les snapshots des 10 jours.
+    series.hourly.forEachTimestampInRange(startHour, endExclusive) { index, timestamp ->
         val temperature = series.hourly.temperature2m.getOrNull(index)
         val apparentTemperature = series.hourly.apparentTemperature.getOrNull(index)
         val pressure = series.hourly.pressureMsl.getOrNull(index)
@@ -457,7 +456,7 @@ private fun indexDailySnapshots(
     val dates = (series.daily.dates + series.hourly.timestamps.map { it.atZone(zone).toLocalDate() })
         .distinct().sorted()
     dates.forEach { date ->
-        val index = series.daily.dates.indexOf(date)
+        val index = series.daily.indexOfDate(date)
         val min = index.takeIf { it >= 0 }?.let { series.daily.tempMin.getOrNull(it) }
         val max = index.takeIf { it >= 0 }?.let { series.daily.tempMax.getOrNull(it) }
         val precipitation = index.takeIf { it >= 0 }?.let { series.daily.precipitationSum.getOrNull(it) }

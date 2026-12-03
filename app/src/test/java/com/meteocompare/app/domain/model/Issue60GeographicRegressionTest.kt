@@ -200,4 +200,107 @@ class Issue60GeographicRegressionTest {
         }
         assertEquals(104, executed)
     }
+
+    // Additional thermal fixtures; original geographic/model availability tests stay unchanged.
+    private val extraThermalCities = listOf(
+        city("Iakoutsk", "RU", 62.03, 129.73, "Asia/Yakutsk"),
+        city("Oïmiakon", "RU", 63.46, 142.77, "Asia/Yakutsk"),
+        city("Koweït", "KW", 29.38, 47.99, "Asia/Kuwait"),
+        city("La Paz", "BO", -16.50, -68.15, "America/La_Paz"),
+        city("Lhassa", "CN", 29.65, 91.12, "Asia/Shanghai"),
+        city("Singapour", "SG", 1.35, 103.82, "Asia/Singapore"),
+        city("Le Cap", "ZA", -33.92, 18.42, "Africa/Johannesburg"),
+        city("Dakar", "SN", 14.72, -17.47, "Africa/Dakar"),
+        city("Katmandou", "NP", 27.72, 85.32, "Asia/Kathmandu"),
+        city("Kiritimati", "KI", 1.87, -157.43, "Pacific/Kiritimati"),
+        city("Lord Howe", "AU", -31.55, 159.08, "Australia/Lord_Howe"),
+        city("Saint-Jean de Terre-Neuve", "CA", 47.56, -52.71, "America/St_Johns")
+    )
+
+    @Test fun `25 locations four seasons and thirteen thermal boundaries with model medians`() {
+        // Synthetic January, April, July, October maxima and diurnal ranges, not observations.
+        val climates = listOf(
+            listOf(7, 16, 25, 16, 7), listOf(30, 33, 31, 31, 5),
+            listOf(32, 36, 33, 32, 8), listOf(-3, 4, 15, 5, 6),
+            listOf(19, 30, 41, 32, 16), listOf(27, 23, 17, 22, 8),
+            listOf(10, 19, 30, 22, 9), listOf(30, 34, 30, 33, 7),
+            listOf(4, 14, 24, 15, 9), listOf(3, 15, 25, 14, 10),
+            listOf(24, 20, 14, 18, 7), listOf(27, 28, 30, 29, 6),
+            listOf(30, 31, 31, 32, 5), listOf(-38, 2, 26, -8, 15),
+            listOf(-46, -3, 23, -12, 20), listOf(19, 34, 48, 36, 15),
+            listOf(15, 16, 14, 17, 17), listOf(7, 15, 23, 17, 19),
+            listOf(31, 32, 32, 31, 3), listOf(27, 23, 17, 22, 9),
+            listOf(25, 25, 30, 31, 5), listOf(18, 28, 28, 26, 13),
+            listOf(30, 31, 30, 30, 3), listOf(25, 23, 18, 21, 4),
+            listOf(0, 7, 21, 12, 8)
+        )
+        val boundaries = listOf(
+            -5.01 to ThermalAnomalyBand.MUCH_COOLER, -5.0 to ThermalAnomalyBand.MUCH_COOLER,
+            -4.99 to ThermalAnomalyBand.COOLER, -3.01 to ThermalAnomalyBand.COOLER,
+            -3.0 to ThermalAnomalyBand.COOLER, -2.99 to ThermalAnomalyBand.NEAR_REFERENCE,
+            0.0 to ThermalAnomalyBand.NEAR_REFERENCE, 2.99 to ThermalAnomalyBand.NEAR_REFERENCE,
+            3.0 to ThermalAnomalyBand.WARMER, 3.01 to ThermalAnomalyBand.WARMER,
+            4.99 to ThermalAnomalyBand.WARMER, 5.0 to ThermalAnomalyBand.MUCH_WARMER,
+            5.01 to ThermalAnomalyBand.MUCH_WARMER
+        )
+        val locations = cases.map { it.city } + extraThermalCities
+        assertEquals(25, locations.size)
+        assertEquals(locations.size, climates.size)
+        var executed = 0
+        for ((i, location) in locations.withIndex()) for ((season, month) in listOf(1, 4, 7, 10).withIndex()) {
+            val date = LocalDate.of(2028, month, 15)
+            val high = climates[i][season].toDouble()
+            val low = high - climates[i][4]
+            val normal = DayNormals(month, 15, high, low)
+            for ((delta, band) in boundaries) {
+                val id = "${location.name}/$date/$delta"
+                val series = listOf(WeatherModel.GFS, WeatherModel.ECMWF, WeatherModel.ICON_GLOBAL).mapIndexed { n, model ->
+                    val offset = (n - 1).toDouble()
+                    ForecastSeries(model, HourlyForecast(emptyList(), emptyList(), emptyList(), emptyList()),
+                        DailyForecast(listOf(date), listOf(high + delta + offset),
+                            listOf(low + delta + offset), emptyList(), emptyList()))
+                }
+                val forecast = CityForecast(location, series.associateBy { it.model })
+                val actual = forecast.dailyThermalAnomalies(date, mapOf(normal.key to normal))!!
+                assertEquals(id, band, actual.max!!.band)
+                assertEquals(id, band, actual.min!!.band)
+                assertEquals(id, delta, actual.max.deltaC, 1e-10)
+                assertEquals(id, delta, actual.min.deltaC, 1e-10)
+                assertEquals(id, 3, actual.max.modelCount)
+                assertEquals(id, actual, forecast.copy(seriesByModel = series.reversed().associateBy { it.model })
+                    .dailyThermalAnomalies(date, mapOf(normal.key to normal)))
+                executed++
+            }
+        }
+        assertEquals(1300, executed)
+    }
+
+    @Test fun `calendar boundaries and half hour transitions keep exact local days`() {
+        val locations = cases.map { it.city } + extraThermalCities
+        for (location in locations) for (date in listOf(LocalDate.of(2028, 2, 29),
+            LocalDate.of(2027, 12, 31), LocalDate.of(2028, 1, 1), LocalDate.of(2026, 4, 5), LocalDate.of(2026, 10, 4))) {
+            val zone = ZoneId.of(location.timezone)
+            val start = date.atStartOfDay(zone).toInstant()
+            val end = date.plusDays(1).atStartOfDay(zone).toInstant()
+            val times = listOf(start.minusSeconds(1), start, end.minusSeconds(1), end)
+            val model = WeatherModel.GFS
+            val series = ForecastSeries(model, HourlyForecast(times, emptyList(), emptyList(), emptyList(),
+                cape = listOf(9000.0, 1500.0, 1500.0, 10000.0)),
+                DailyForecast(listOf(date.minusDays(1), date, date.plusDays(1)), listOf(0.0, 25.0, 40.0),
+                    listOf(-5.0, 15.0, 30.0), emptyList(), emptyList()))
+            val forecast = CityForecast(location, mapOf(model to series))
+            val id = "${location.name}/$date"
+            assertEquals(id, listOf(start, end.minusSeconds(1)), forecast.convectiveHours(start, end).map { it.instant })
+            assertEquals(id, start, forecast.dailyConvectivePotential(date, zone).peakCape!!.instant)
+            val normal = DayNormals(date.monthValue, date.dayOfMonth, 20.0, 15.0)
+            val anomaly = forecast.dailyThermalAnomalies(date, mapOf(normal.key to normal))!!
+            assertEquals(id, ThermalAnomalyBand.MUCH_WARMER, anomaly.max!!.band)
+            assertEquals(id, ThermalAnomalyBand.NEAR_REFERENCE, anomaly.min!!.band)
+        }
+        val lordHowe = ZoneId.of("Australia/Lord_Howe")
+        for ((date, minutes) in listOf(LocalDate.of(2026, 4, 5) to 1470L, LocalDate.of(2026, 10, 4) to 1410L)) {
+            assertEquals(minutes, Duration.between(date.atStartOfDay(lordHowe), date.plusDays(1).atStartOfDay(lordHowe)).toMinutes())
+        }
+    }
+
 }

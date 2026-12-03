@@ -284,7 +284,7 @@ private fun valueAt(
     extractor: (DailyForecast, Int) -> Double?
 ): Double? {
     val series = forecast.seriesByModel[model] ?: return null
-    val idx = series.daily.dates.indexOf(date)
+    val idx = series.daily.indexOfDate(date)
     if (idx < 0) return null
     return extractor(series.daily, idx)
 }
@@ -296,7 +296,7 @@ private fun directionAt(
     extractor: (DailyForecast, Int) -> Int?
 ): Int? {
     val series = forecast.seriesByModel[model] ?: return null
-    val idx = series.daily.dates.indexOf(date)
+    val idx = series.daily.indexOfDate(date)
     if (idx < 0) return null
     return extractor(series.daily, idx)
 }

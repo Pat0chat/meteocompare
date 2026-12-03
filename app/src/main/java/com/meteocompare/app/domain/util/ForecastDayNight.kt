@@ -20,7 +20,7 @@ data class ForecastSolarWindow(val sunrise: Instant?, val sunset: Instant?) {
 fun forecastSolarWindow(forecast: CityForecast, date: LocalDate): ForecastSolarWindow {
     val zone = citySolarZone(forecast)
     val apiPairs = forecast.seriesByModel.values.mapNotNull { series ->
-        val index = series.daily.dates.indexOf(date)
+        val index = series.daily.indexOfDate(date)
         if (index < 0) null else ForecastSolarWindow(
             series.daily.sunrise.getOrNull(index), series.daily.sunset.getOrNull(index)
         )

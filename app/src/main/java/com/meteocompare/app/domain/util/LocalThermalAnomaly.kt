@@ -41,14 +41,17 @@ internal fun finiteMedian(values: List<Double>): Double? {
  */
 internal fun CityForecast.dailyThermalAnomalies(date: LocalDate, normals: Map<Int, DayNormals>?): DailyThermalAnomalies? {
     val normal = validDayNormal(date, normals) ?: return null
-    val pairs = seriesByModel.values.mapNotNull { series ->
-        val i = series.daily.dates.indexOf(date)
-        if (i < 0) null else ForecastPhysicalLimits.dailyTemperaturePair(
+    val max = ArrayList<Double>(seriesByModel.size)
+    val min = ArrayList<Double>(seriesByModel.size)
+    for (series in seriesByModel.values) {
+        val i = series.daily.indexOfDate(date)
+        if (i < 0) continue
+        val (high, low) = ForecastPhysicalLimits.dailyTemperaturePair(
             series.daily.tempMax.getOrNull(i), series.daily.tempMin.getOrNull(i)
         )
+        if (high != null) max.add(high)
+        if (low != null) min.add(low)
     }
-    val max = pairs.mapNotNull { it.first }
-    val min = pairs.mapNotNull { it.second }
     return DailyThermalAnomalies(
         finiteMedian(max)?.let { ThermalAnomaly(it, normal.tempMaxNormal, max.size) },
         finiteMedian(min)?.let { ThermalAnomaly(it, normal.tempMinNormal, min.size) }

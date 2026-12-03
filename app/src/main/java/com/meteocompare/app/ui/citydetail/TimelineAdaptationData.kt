@@ -5,7 +5,7 @@ import com.meteocompare.app.domain.model.ForecastDisplayHorizon
 import com.meteocompare.app.domain.util.ConvectiveSignal
 import com.meteocompare.app.domain.util.DailyConvectivePotential
 import com.meteocompare.app.domain.util.convectiveHours
-import com.meteocompare.app.domain.util.dailyConvectivePotential
+import com.meteocompare.app.domain.util.dailyConvectivePotentials
 import com.meteocompare.app.domain.util.dailyPrecipitationPeak
 import com.meteocompare.app.domain.util.precipitationIntensityForHour
 import java.time.Instant
@@ -40,11 +40,10 @@ internal fun List<SimplifiedTimelinePoint>.withAdaptationMetrics(
         DisplayMode.DAILY -> {
             val today = now.atZone(zone).toLocalDate()
             val byDate = associateBy { it.date }
-            (0 until ForecastDisplayHorizon.DAYS).mapNotNull { offset ->
-                val date = today.plusDays(offset.toLong())
+            forecast.dailyConvectivePotentials(today, ForecastDisplayHorizon.DAYS, zone).mapNotNull { (date, convection) ->
                 val original = byDate[date]
                 val rain = forecast.dailyPrecipitationPeak(date, zone).takeIf { it.byModel.isNotEmpty() }
-                val potential = forecast.dailyConvectivePotential(date, zone).takeIf {
+                val potential = convection.takeIf {
                     it.peakCape != null || it.strongestSignal != null
                 }
                 if (original == null && rain == null && potential == null) null
