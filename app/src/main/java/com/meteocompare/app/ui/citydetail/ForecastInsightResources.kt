@@ -48,8 +48,7 @@ internal fun temperatureChangeTitleRes(insight: ForecastInsight): Int {
     val uncertain = DivergenceReason.TEMPERATURE in insight.divergenceReasons
     return when {
         target != null && target <= 0 -> R.string.forecast_insight_title_temperature_frost
-        target != null && target >= 35 -> R.string.forecast_insight_title_temperature_extreme_heat
-        target != null && target >= 30 -> R.string.forecast_insight_title_temperature_heat
+        insight.localHeatAnomalyC != null -> R.string.local_thermal_warm_insight
         uncertain -> R.string.forecast_insight_title_temperature_uncertain
         delta < 0 -> R.string.forecast_insight_title_temperature_unusual_cooling
         else -> R.string.forecast_insight_title_temperature_unusual_warming

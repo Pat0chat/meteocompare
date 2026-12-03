@@ -332,3 +332,163 @@ a réussi dans l'environnement d'édition : **35 tests exécutés avec succès**
 La chaîne Gradle Android n'y était pas installée et son téléchargement était
 bloqué ; **la suite Android (tests Compose et builder Android) reste à
 exécuter** avant publication.
+
+## Consolidation v1.25.0 : anomalies thermiques locales et ERA5
+
+Le corpus synthétique de l'issue #60 conserve les 104 scénarios historiques et ajoute
+25 localités × 4 dates saisonnières × 13 écarts (1 300 scénarios, Tmax/Tmin et trois
+modèles, ordre inversé) ainsi que 125 cas calendaires. Les repères synthétiques
+ne sont pas des données climatologiques réelles. Des tests distincts couvrent
+les doublons, les limites physiques, les médianes et les caches invalides.
+
+### Corpus ERA5 réel, figé : obligatoire en CI et optionnel en développement local
+
+Sur une machine autorisée à joindre `archive-api.open-meteo.com`, exécuter une fois :
+
+```powershell
+python scripts/generate_era5_reference_corpus.py --download
+python scripts/generate_era5_reference_corpus.py --check
+```
+
+Le script demande explicitement ERA5 (2016–2025, Celsius, fuseau automatique) pour
+les 25 localités. Il conserve les réponses JSON brutes, les séries TSV, des moyennes
+calculées indépendamment avec `Decimal` et un manifeste SHA-256 avec les URL et la
+date de récupération. Il ne remplace jamais un corpus existant et ne crée pas de
+corpus partiel en cas d'erreur. Les requêtes décennales sont espacées de quatre
+minutes pour limiter la charge (quotas : https://open-meteo.com/en/pricing). Examiner les fichiers, leur licence/attribution
+(Open-Meteo / données de réanalyse Copernicus C3S/ECMWF), puis les versionner pour
+que les tests restent hors ligne. `--check` refuse un corpus absent ou modifié.
+
+Le test `Era5FrozenReferenceTest` est explicitement ignoré en l'absence de manifeste
+pendant le développement. Pour rendre sa présence obligatoire en local :
+
+```powershell
+$env:METEOCOMPARE_REQUIRE_ERA5 = '1'
+python scripts/generate_era5_reference_corpus.py --check
+.\gradlew.bat :app:testDebugUnitTest :app:testReleaseUnitTest :app:lintDebug :app:lintRelease :app:assembleDebug
+python scripts/report_test_results.py --require-corpus both --require-era5
+```
+
+Le test compare les moyennes calendaires Kotlin à celles du calcul décimal et les
+écarts de Tmax/Tmin pour les valeurs journalières archivées de 2025. Les valeurs
+archivées servent ici d'entrées de test, pas de prévisions réelles. Les seuils exacts
+sont couverts séparément par la matrice synthétique.
+
+### Acquisition via GitHub Actions et publication (P0/P1)
+
+Le workflow manuel **Acquire frozen ERA5 reference corpus** (`era5-reference-corpus.yml`)
+peut être lancé depuis Actions > Run workflow sur une branche contenant le générateur,
+mais pas encore de corpus. Il télécharge les 25 historiques, vérifie les SHA-256,
+exécute `Era5FrozenReferenceTest` en Debug et Release et publie l’artefact
+`era5-reference-corpus` uniquement après réception des deux preuves JUnit attendues.
+Le workflow est en lecture seule : aucun commit automatique, aucune publication.
+Les requêtes sont espacées ; l'acquisition initiale peut occuper environ 100 minutes
+avant compilation. En cas de quota ou d’erreur réseau, ne pas fabriquer de données
+ni contourner le quota ; relancer après résolution ou utiliser une machine autorisée.
+
+1. Télécharger l’artefact de la **réussite** du workflow. Extraire ses fichiers dans
+   `app/src/test/resources/era5_reference/` (le `manifest.json` doit se trouver directement
+   dans ce dossier). Attendu : 25 JSON bruts, 25 TSV journaliers, 25 TSV de moyennes et
+   un manifeste. Vérifier la provenance et les conditions de réutilisation/attribution
+   d’Open-Meteo et Copernicus/ECMWF avant versionnement.
+2. Exécuter `python scripts/generate_era5_reference_corpus.py --check` puis committer
+   le dossier complet sur la branche de release. Ne pas remplacer un corpus existant
+   sans revue. Les attributs Git préservent les octets hachés sur toutes les plateformes.
+3. Relancer `quality-checks.yml`. Les jobs Python et JVM vérifient le corpus hors ligne ;
+   le test ERA5 est obligatoire en Debug et Release. Lint Debug/Release et validation du
+   Gradle Wrapper sont obligatoires. Les tests Android tournent sur API 35 **et** 36,
+   avec des artefacts distincts `androidTest-reports-api35` et `androidTest-reports-api36`.
+4. Ne créer le tag de release qu'après réussite. `release-fdroid.yml` exige d'abord le
+   corpus intègre, puis les deux émulateurs et toutes les validations JVM/qualité avant
+   signature et publication. Les artefacts instrumentés sont préfixés
+   `release-androidTest-reports-api`. Les rapports consolidés sont exportés même en échec.
+
+Les workflows ordinaires ne téléchargent jamais ERA5. Tant que les données réelles
+ne sont pas versionnées, **Quality checks et Release échouent volontairement**.
+La variable `METEOCOMPARE_REQUIRE_ERA5=1` interdit le skip ; le rapport
+`--require-corpus both --require-era5` contrôle également la présence de preuves
+exactes des assertions dans les XML Debug et Release : 104 cas géographiques, 1 300
+cas thermiques, 125 cas calendaires, 240 cas de convection, 25 localités ERA5 et
+91 325 journées historiques d’entrée (pas 91 325 paires valides garanties).
+Les états absent, ignoré, échoué et preuve incomplète ne sont jamais validés.
+Les résultats instrumentés vides ou entièrement ignorés bloquent aussi les jobs.
+Les paramètres de protection de branche sur GitHub doivent inclure les nouveaux jobs
+matriciels si le dépôt exige des contrôles de fusion : ils ne sont pas modifiables
+par les fichiers YAML seuls.
+
+### Mesure des performances avant/après sur Android
+
+Utiliser le même téléphone physique, même version Android, même compilation et
+profil, mêmes préférences et données météo mises en cache, sans changement de
+réseau pendant le scénario. Exécuter sur chaque version :
+
+```powershell
+.\gradlew.bat :app:connectedDebugAndroidTest
+.\gradlew.bat :benchmark:connectedBenchmarkAndroidTest
+```
+
+Le macrobenchmark existant mesure le démarrage et le défilement de l'accueil (8
+itérations, avec/sans profil). Pour le périmètre de cette consolidation, mesurer
+également avec Android Studio Profiler/Perfetto : ouverture du détail d'une même
+ville, basculement horaire/journalier, navigation sur les dix jours, et calcul du
+repère climatique depuis la même réponse d'archive. Comparer les médianes/p95 des
+durées, temps des frames et allocations, et vérifier les valeurs affichées. Ne pas
+confondre les gains de complexité théorique avec un gain mesuré sur appareil.
+
+#### Workflow GitHub Actions : Performance checks
+
+Le workflow `.github/workflows/performance-checks.yml` est déclenché manuellement
+(Actions → Performance checks (Android Macrobenchmark) → Run workflow). Il est
+indépendant des contrôles qualité, du corpus ERA5 et de la publication. Il utilise
+un émulateur Pixel 5 API 35 x86_64, Java 21 et le Gradle Wrapper validé.
+
+Le runner effectue d'abord les calculs JVM sur une fixture déterministe (3 modèles,
+10 jours, 241 heures, et 3 653 lignes historiques synthétiques 2016–2025) : CAPE
+24 h, convection 10 jours, anomalies 10 jours, agrégation climatique et
+construction/enrichissement de la chronologie 10 jours. Les résultats sont
+contrôlés même en CI ordinaire ; `METEOCOMPARE_PERFORMANCE=1` active la mesure
+(5 lots de chauffe, 12 lots mesurés par calcul, tailles de lots fixes). Le
+compteur HotSpot `ThreadMXBean` fournit les octets alloués sur le thread du
+test ; ce n'est ni la mémoire résidente ni la mémoire Android. Les temps
+incluent les assertions de résultat. Les données ne sont pas des historiques ERA5 réels.
+
+Le runner génère ensuite un Baseline Profile applicatif, le copie dans le source
+set `benchmark` temporaire et exécute six macrobenchmarks (8 itérations chacun).
+Les deux tests historiques démarrent l'application réelle avec/sans profil ;
+les quatre autres ouvrent `PerformanceActivity`, exclusivement dans la variante
+benchmark, sans modifier `src/main` : défilement d'une liste de 25 cartes
+chargées, ouverture du vrai composant de détail, changement de mode via le
+sélecteur de la vraie chronologie, et focus sur le dixième jour via un bouton
+de test. Les parcours dédiés utilisent une prévision synthétique de 3 modèles,
+10 jours et 24 h visibles, avec horloge relative au jour du test. Ils n'incluent
+pas les ViewModels de production, la base Room, le réseau ou la navigation
+NavHost. Les quatre parcours mesurent les temps de frames et non la latence
+bout-en-bout. Seul l'avertissement `EMULATOR` est neutralisé ; pas de dry run.
+Le workflow exige six succès JUnit, six résultats JSON avec huit itérations,
+les mesures de démarrage historiques, les temps de frames dédiés et les 60
+échantillons JVM complets. Un résultat ignoré, absent ou invalide est un échec.
+
+Le résumé GitHub et l'artefact `performance-api35-<run_id>-<run_attempt>`
+contiennent les JSON normalisés `weather-performance.json` et
+`macro-performance.json`, les mesures brutes, traces Perfetto, rapports JUnit,
+profil et journaux, conservés 30 jours. Pour comparer à une autre release ayant
+exécuté ce même périmètre, indiquer son identifiant numérique de run dans
+`baseline_run_id` lors du déclenchement manuel. Les deux rapports précédents
+sont téléchargés du même dépôt ; les deltas sont indicatifs, sans seuil bloquant.
+Comparer à matériel, image Android, JDK et conditions identiques. Les anciens
+runs (avant l'extension) ne possèdent pas ces rapports normalisés. Aucun seuil
+chronométrique ne bloque la release et aucun profil n'est automatiquement committé.
+Le test JVM peut aussi être lancé localement :
+
+```powershell
+$env:METEOCOMPARE_PERFORMANCE = '1'
+.\gradlew.bat :app:testReleaseUnitTest --tests com.meteocompare.app.performance.WeatherPerformanceTest
+python scripts/report_weather_performance.py
+```
+
+Les runners Ubuntu standards sont gratuits pour les dépôts publics (hors
+conditions particulières de stockage) ; dans un dépôt privé, le quota du compte
+s'applique. Le workflow reste manuel, avec un timeout de 120 minutes.
+
+Références : [Macrobenchmark en CI](https://developer.android.com/topic/performance/benchmarking/benchmarking-in-ci),
+[configuration des Baseline Profiles](https://developer.android.com/topic/performance/baselineprofiles/configure-baselineprofiles).

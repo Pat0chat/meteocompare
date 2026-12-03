@@ -112,6 +112,7 @@
     <string name="language_german">Almanca</string>
     <string name="language_italian">İtalyanca</string>
     <string name="language_turkish">Türkçe</string>
+    <string name="language_russian">Rusça</string>
     <string name="language_system_short">SYS</string>
     <string name="language_french_short">FR</string>
     <string name="language_english_short">EN</string>
@@ -119,6 +120,7 @@
     <string name="language_german_short">DE</string>
     <string name="language_italian_short">IT</string>
     <string name="language_turkish_short">TR</string>
+    <string name="language_russian_short">RU</string>
 
     <string name="models_analysed_one">%d model analiz edildi</string>
     <string name="models_analysed_many">%d model analiz edildi</string>
@@ -645,13 +647,13 @@
     <string name="forecast_insight_detail_rain_fused_uncertainty">Bir olay belirgin biçimde öne çıkıyor, ama şiddeti veya zamanlaması modeller arasında değişiyor.</string>
     <string name="forecast_insight_detail_rain_thunderstorm_uncertain">Gök gürültülü fırtına riski öne çıkıyor, zamanlaması hâlâ belirsiz.</string>
     <string name="forecast_insight_title_temperature_frost">Don riski</string>
-    <string name="forecast_insight_title_temperature_heat">Dikkat çeken sıcaklık</string>
-    <string name="forecast_insight_title_temperature_extreme_heat">Çok yüksek sıcaklık</string>
+
+
     <string name="forecast_insight_title_temperature_uncertain">Belirsiz sıcaklık</string>
     <string name="forecast_insight_title_temperature_unusual_cooling">Olağandışı soğuma</string>
     <string name="forecast_insight_title_temperature_unusual_warming">Olağandışı ısınma</string>
     <string name="forecast_insight_detail_temperature_frost">Sıcaklıklar %1$s seviyesine ulaşabilir veya altına düşebilir.</string>
-    <string name="forecast_insight_detail_temperature_heat">Dikkat çeken bir sıcaklık eşiği aşılabilir.</string>
+
     <string name="forecast_insight_detail_temperature_uncertain">Model senaryoları geniş bir sıcaklık aralığı gösteriyor.</string>
     <string name="forecast_insight_detail_temperature_unusual">Günün bu saati için alışılmadık bir değişim.</string>
     <string name="forecast_insight_metric_precipitation">%1$s %2$s</string>
@@ -1280,4 +1282,73 @@
     <string name="sunshine_source_total">Toplam bulutluluk oranından tahmin (açık gökyüzü oranı).</string>
     <string name="sunshine_extrapolated">Bazı modellerde mevcut saatlerin güneşli kısmı gündüz süresine uyarlanır.</string>
     <string name="home_manual_refresh_stale">Güncel olmayan tahminleri yenile</string>
+
+    <string name="vigilance_unsupported_location">Bu konum için resmî uyarı hizmeti mevcut değil</string>
+    <string name="vigilance_data_unavailable">Uyarı verileri geçici olarak kullanılamıyor</string>
+    <string name="vigilance_incomplete_period">Uyarılar görüntülenen dönemin tamamını kapsamıyor</string>
+    <string name="model_outside_estimated_coverage">Tahmini kapsama alanı dışında</string>
+    <string name="precipitation_peak_title">Bir saatlik en yüksek yağış</string>
+    <string name="precipitation_peak_explanation">Mevcut saatlik birikimlerin en yükseği (yağmur ve diğer yağışlar). Enterpolasyon zirveleri yumuşatabilir. Eksik günler en yüksek değeri olduğundan düşük gösterebilir.</string>
+    <string name="precipitation_peak_summary">Medyan: %1$s · aralık: %2$s – %3$s</string>
+    <string name="precipitation_peak_coverage">Verisi olan model: %1$d · tam gün: %2$d</string>
+    <string name="precipitation_peak_window">En yüksek zirvenin zaman aralığı: %1$s – %2$s</string>
+    <string name="vigilance_loading_lot1">Resmî uyarılar yükleniyor…</string>
+    <string name="vigilance_timing_unavailable_lot1">Uyarı bildirildi, zaman bilgisi mevcut değil</string>
+    <string name="model_discontinued_lot1">Open-Meteo kaynağı durduruldu (BOM ACCESS)</string>
+
+    <!-- Issue #60, lot 2: climate and convection -->
+    <string name="local_thermal_title">Yerel sıcaklık anomalileri</string>
+    <string name="local_thermal_unavailable">İklim referansı veya günlük tahmin kullanılamıyor.</string>
+    <string name="local_thermal_max">Maksimum</string>
+    <string name="local_thermal_min">Minimum</string>
+    <string name="local_thermal_much_cooler">Çok daha serin</string>
+    <string name="local_thermal_cooler">Daha serin</string>
+    <string name="local_thermal_near">Referansa yakın</string>
+    <string name="local_thermal_warmer">Daha sıcak</string>
+    <string name="local_thermal_much_warmer">Çok daha sıcak</string>
+
+    <string name="local_thermal_explanation">Model medyanı ile yaklaşık 10 yıllık aynı tarih ERA5 ortalaması arasındaki fark. ±3 ve ±5 °C gösterge eşikleridir; yüzdelik dilim veya sağlık uyarısı değildir.</string>
+    <string name="local_thermal_warm_insight">Yerel referansın üzerinde sıcaklık</string>
+    <string name="local_thermal_warm_insight_detail">Sıcaklık olağan günlük maksimumun belirgin üzerinde. Bu bir sağlık uyarısı değildir.</string>
+    <string name="convective_title">CAPE ve gök gürültülü fırtına potansiyeli</string>
+    <string name="convective_cape_unavailable">Gösterilen tahmin saatleri için CAPE kullanılamıyor.</string>
+    <string name="convective_cape_peak">Mevcut medyanın zirvesi: %1$s J/kg (%2$s–%3$s), saat %4$s</string>
+    <string name="convective_cape_coverage">CAPE: bu saatte %1$d/%2$d model · CAPE içeren %3$d tahmin zamanı</string>
+    <string name="convective_signal_thunder">Gök gürültülü fırtına kodları tahmin ediliyor</string>
+    <string name="convective_signal_wet">Kararsızlık ve yağış tahmin ediliyor</string>
+    <string name="convective_signal_unstable">Kararsızlık; başka sinyal doğrulanmadı</string>
+    <string name="convective_signal_none">Mevcut verilerde yüksek sinyal yok; gök gürültülü fırtına yine de olabilir.</string>
+    <string name="convective_signal_counts">CAPE ≥ 1000: %1$d/%2$d · Verisi olan kararsız modellerde yağış: %3$d/%6$d · Fırtına kodları: %4$d/%5$d</string>
+    <string name="convective_explanation">CAPE potansiyel enerjiyi ölçer (J/kg). 1000 eşiği gösterge niteliğindedir; sonraki saatin yağışı aynı modelden alınır. Fırtına olasılığı, şiddeti veya resmî uyarı belirtmez.</string>
+    <string name="adaptation_reference_zero">0 = yerel iklim referansı</string>
+    <string name="adaptation_median">Zirvelerin medyanı</string>
+    <string name="adaptation_range_count">Aralık %1$s – %2$s · %3$d model</string>
+    <string name="adaptation_hourly_rain_max">Bu saatteki en yüksek model değeri</string>
+    <string name="adaptation_hourly_rain_explanation">Modeller arasındaki mevcut en yüksek saatlik birikim. Anlık zirve değildir; enterpolasyon yoğunluğu yumuşatabilir.</string>
+    <string name="adaptation_rain_daily">1sa med. zirve</string>
+    <string name="adaptation_rain_hourly">1sa maks. zirve</string>
+    <string name="adaptation_cape_daily">CAPE zirvesi</string>
+    <string name="adaptation_cape_hourly">CAPE</string>
+    <string name="adaptation_cape_peak_median">Medyanın zirvesi</string>
+    <string name="adaptation_cape_chart_legend">J/kg · çizgi: medyan; çubuklar: min–maks</string>
+
+    <string name="adaptation_partial_day">Bazı modeller günün yalnızca bir bölümünü kapsar.</string>
+    <string name="local_thermal_reference_label">Yerel referans</string>
+    <string name="local_thermal_forecast_label">Tahmin medyanı</string>
+    <string name="convective_current_cape">Güncel CAPE</string>
+    <string name="convective_summary_expanded">Genişletildi</string>
+    <string name="convective_summary_collapsed">Daraltıldı</string>
+    <string name="adaptation_rain_peak_value">Zirve %1$s</string>
+    <string name="home_scenario_details">Senaryo ayrıntıları</string>
+    <string name="home_scenario_wet_windows">Olası yağış: %1$s</string>
+    <string name="home_scenario_gust_rising">Rüzgâr hamleleri %1$s itibarıyla artıyor</string>
+    <string name="home_scenario_gust_easing">Rüzgâr hamleleri %1$s itibarıyla azalıyor</string>
+    <string name="home_scenario_support_explain">Ağırlıklı destek · %1$d/%2$d aile. Olasılık değildir.</string>
+    <string name="home_scenario_by_model">Modele göre zaman aralıkları</string>
+    <string name="home_scenario_window_guide">1 hücre = 1 sa · 12 saatlik toplam (— eksikse).</string>
+    <string name="home_scenario_wet">Yağış</string>
+    <string name="home_scenario_dry">Kuru</string>
+    <string name="home_scenario_unknown">Bilinmiyor</string>
+    <string name="home_scenario_hourly_ranges">Saatlik aralıklar</string>
+    <string name="home_scenario_hourly_guide">Çizgi: min–maks · nokta: medyan. —: eksik veri. Oran: mevcut modeller. Yağış ve hamleler: aralık; sıcaklık ve bulutlar: başlangıç.</string>
 </resources>

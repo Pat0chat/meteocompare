@@ -54,7 +54,7 @@ Depuis la v1.0, l'app suit aussi **le biais historique de chaque modèle sur cha
 - **Tri des modèles dans les Settings** par zone / famille / finesse
 - **Batching multi-modèles** : les N modèles activés sont récupérés en 1 seule requête HTTPS (au lieu de N requêtes parallèles) — gain sur la latence et la batterie
 - **Modes clair/sombre**, thème dynamique Material You (Android 12+)
-- **Français + Anglais + Espagnol + Allemand + Italien + Turc** (widgets inclus — le rendu suit la préférence app, pas la locale système)
+- **Français + Anglais + Espagnol + Allemand + Italien + Turc + Russe** (widgets inclus — le rendu suit la préférence app, pas la locale système)
 - **Aucune publicité, aucun tracker** ; les connexions sortantes sont limitées aux services nécessaires aux fonctions météo (Open-Meteo, Worker Vigilance MeteoCompare et, uniquement à l'ouverture du radar, RainViewer + OpenStreetMap)
 
 ## Stack technique
@@ -388,6 +388,7 @@ Fait :
 - ✅ v1.23.0 — Moteur de conditions unifié et diagnostics accessibles dans les vues, légendes harmonisées, corpus renforcés.
 - ✅ v1.24.0 — Plages optionnelles en chronologie quotidienne, unités personnalisées (dont nœuds), widgets plus robustes et lisibles, interface de comparaison simplifiée et tests renforcés.
 - ✅ v1.24.1 — Mémorisation des plages quotidiennes, températures ressenties min/max et leurs plages (#54), provenance réelle de l’ensoleillement estimé (#58), repli de sélection dans Évolution des prévisions (#57), corpus de 656 179 références de conversion d’unités.
+- ✅ v1.25.0 — Couverture des modèles et vigilances clarifiées, anomalies thermiques locales, CAPE et pics horaires de précipitations (#60), scénarios Home détaillés (#67), traduction russe et tests renforcés.
 
 ## Licence
 

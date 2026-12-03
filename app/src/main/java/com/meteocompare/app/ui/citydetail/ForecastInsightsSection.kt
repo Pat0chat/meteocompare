@@ -854,7 +854,7 @@ private fun forecastInsightPresentation(
                 detail = stringResource(
                     when {
                         target != null && target <= 0 -> R.string.forecast_insight_detail_temperature_frost
-                        target != null && target >= 30 -> R.string.forecast_insight_detail_temperature_heat
+                        insight.localHeatAnomalyC != null -> R.string.local_thermal_warm_insight_detail
                         hasUncertainty -> R.string.forecast_insight_detail_temperature_uncertain
                         else -> R.string.forecast_insight_detail_temperature_unusual
                     }

@@ -20,11 +20,11 @@ class ConditionPresentationV6Contract(unittest.TestCase):
         self.assertNotIn('ConditionStatusLegend', help_ui)
         self.assertFalse((MAIN / 'ui/components/ConditionStatusLegend.kt').exists())
 
-    def test_short_legend_labels_translated_and_nonblank_in_six_languages(self):
+    def test_short_legend_labels_translated_and_nonblank_in_seven_languages(self):
         keys = {'help_contents_menu_title', 'help_menu_models', 'help_menu_engines',
                 'help_menu_conditions', 'help_menu_statuses', 'help_menu_agreement',
                 'help_menu_sunshine'}
-        for folder in ('values', 'values-en', 'values-de', 'values-es', 'values-it', 'values-tr'):
+        for folder in ('values', 'values-en', 'values-de', 'values-es', 'values-it', 'values-tr', 'values-ru'):
             with self.subTest(folder=folder):
                 strings = {node.get('name'): (node.text or '').strip() for node in
                            ET.parse(ROOT / f'app/src/main/res/{folder}/strings.xml').iter('string')}

@@ -26,7 +26,11 @@ class TemporalWindowsContractTest(unittest.TestCase):
 
     def test_native_and_rain_windows_are_separate_in_daily_aggregation(self):
         engine = (SOURCE/'domain/util/ConditionDecisionEngine.kt').read_text(encoding="utf-8")
-        self.assertIn('val timestamp = series.hourly.timestamps[index]', engine)
+        self.assertIn('series.hourly.forEachTimestampInRange(firstCandidate, lastCandidate, includeEnd = true) { index, timestamp ->', engine)
+        self.assertIn('!window.endExclusive.isAfter(start) || !window.start.isBefore(end)', engine)
+        series = (SOURCE/'domain/model/ForecastSeries.kt').read_text(encoding="utf-8")
+        self.assertIn('val timestamp = timestamps[index]', series)
+        self.assertIn('action(index, timestamp)', series)
         self.assertNotIn('timestamp = series.hourly.timestamps[i].truncatedTo', engine)
         self.assertIn('requireNotNull(decision.timeWindow)', engine)
         self.assertIn('maxWithOrNull', engine)

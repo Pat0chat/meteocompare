@@ -25,7 +25,7 @@ class ReleaseSourceCompletenessTest(unittest.TestCase):
         self.assertIn('## Français', notes)
         self.assertIn('## English', notes)
         self.assertIn(f'`versionCode`: **{number}**', notes)
-        for locale in ('fr-FR', 'en-US', 'es-ES', 'de-DE', 'it-IT', 'tr-TR'):
+        for locale in ('fr-FR', 'en-US', 'es-ES', 'de-DE', 'it-IT', 'tr-TR', 'ru-RU'):
             with self.subTest(locale=locale):
                 note = ROOT / f'fastlane/metadata/android/{locale}/changelogs/{number}.txt'
                 text = note.read_text(encoding='utf-8').strip()

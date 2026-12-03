@@ -144,7 +144,7 @@ class ComputeForecastEvolutionUseCase @Inject constructor() {
         variable: ForecastEvolutionVariable
     ): Map<WeatherModel, Double> = buildMap {
         forecast.seriesByModel.forEach { (model, series) ->
-            val index = series.daily.dates.indexOf(date)
+            val index = series.daily.indexOfDate(date)
             if (index < 0) return@forEach
             val value = when (variable) {
                 ForecastEvolutionVariable.TEMPERATURE -> series.daily.tempMax.getOrNull(index)

@@ -113,6 +113,7 @@
     <string name="language_german">Allemand</string>
     <string name="language_italian">Italien</string>
     <string name="language_turkish">Turc</string>
+    <string name="language_russian">Russe</string>
     <string name="language_system_short">SYS</string>
     <string name="language_french_short">FR</string>
     <string name="language_english_short">EN</string>
@@ -120,6 +121,7 @@
     <string name="language_german_short">DE</string>
     <string name="language_italian_short">IT</string>
     <string name="language_turkish_short">TR</string>
+    <string name="language_russian_short">RU</string>
 
     <string name="models_analysed_one">%d modèle analysé</string>
     <string name="models_analysed_many">%d modèles analysés</string>
@@ -647,13 +649,13 @@
     <string name="forecast_insight_detail_rain_fused_uncertainty">Un épisode ressort, mais son intensité ou son horaire varie selon les modèles.</string>
     <string name="forecast_insight_detail_rain_thunderstorm_uncertain">Le risque orageux ressort, avec un horaire encore incertain.</string>
     <string name="forecast_insight_title_temperature_frost">Risque de gel</string>
-    <string name="forecast_insight_title_temperature_heat">Chaleur marquée</string>
-    <string name="forecast_insight_title_temperature_extreme_heat">Très forte chaleur</string>
+
+
     <string name="forecast_insight_title_temperature_uncertain">Température incertaine</string>
     <string name="forecast_insight_title_temperature_unusual_cooling">Refroidissement inhabituel</string>
     <string name="forecast_insight_title_temperature_unusual_warming">Réchauffement inhabituel</string>
     <string name="forecast_insight_detail_temperature_frost">La température pourrait atteindre ou passer sous %1$s.</string>
-    <string name="forecast_insight_detail_temperature_heat">Un seuil de chaleur notable pourrait être atteint.</string>
+
     <string name="forecast_insight_detail_temperature_uncertain">Les scénarios présentent une plage de températures importante.</string>
     <string name="forecast_insight_detail_temperature_unusual">Variation atypique pour cette période de la journée.</string>
     <string name="forecast_insight_metric_precipitation">%1$s %2$s</string>
@@ -1284,4 +1286,73 @@
     <string name="sunshine_source_total">Estimation à partir de la nébulosité totale (fraction de ciel dégagé).</string>
     <string name="sunshine_extrapolated">Pour certains modèles, la fraction ensoleillée des heures disponibles est extrapolée à la durée du jour.</string>
     <string name="home_manual_refresh_stale">Actualiser les prévisions périmées</string>
+
+    <string name="vigilance_unsupported_location">Service de vigilance officielle non disponible pour cette localité</string>
+    <string name="vigilance_data_unavailable">Données de vigilance temporairement indisponibles</string>
+    <string name="vigilance_incomplete_period">Vigilance non disponible pour toute la période affichée</string>
+    <string name="model_outside_estimated_coverage">Hors zone de couverture estimée</string>
+    <string name="precipitation_peak_title">Pic de précipitations sur une heure</string>
+    <string name="precipitation_peak_explanation">Maximum des cumuls horaires disponibles (pluie et autres précipitations). Les pas interpolés peuvent lisser les pics. Une journée incomplète peut sous-estimer le maximum.</string>
+    <string name="precipitation_peak_summary">Médiane : %1$s · plage : %2$s – %3$s</string>
+    <string name="precipitation_peak_coverage">Modèles avec données : %1$d · journées complètes : %2$d</string>
+    <string name="precipitation_peak_window">Créneau du maximum le plus élevé : %1$s – %2$s</string>
+    <string name="vigilance_loading_lot1">Récupération des vigilances…</string>
+    <string name="vigilance_timing_unavailable_lot1">Vigilance signalée, horaires indisponibles</string>
+    <string name="model_discontinued_lot1">Source arrêtée sur Open-Meteo (BOM ACCESS)</string>
+
+    <!-- Issue #60, lot 2: climate and convection -->
+    <string name="local_thermal_title">Écarts thermiques locaux</string>
+    <string name="local_thermal_unavailable">Référence climatique ou prévision journalière indisponible.</string>
+    <string name="local_thermal_max">Maximum</string>
+    <string name="local_thermal_min">Minimum</string>
+    <string name="local_thermal_much_cooler">Nettement plus frais</string>
+    <string name="local_thermal_cooler">Plus frais</string>
+    <string name="local_thermal_near">Proche de la référence</string>
+    <string name="local_thermal_warmer">Plus chaud</string>
+    <string name="local_thermal_much_warmer">Nettement plus chaud</string>
+
+    <string name="local_thermal_explanation">Écart entre la médiane des modèles et la moyenne ERA5 de la même date sur environ 10 ans. Repères indicatifs à ±3 et ±5 °C, pas des percentiles ni un avis sanitaire.</string>
+    <string name="local_thermal_warm_insight">Chaleur au-dessus de la référence locale</string>
+    <string name="local_thermal_warm_insight_detail">La température dépasse nettement le maximum journalier habituel. Ce constat climatique ne constitue pas une vigilance sanitaire.</string>
+    <string name="convective_title">CAPE et potentiel orageux</string>
+    <string name="convective_cape_unavailable">CAPE indisponible pour les échéances affichées.</string>
+    <string name="convective_cape_peak">Pic de la médiane disponible: %1$s J/kg (%2$s–%3$s) à %4$s</string>
+    <string name="convective_cape_coverage">CAPE : %1$d/%2$d modèles à cette heure · %3$d échéances avec CAPE</string>
+    <string name="convective_signal_thunder">Codes météo orageux prévus</string>
+    <string name="convective_signal_wet">Instabilité et précipitations prévues</string>
+    <string name="convective_signal_unstable">Instabilité ; autre signal non établi</string>
+    <string name="convective_signal_none">Aucun signal élevé dans les données disponibles ; un orage reste possible.</string>
+    <string name="convective_signal_counts">CAPE ≥ 1000 : %1$d/%2$d · Précipitations parmi les modèles instables avec données : %3$d/%6$d · Codes orageux : %4$d/%5$d</string>
+    <string name="convective_explanation">Le CAPE mesure une énergie potentielle (J/kg). Le seuil de 1000 est indicatif ; les précipitations de l’heure suivante sont associées au même modèle. Ces signaux ne donnent ni probabilité, ni intensité d’orage, ni vigilance officielle.</string>
+    <string name="adaptation_reference_zero">0 = référence climatique locale</string>
+    <string name="adaptation_median">Médiane des pics</string>
+    <string name="adaptation_range_count">Plage %1$s – %2$s · %3$d modèles</string>
+    <string name="adaptation_hourly_rain_max">Maximum des modèles sur cette heure</string>
+    <string name="adaptation_hourly_rain_explanation">Maximum des cumuls disponibles sur cette heure parmi les modèles. Ce ne sont pas des pics instantanés ; les données interpolées peuvent lisser les intensités.</string>
+    <string name="adaptation_rain_daily">Pic 1h méd.</string>
+    <string name="adaptation_rain_hourly">Pic 1h max.</string>
+    <string name="adaptation_cape_daily">Pic CAPE</string>
+    <string name="adaptation_cape_hourly">CAPE</string>
+    <string name="adaptation_cape_peak_median">Pic de la médiane</string>
+    <string name="adaptation_cape_chart_legend">J/kg · courbe : médiane ; barres : min–max</string>
+
+    <string name="adaptation_partial_day">Journée partiellement couverte par certains modèles.</string>
+    <string name="local_thermal_reference_label">Référence locale</string>
+    <string name="local_thermal_forecast_label">Médiane prévue</string>
+    <string name="convective_current_cape">CAPE actuel</string>
+    <string name="convective_summary_expanded">Déplié</string>
+    <string name="convective_summary_collapsed">Replié</string>
+    <string name="adaptation_rain_peak_value">Pic %1$s</string>
+    <string name="home_scenario_details">Détails du scénario</string>
+    <string name="home_scenario_wet_windows">Précipitations possibles : %1$s</string>
+    <string name="home_scenario_gust_rising">Rafales en hausse à partir de %1$s</string>
+    <string name="home_scenario_gust_easing">Rafales en baisse à partir de %1$s</string>
+    <string name="home_scenario_support_explain">Soutien pondéré · %1$d/%2$d familles. Pas une probabilité.</string>
+    <string name="home_scenario_by_model">Créneaux par modèle</string>
+    <string name="home_scenario_window_guide">1 case = 1 h · total sur 12 h (— si incomplet).</string>
+    <string name="home_scenario_wet">Précip.</string>
+    <string name="home_scenario_dry">Sec</string>
+    <string name="home_scenario_unknown">Inconnu</string>
+    <string name="home_scenario_hourly_ranges">Plages horaires</string>
+    <string name="home_scenario_hourly_guide">Trait : min–max · point : médiane. — : manquant. Ratio : modèles disponibles. Pluie et rafales : intervalle ; température et nuages : début.</string>
 </resources>

@@ -1,0 +1,1 @@
+#60 : couverture géographique des modèles et vigilances hors zone clarifiées. Anomalies thermiques locales, CAPE et pic horaire des précipitations avec graphiques et détails. #67 : scénarios sur 12 h plus précis, créneaux de pluie, évolution des rafales et popup graphique. Traduction russe, corrections et tests renforcés.

@@ -1,4 +1,4 @@
-"""Protect the Android version / GitHub notes / 5 Play Store changelog contract."""
+"""Protect the Android version / GitHub notes / 7 Play Store changelog contract."""
 
 from pathlib import Path
 import re
@@ -7,7 +7,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 BUILD = ROOT / "app/build.gradle.kts"
-LOCALES = ("fr-FR", "en-US", "es-ES", "de-DE", "it-IT")
+LOCALES = ("fr-FR", "en-US", "es-ES", "de-DE", "it-IT", "ru-RU", "tr-TR")
 
 
 def android_version():

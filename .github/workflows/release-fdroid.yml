@@ -15,8 +15,25 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  era5-gate:
+    name: Release gate — frozen ERA5 integrity
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Require reviewed frozen ERA5 corpus
+        run: python3 scripts/generate_era5_reference_corpus.py --check
+
   android-device-gate:
-    name: Release gate — Android instrumentation (API 35)
+    needs: [era5-gate]
+    name: Release gate — Android instrumentation (API ${{ matrix.api-level }})
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: [35, 36]
     runs-on: ubuntu-24.04
     timeout-minutes: 70
     steps:
@@ -37,6 +54,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - uses: gradle/actions/wrapper-validation@v6
       - uses: gradle/actions/setup-gradle@v6
 
       - name: Enable emulator hardware acceleration
@@ -48,7 +66,7 @@ jobs:
       - name: Run release instrumentation gate
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: ${{ matrix.api-level }}
           target: google_apis
           arch: x86_64
           profile: pixel_5
@@ -63,13 +81,14 @@ jobs:
         run: |
           python3 scripts/summarize_android_test_results.py \
             --results app/build/outputs/androidTest-results/connected \
+            --api-level ${{ matrix.api-level }} --require-execution \
             --summary "$GITHUB_STEP_SUMMARY"
 
       - name: Preserve failing instrumentation reports
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: release-androidTest-reports
+          name: release-androidTest-reports-api${{ matrix.api-level }}
           path: |
             app/build/reports/androidTests/
             app/build/outputs/androidTest-results/
@@ -147,6 +166,10 @@ jobs:
         run: |
           python3 scripts/generate_weather_regression_corpus.py --check
           python3 scripts/generate_unit_conversion_corpus.py --check
+          python3 scripts/generate_condition_status_corpus.py --check
+          python3 scripts/generate_temporal_windows_corpus.py --check
+          python3 scripts/generate_civil_day_coverage_corpus.py --check
+          python3 scripts/generate_era5_reference_corpus.py --check
           python3 -m unittest scripts.tests.test_weather_regression_corpus -v
 
       - name: Validate repository release gates
@@ -155,6 +178,7 @@ jobs:
           set -euo pipefail
           python3 scripts/validate-compose-previews.py
           python3 scripts/check_android_strings.py
+          python3 scripts/test-summary-dialog-copy.py
           python3 scripts/verify_atmospheric_localizations.py
           bash scripts/validate-fdroid-metadata.sh
           python3 -m unittest discover -s scripts/tests -p 'test_*.py' -v 2>&1 | tee python-test-output.log
@@ -173,6 +197,8 @@ jobs:
       # Cela évite que Gradle/AGP signe l’APK avec apksigner 36.
       # L’AAB sera signé ensuite avec jarsigner et le même keystore.
       - name: Validate tests, Hilt instrumentation build and lint, then build release APK/AAB
+        env:
+          METEOCOMPARE_REQUIRE_ERA5: '1'
         shell: bash
         run: |
           set -euo pipefail
@@ -195,13 +221,14 @@ jobs:
             :app:testReleaseUnitTest \
             :app:assembleDebugAndroidTest \
             :app:lintDebug \
+            :app:lintRelease \
             :app:assembleRelease \
             :app:bundleRelease
 
       - name: Show JVM and corpus test counts
         if: always()
         run: |
-          python3 scripts/report_test_results.py --require-corpus both --python-log python-test-output.log --summary "$GITHUB_STEP_SUMMARY"
+          python3 scripts/report_test_results.py --require-corpus both --require-era5 --python-log python-test-output.log --summary "$GITHUB_STEP_SUMMARY"
 
       - name: Preserve release unit-test XML
         if: always()
@@ -515,7 +542,7 @@ jobs:
         uses: actions/download-artifact@v7
         continue-on-error: true
         with:
-          name: release-androidTest-reports
+          pattern: release-androidTest-reports-api*
           path: ci-artifacts/android
       - name: Download release Python test log
         uses: actions/download-artifact@v7
@@ -528,12 +555,14 @@ jobs:
           python3 scripts/report_test_results.py \
             --debug ci-artifacts/unit/testDebugUnitTest \
             --release ci-artifacts/unit/testReleaseUnitTest \
-            --android ci-artifacts/android/outputs/androidTest-results/connected \
+            --android ci-artifacts/android \
             --python-log ci-artifacts/python/python-test-output.log \
+            --require-corpus both --require-era5 \
             --summary "$GITHUB_STEP_SUMMARY" \
             --markdown ci-test-summary.md \
             --json ci-test-summary.json
       - name: Preserve release test summary
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: release-consolidated-test-report

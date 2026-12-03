@@ -165,7 +165,7 @@ fun estimatedSunshineDetails(forecast: CityForecast, date: LocalDate): SunshineE
         val estimate: SunshineEstimate?
     )
     val samples = forecast.seriesByModel.mapNotNull { (model, series) ->
-        val day = series.daily.dates.indexOf(date)
+        val day = series.daily.indexOfDate(date)
         if (day < 0) return@mapNotNull null
         val apiRise = series.daily.sunrise.getOrNull(day)
         val apiSet = series.daily.sunset.getOrNull(day)

@@ -69,7 +69,9 @@ data class HourlyForecast(
     /** Relative humidity at 2 m, 0–100 % (optional for cached/unsupported models). */
     val relativeHumidity2m: List<Int?> = emptyList(),
     /** Dew-point temperature in °C (optional for cached/unsupported models). */
-    val dewPoint2m: List<Double?> = emptyList()
+    val dewPoint2m: List<Double?> = emptyList(),
+    /** Instantaneous CAPE in J/kg; missing is not zero. */
+    val cape: List<Double?> = emptyList()
 ) {
     val size: Int get() = timestamps.size
 
@@ -84,6 +86,11 @@ data class HourlyForecast(
     /** Same first-match semantics as List.indexOf, without scanning ordered series. */
     internal fun indexOfTimestamp(target: Instant): Int {
         if (!orderedRandomAccess) return timestamps.indexOf(target)
+        val index = lowerBound(target)
+        return if (index < timestamps.size && timestamps[index] == target) index else -1
+    }
+
+    private fun lowerBound(target: Instant): Int {
         var low = 0
         var high = timestamps.size
         // Lower bound, not binarySearch: duplicates must retain the first row.
@@ -91,7 +98,37 @@ data class HourlyForecast(
             val mid = low + (high - low) / 2
             if (timestamps[mid] < target) low = mid + 1 else high = mid
         }
-        return if (low < timestamps.size && timestamps[low] == target) low else -1
+        return low
+    }
+
+    /**
+     * Visit only rows in the requested interval, in original list order.
+     * Ordered snapshots cost O(log n + k) after the initial ordering check;
+     * irregular/non-random-access snapshots retain the linear fallback.
+     * Duplicates are deliberately preserved: each consumer has its own policy.
+     */
+    internal inline fun forEachTimestampInRange(
+        start: Instant,
+        end: Instant,
+        includeEnd: Boolean = false,
+        action: (index: Int, timestamp: Instant) -> Unit
+    ) {
+        if (end < start || (end == start && !includeEnd)) return
+        if (orderedRandomAccess) {
+            var index = lowerBound(start)
+            while (index < timestamps.size) {
+                val timestamp = timestamps[index]
+                if (timestamp > end || (!includeEnd && timestamp == end)) break
+                action(index, timestamp)
+                index++
+            }
+        } else {
+            timestamps.forEachIndexed { index, timestamp ->
+                if (timestamp >= start && (timestamp < end || (includeEnd && timestamp == end))) {
+                    action(index, timestamp)
+                }
+            }
+        }
     }
 
     internal fun exactIndex(target: Instant): Int? =
@@ -134,4 +171,14 @@ data class DailyForecast(
     // l'application agrège la couverture horaire du même jour si nécessaire.
 ) {
     val size: Int get() = dates.size
+
+    // Forecasts are read-only snapshots, like the hourly series. Preserve the
+    // first row even for duplicated or unordered dates; copies get a new index.
+    private val dateIndex by lazy {
+        buildMap<LocalDate, Int> {
+            dates.forEachIndexed { index, date -> if (date !in this) put(date, index) }
+        }
+    }
+
+    internal fun indexOfDate(date: LocalDate): Int = dateIndex[date] ?: -1
 }

@@ -16,7 +16,8 @@ enum class LanguagePreference(val bcp47Tag: String?) {
     SPANISH("es"),
     GERMAN("de"),
     ITALIAN("it"),
-    TURKISH("tr");
+    TURKISH("tr"),
+    RUSSIAN("ru");
 
     companion object {
         fun fromLanguageTag(value: String?): LanguagePreference = when (value
@@ -28,6 +29,7 @@ enum class LanguagePreference(val bcp47Tag: String?) {
             "de" -> GERMAN
             "it" -> ITALIAN
             "tr" -> TURKISH
+            "ru" -> RUSSIAN
             else -> SYSTEM
         }
     }

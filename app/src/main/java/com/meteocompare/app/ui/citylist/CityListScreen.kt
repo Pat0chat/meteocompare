@@ -31,6 +31,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -164,14 +165,12 @@ import com.meteocompare.app.ui.theme.confidenceColor
 import com.meteocompare.app.ui.theme.precipitationMetricAccent
 import com.meteocompare.app.ui.theme.temperatureMetricAccent
 import com.meteocompare.app.ui.theme.windMetricAccent
-import java.text.NumberFormat
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
@@ -1496,6 +1495,7 @@ private fun CityCardLoaded(
                 scenarios = visibleScenarios,
                 fetchedAt = fetchedAt,
                 nightFlags = miniNightFlags,
+                timezone = zone,
                 locationUpdatedAt = locationUpdatedAt,
                 onLocationRefresh = onLocationRefresh,
                 isLocating = isLocating
@@ -1860,9 +1860,11 @@ internal fun HomeWeatherFooter(
     nightFlags: List<Boolean?> = emptyList(),
     locationUpdatedAt: Long? = null,
     onLocationRefresh: () -> Unit = {},
-    isLocating: Boolean = false
+    isLocating: Boolean = false,
+    timezone: ZoneId = ZoneId.of("UTC")
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
+    var selectedScenario by remember(scenarios, timezone) { mutableStateOf<WeatherScenario?>(null) }
     val lastUpdated = if (fetchedAt != null) {
         rememberFormattedLastUpdated(fetchedAt)
     } else {
@@ -1879,6 +1881,7 @@ internal fun HomeWeatherFooter(
             if (scenarios.isNotEmpty()) {
                 Surface(
                     onClick = { expanded = !expanded },
+                    modifier = Modifier.testTag("home_scenarios_toggle"),
                     shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f)
                 ) {
@@ -2022,6 +2025,7 @@ internal fun HomeWeatherFooter(
                 color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f)
             ) {
                 Column {
+                    scenarios.firstOrNull()?.let { HomeScenarioHorizon(it, timezone) }
                     scenarios.forEachIndexed { index, scenario ->
                         if (index > 0) {
                             HorizontalDivider(
@@ -2032,12 +2036,14 @@ internal fun HomeWeatherFooter(
                         HomeWeatherScenarioRow(
                             scenario = scenario,
                             rank = index,
+                            timezone = timezone,
+                            onClick = { selectedScenario = scenario },
                             // Approximate the scenario's representative hour rather than
                             // using the phone's theme or a fixed 6-18 h window.
-                            isNight = nightFlags.getOrNull(when (scenario.timing) {
-                                com.meteocompare.app.domain.model.WeatherScenarioTiming.EARLY -> 1
-                                com.meteocompare.app.domain.model.WeatherScenarioTiming.MIDDLE -> 5
-                                com.meteocompare.app.domain.model.WeatherScenarioTiming.LATE -> 10
+                            isNight = nightFlags.getOrNull(scenario.wetWindows.firstOrNull()?.startOffset ?: when (scenario.timing) {
+                                WeatherScenarioTiming.EARLY -> 1
+                                WeatherScenarioTiming.MIDDLE -> 5
+                                WeatherScenarioTiming.LATE -> 10
                                 else -> 0
                             }) == true
                         )
@@ -2064,18 +2070,26 @@ internal fun HomeWeatherFooter(
             }
         }
     }
+    selectedScenario?.let { scenario ->
+        HomeScenarioDetailDialog(scenario, timezone, onDismiss = { selectedScenario = null })
+    }
 }
 
 @Composable
-private fun HomeWeatherScenarioRow(
+internal fun HomeWeatherScenarioRow(
     scenario: WeatherScenario,
     rank: Int,
-    isNight: Boolean = false
+    isNight: Boolean = false,
+    timezone: ZoneId = ZoneId.of("UTC"),
+    onClick: () -> Unit = {}
 ) {
     val representativeCondition = scenarioRepresentativeCondition(scenario.kind)
+    val detailsLabel = stringResource(R.string.home_scenario_details)
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .testTag("home_scenario_row_$rank")
+            .clickable(role = Role.Button, onClickLabel = detailsLabel, onClick = onClick)
             .padding(horizontal = 5.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -2098,6 +2112,7 @@ private fun HomeWeatherScenarioRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = weatherScenarioTitle(scenario),
+                    modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = if (rank == 0) FontWeight.SemiBold else FontWeight.Medium,
                     maxLines = 2,
@@ -2128,24 +2143,25 @@ private fun HomeWeatherScenarioRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            HomeScenarioTimingSummary(scenario, timezone)
         }
     }
 }
 
 @Composable
-private fun weatherScenarioTitle(scenario: WeatherScenario): String = when (scenario.kind) {
+internal fun weatherScenarioTitle(scenario: WeatherScenario): String = when (scenario.kind) {
     WeatherScenarioKind.CLEAR -> stringResource(R.string.home_scenario_clear)
     WeatherScenarioKind.VARIABLE_SKY -> stringResource(R.string.home_scenario_variable_sky)
     WeatherScenarioKind.VEILED -> stringResource(R.string.weather_veiled)
     WeatherScenarioKind.OVERCAST -> stringResource(R.string.home_scenario_overcast)
     WeatherScenarioKind.DRY_UNSPECIFIED -> stringResource(R.string.home_scenario_dry_unspecified)
-    WeatherScenarioKind.SHOWERS -> when (scenario.timing) {
+    WeatherScenarioKind.SHOWERS -> if (scenario.wetWindows.isNotEmpty()) stringResource(R.string.weather_rain_showers) else when (scenario.timing) {
         WeatherScenarioTiming.EARLY -> stringResource(R.string.home_scenario_showers_early)
         WeatherScenarioTiming.LATE -> stringResource(R.string.home_scenario_showers_late)
         WeatherScenarioTiming.THROUGHOUT -> stringResource(R.string.home_scenario_showers_throughout)
         else -> stringResource(R.string.home_scenario_showers_middle)
     }
-    WeatherScenarioKind.RAIN -> when (scenario.timing) {
+    WeatherScenarioKind.RAIN -> if (scenario.wetWindows.isNotEmpty()) stringResource(R.string.weather_rain) else when (scenario.timing) {
         WeatherScenarioTiming.EARLY -> stringResource(R.string.home_scenario_rain_early)
         WeatherScenarioTiming.LATE -> stringResource(R.string.home_scenario_rain_late)
         WeatherScenarioTiming.THROUGHOUT -> stringResource(R.string.home_scenario_rain_throughout)
@@ -2172,14 +2188,8 @@ private fun scenarioRepresentativeCondition(kind: WeatherScenarioKind): WeatherC
 }
 
 @Composable
-private fun weatherScenarioMetrics(scenario: WeatherScenario, units: WeatherUnits = LocalWeatherUnits.current): List<String> {
+internal fun weatherScenarioMetrics(scenario: WeatherScenario, units: WeatherUnits = LocalWeatherUnits.current): List<String> {
     val platformLocale = LocalLocale.current.platformLocale
-    val precipitationFormatter = remember(platformLocale) {
-        NumberFormat.getNumberInstance(platformLocale).apply {
-            maximumFractionDigits = 1
-            minimumFractionDigits = 0
-        }
-    }
     val gustMin = scenario.gustMinKmh
     val gustMax = scenario.gustMaxKmh
     val gustMetric = if (gustMin != null && gustMax != null) {
@@ -2207,9 +2217,10 @@ private fun weatherScenarioMetrics(scenario: WeatherScenario, units: WeatherUnit
         val rainMin = scenario.precipitationMinMm
         val rainMax = scenario.precipitationMaxMm
         if (rainMax != null && rainMax >= 0.05) {
-            val minText = units.value(rainMin ?: 0.0, WeatherUnit.PRECIPITATION, 1, platformLocale)
-            val maxText = units.value(rainMax, WeatherUnit.PRECIPITATION, 1, platformLocale)
-            add(if ((rainMin ?: 0.0).let { abs(it - rainMax) } < 0.05) {
+            val digits = if (units.precipitationInInches) 2 else 1
+            val minText = units.value(rainMin, WeatherUnit.PRECIPITATION, digits, platformLocale)
+            val maxText = units.value(rainMax, WeatherUnit.PRECIPITATION, digits, platformLocale)
+            add(if (rainMin == null || minText == maxText) {
                 "🌧 $maxText ${units.precipitationUnit}"
             } else {
                 "🌧 $minText–$maxText ${units.precipitationUnit}"

@@ -35,6 +35,16 @@ class WeatherTimeFormatTest {
     }
 
     @Test
+    fun `russian uses localized compact hours and preserves explicit preference`() {
+        val ru = Locale.forLanguageTag("ru-RU")
+        val time = LocalTime.of(13, 5)
+        assertEquals("13 ч", time.format(WeatherTimeFormat.hour(ru)))
+        assertEquals("00 ч", LocalTime.MIDNIGHT.format(WeatherTimeFormat.hourPadded(ru)))
+        assertEquals("13:05", time.format(WeatherTimeFormat.clock(ru)))
+        assertEquals("1 PM", time.format(WeatherTimeFormat.hour(ru, ClockFormatPreference.HOUR_12)))
+    }
+
+    @Test
     fun `explicit twelve hour preference works in every supported language`() {
         val locales = listOf(Locale.FRANCE, Locale.US, Locale.GERMANY, Locale.ITALY, Locale.forLanguageTag("es-ES"))
         for (locale in locales) {

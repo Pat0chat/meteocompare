@@ -38,6 +38,9 @@ val vigilanceBaseUrl = providers.gradleProperty("VIGILANCE_BASE_URL")
     .let { value -> if (value.endsWith('/')) value else "$value/" }
     .also { value -> require(value.startsWith("https://")) { "VIGILANCE_BASE_URL must use HTTPS" } }
 
+// Coverage is opt-in so normal debug/release builds and existing CI are unchanged.
+val coverageEnabled = providers.gradleProperty("meteocompare.coverage").map { it.toBooleanStrict() }.orElse(false)
+
 android {
     namespace = "com.meteocompare.app"
     compileSdk = libs.versions.compileSdk.get().toInt()
@@ -46,8 +49,8 @@ android {
         applicationId = "com.meteocompare.app"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 58
-        versionName = "1.24.1"
+        versionCode = 59
+        versionName = "1.25.0"
         testInstrumentationRunner = "com.meteocompare.app.HiltTestRunner"
         buildConfigField("String", "METEOCOMPARE_BASE_URL", "\"$vigilanceBaseUrl\"")
         vectorDrawables { useSupportLibrary = true }
@@ -110,6 +113,8 @@ android {
         }
 
         debug {
+            enableUnitTestCoverage = coverageEnabled.get()
+            enableAndroidTestCoverage = coverageEnabled.get()
             applicationIdSuffix = ".debug"
         }
     }

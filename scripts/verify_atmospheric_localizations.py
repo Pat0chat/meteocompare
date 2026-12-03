@@ -11,7 +11,7 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 RES = ROOT / "app" / "src" / "main" / "res"
-LANGUAGES = ("values", "values-en", "values-de", "values-es", "values-it", "values-tr")
+LANGUAGES = ("values", "values-en", "values-de", "values-es", "values-it", "values-tr", "values-ru")
 REQUIRED = (
     "metric_apparent_temperature",
     "metric_atmospheric_pressure",

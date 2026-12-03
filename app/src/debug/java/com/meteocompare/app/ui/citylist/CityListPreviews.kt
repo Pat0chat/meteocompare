@@ -251,3 +251,15 @@ private fun CityReorderSheetPreview() {
         )
     }
 }
+
+@MeteoComponentPreview
+@Composable
+private fun HomeScenarioDetailPreview() {
+    val forecast = PreviewFixtures.forecast()
+    val scenario = com.meteocompare.app.domain.util.WeatherScenarioBuilder.next12h(forecast, PreviewFixtures.now).firstOrNull()
+    MeteoPreviewSurface {
+        if (scenario != null) {
+            HomeScenarioDetailContent(scenario, java.time.ZoneId.of("Europe/Paris"))
+        }
+    }
+}

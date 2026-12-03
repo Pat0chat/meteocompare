@@ -1,5 +1,11 @@
 package com.meteocompare.app.domain.model
 
+import java.time.Instant
+import kotlin.math.max
+
+/** Shared elapsed-hour horizon for grouping, charts and summaries. */
+internal const val SCENARIO_HOUR_COUNT = 12
+
 /**
  * Résumé d'un groupe de modèles qui racontent un scénario météo proche sur
  * les prochaines heures. Ce n'est volontairement PAS une probabilité : les
@@ -25,8 +31,75 @@ data class WeatherScenario(
     /** Nombre de groupes cohérents supplémentaires non affichés. */
     val hiddenVariantCount: Int = 0,
     /** Nombre de modèles appartenant aux variantes cohérentes non affichées. */
-    val hiddenModelCount: Int = 0
+    val hiddenModelCount: Int = 0,
+    /** Same absolute hourly grid used by the home mini forecast. */
+    val startInstant: Instant? = null,
+    val members: List<ScenarioMember> = emptyList()
+) {
+    /** Union of wet slots, never an uninterrupted envelope over dry gaps. */
+    val wetWindows: List<ScenarioWindow>
+        get() = scenarioWindows(members.flatMap { it.wetOffsets() })
+
+    val gustChange: ScenarioGustChange?
+        get() {
+            if (members.isEmpty()) return null
+            val changes = members.map { it.gustChange ?: return null }
+            if (changes.any { it.increasing != changes.first().increasing }) return null
+            return ScenarioGustChange(changes.first().increasing, changes.minOf { it.earliestOffset }, changes.maxOf { it.latestOffset })
+        }
+}
+
+/** End offset is exclusive; offsets are elapsed hours, not civil clock hours. */
+data class ScenarioWindow(val startOffset: Int, val endOffset: Int)
+
+data class ScenarioHour(
+    val offset: Int,
+    val temperatureC: Double? = null,
+    val precipitationMm: Double? = null,
+    val cloudPercent: Int? = null,
+    val gustKmh: Double? = null,
+    /** null means unknown, not dry. */
+    val wet: Boolean? = null
 )
+
+data class ScenarioGustChange(val increasing: Boolean, val earliestOffset: Int, val latestOffset: Int)
+
+data class ScenarioMember(val model: WeatherModel, val hours: List<ScenarioHour>) {
+    val wetWindows: List<ScenarioWindow>
+        get() = scenarioWindows(wetOffsets())
+
+    /** Conservative sustained change relative to the median of the first three slots.
+     * Require complete data and at least three consecutive remaining slots beyond
+     * max(15 km/h, 25% of baseline); never infer a trend from a single gust. */
+    val gustChange: ScenarioGustChange?
+        get() {
+            if (hours.map { it.offset } != (0 until SCENARIO_HOUR_COUNT).toList()) return null
+            val gusts = hours.map { ForecastPhysicalLimits.gust(it.gustKmh) ?: return null }
+            val baseline = gusts.take(3).sorted()[1]
+            val threshold = max(15.0, baseline * 0.25)
+            for (offset in 3..(SCENARIO_HOUR_COUNT - 3)) {
+                val tail = gusts.drop(offset)
+                if (tail.all { it - baseline >= threshold }) return ScenarioGustChange(true, offset, offset)
+                if (tail.all { baseline - it >= threshold }) return ScenarioGustChange(false, offset, offset)
+            }
+            return null
+        }
+}
+
+/** Align with the first-row policy used in the scenario popup and hourly sampling. */
+private fun ScenarioMember.wetOffsets(): List<Int> =
+    hours.distinctBy { it.offset }.filter { it.wet == true }.map { it.offset }
+
+private fun scenarioWindows(offsets: List<Int>): List<ScenarioWindow> = buildList<ScenarioWindow> {
+    for (offset in offsets.filter { it in 0 until SCENARIO_HOUR_COUNT }.distinct().sorted()) {
+        val previous = lastOrNull()
+        if (previous != null && previous.endOffset == offset) {
+            set(lastIndex, previous.copy(endOffset = offset + 1))
+        } else {
+            add(ScenarioWindow(offset, offset + 1))
+        }
+    }
+}
 
 enum class WeatherScenarioKind {
     CLEAR,

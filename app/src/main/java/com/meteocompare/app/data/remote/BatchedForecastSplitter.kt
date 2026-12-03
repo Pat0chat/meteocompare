@@ -162,7 +162,8 @@ object BatchedForecastSplitter {
             cloudCoverHigh = get.ints(HourlyVar.CLOUD_COVER_HIGH),
             sunshineDuration = get.doubles(HourlyVar.SUNSHINE_DURATION),
             directNormalIrradiance = get.doubles(HourlyVar.DIRECT_NORMAL_IRRADIANCE),
-            windGusts10m = get.doubles(HourlyVar.WIND_GUSTS_10M)
+            windGusts10m = get.doubles(HourlyVar.WIND_GUSTS_10M),
+            cape = get.doubles(HourlyVar.CAPE)
         )
     }
 
@@ -322,6 +323,7 @@ object BatchedForecastSplitter {
 
     private object HourlyVar {
         const val TEMPERATURE_2M = "temperature_2m"
+        const val CAPE = "cape"
         const val APPARENT_TEMPERATURE = "apparent_temperature"
         const val PRESSURE_MSL = "pressure_msl"
         const val RELATIVE_HUMIDITY_2M = "relative_humidity_2m"

@@ -211,11 +211,11 @@ internal object ConditionDecisionEngine {
         nextSolarWindow: ForecastSolarWindow? = null
     ): ConditionDecision {
         val daily = series.daily
-        val dailyIndex = daily.dates.indexOf(date)
+        val dailyIndex = daily.indexOfDate(date)
         val window = solarWindow ?: dailyIndex.takeIf { it >= 0 }?.let {
             ForecastSolarWindow(daily.sunrise.getOrNull(it), daily.sunset.getOrNull(it))
         }
-        val nextIndex = daily.dates.indexOf(date.plusDays(1))
+        val nextIndex = daily.indexOfDate(date.plusDays(1))
         val following = nextSolarWindow ?: nextIndex.takeIf { it >= 0 }?.let {
             ForecastSolarWindow(daily.sunrise.getOrNull(it), daily.sunset.getOrNull(it))
         }
@@ -257,11 +257,14 @@ internal object ConditionDecisionEngine {
         // Never truncate UTC instants: half-hour zones have :30 UTC anchors.
         // On overlapping evidence, native WMO wins and time is counted ONCE.
         val byInstant = linkedMapOf<Instant, ConditionDecision>()
-        series.hourly.timestamps.indices.forEach { index ->
-            val timestamp = series.hourly.timestamps[index]
+        // Only timestamps within one hour of the period can contribute either
+        // kind of evidence. Keep the exact overlap check and original row order.
+        val firstCandidate = start.coerceAtLeast(Instant.MIN.plusSeconds(HOUR_SECONDS)).minusSeconds(HOUR_SECONDS)
+        val lastCandidate = end.coerceAtMost(Instant.MAX.minusSeconds(HOUR_SECONDS)).plusSeconds(HOUR_SECONDS)
+        series.hourly.forEachTimestampInRange(firstCandidate, lastCandidate, includeEnd = true) { index, timestamp ->
             val decision = hourly(series.hourly, index)
-            val window = decision.timeWindow ?: return@forEach
-            if (!window.endExclusive.isAfter(start) || !window.start.isBefore(end)) return@forEach
+            val window = decision.timeWindow ?: return@forEachTimestampInRange
+            if (!window.endExclusive.isAfter(start) || !window.start.isBefore(end)) return@forEachTimestampInRange
             val previous = byInstant[timestamp]
             if (previous == null ||
                 (previous.origin != ConditionOrigin.HOURLY_WMO && decision.origin == ConditionOrigin.HOURLY_WMO) ||
@@ -308,7 +311,8 @@ internal object ConditionDecisionEngine {
             origin, coverage, reasons = reasons + ConditionReason.IRREVERSIBLE_MAJORITY,
             notablePhenomenon = risk)
 
-        val ranges = coveredRanges.sortedBy { it.first }
+        // Slices are already visited in ascending boundary order.
+        val ranges = coveredRanges
         val maxGapSeconds = (listOf(start to (ranges.firstOrNull()?.first ?: end)) +
             ranges.zipWithNext().map { (a,b) -> a.second to b.first } +
             listOf((ranges.lastOrNull()?.second ?: start) to end))

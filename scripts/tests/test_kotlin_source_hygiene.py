@@ -10,7 +10,8 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[2]
-KOTLIN_SOURCES = ROOT / "app" / "src"
+KOTLIN_SOURCES = tuple(source for module in ("app", "baselineprofile", "benchmark")
+                       for source in (ROOT / module / "src").rglob("*.kt"))
 # Kotlin delegated-state property access invokes these imported operators
 # implicitly, so their names need not appear in a source file body.
 IMPLICIT_OPERATOR_IMPORTS = {"getValue", "setValue", "provideDelegate"}
@@ -19,7 +20,7 @@ IMPLICIT_OPERATOR_IMPORTS = {"getValue", "setValue", "provideDelegate"}
 class KotlinSourceHygieneTest(unittest.TestCase):
     def test_no_duplicate_kotlin_imports(self):
         duplicates = []
-        for source in KOTLIN_SOURCES.rglob("*.kt"):
+        for source in KOTLIN_SOURCES:
             imports = [line.strip() for line in source.read_text(encoding="utf-8").splitlines()
                        if line.startswith("import ")]
             seen = set()
@@ -31,7 +32,7 @@ class KotlinSourceHygieneTest(unittest.TestCase):
 
     def test_no_obviously_unused_explicit_kotlin_imports(self):
         unused = []
-        for source in KOTLIN_SOURCES.rglob("*.kt"):
+        for source in KOTLIN_SOURCES:
             lines = source.read_text(encoding="utf-8").splitlines()
             body = "\n".join(line for line in lines if not line.startswith("import "))
             for line in lines:

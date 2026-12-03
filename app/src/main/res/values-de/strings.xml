@@ -112,6 +112,7 @@
     <string name="language_german">Deutsch</string>
     <string name="language_italian">Italienisch</string>
     <string name="language_turkish">Türkisch</string>
+    <string name="language_russian">Russisch</string>
     <string name="language_system_short">SYS</string>
     <string name="language_french_short">FR</string>
     <string name="language_english_short">EN</string>
@@ -119,6 +120,7 @@
     <string name="language_german_short">DE</string>
     <string name="language_italian_short">IT</string>
     <string name="language_turkish_short">TR</string>
+    <string name="language_russian_short">RU</string>
 
     <string name="models_analysed_one">%d Modell analysiert</string>
     <string name="models_analysed_many">%d Modelle analysiert</string>
@@ -632,13 +634,13 @@ Daten</string>
     <string name="forecast_insight_detail_rain_fused_uncertainty">Ein Ereignis hebt sich ab, aber Intensität oder Zeitpunkt unterscheiden sich je nach Modell.</string>
     <string name="forecast_insight_detail_rain_thunderstorm_uncertain">Ein Gewitterrisiko hebt sich ab, der Zeitpunkt bleibt jedoch unsicher.</string>
     <string name="forecast_insight_title_temperature_frost">Frostgefahr</string>
-    <string name="forecast_insight_title_temperature_heat">Auffällige Hitze</string>
-    <string name="forecast_insight_title_temperature_extreme_heat">Sehr große Hitze</string>
+
+
     <string name="forecast_insight_title_temperature_uncertain">Unsichere Temperatur</string>
     <string name="forecast_insight_title_temperature_unusual_cooling">Ungewöhnliche Abkühlung</string>
     <string name="forecast_insight_title_temperature_unusual_warming">Ungewöhnliche Erwärmung</string>
     <string name="forecast_insight_detail_temperature_frost">Die Temperaturen könnten %1$s erreichen oder darunter fallen.</string>
-    <string name="forecast_insight_detail_temperature_heat">Ein auffälliger Hitzeschwellenwert könnte erreicht werden.</string>
+
     <string name="forecast_insight_detail_temperature_uncertain">Die Modellszenarien zeigen eine große Temperaturspanne.</string>
     <string name="forecast_insight_detail_temperature_unusual">Eine ungewöhnliche Änderung für diese Tageszeit.</string>
     <string name="forecast_insight_metric_precipitation">%1$s %2$s</string>
@@ -1266,4 +1268,73 @@ Daten</string>
     <string name="sunshine_source_total">Schätzung aus der Gesamtbewölkung (Anteil klaren Himmels).</string>
     <string name="sunshine_extrapolated">Bei einigen Modellen wird der Sonnenanteil der verfügbaren Stunden auf die Tageslichtdauer hochgerechnet.</string>
     <string name="home_manual_refresh_stale">Veraltete Vorhersagen aktualisieren</string>
+
+    <string name="vigilance_unsupported_location">Amtlicher Warndienst für diesen Ort nicht verfügbar</string>
+    <string name="vigilance_data_unavailable">Warndaten vorübergehend nicht verfügbar</string>
+    <string name="vigilance_incomplete_period">Warnungen decken nicht den gesamten angezeigten Zeitraum ab</string>
+    <string name="model_outside_estimated_coverage">Außerhalb des geschätzten Abdeckungsgebiets</string>
+    <string name="precipitation_peak_title">Maximaler Niederschlag in einer Stunde</string>
+    <string name="precipitation_peak_explanation">Maximum der verfügbaren Stundensummen (Regen und andere Niederschläge). Interpolation kann Spitzen glätten. Bei unvollständigen Tagen kann das Maximum unterschätzt werden.</string>
+    <string name="precipitation_peak_summary">Median: %1$s · Spanne: %2$s – %3$s</string>
+    <string name="precipitation_peak_coverage">Modelle mit Daten: %1$d · vollständige Tage: %2$d</string>
+    <string name="precipitation_peak_window">Zeitraum der höchsten Spitze: %1$s – %2$s</string>
+    <string name="vigilance_loading_lot1">Amtliche Warnungen werden geladen…</string>
+    <string name="vigilance_timing_unavailable_lot1">Warnung gemeldet, Zeitangaben nicht verfügbar</string>
+    <string name="model_discontinued_lot1">Quelle bei Open-Meteo eingestellt (BOM ACCESS)</string>
+
+    <!-- Issue #60, lot 2: climate and convection -->
+    <string name="local_thermal_title">Lokale Temperaturabweichungen</string>
+    <string name="local_thermal_unavailable">Klimareferenz oder Tagesvorhersage nicht verfügbar.</string>
+    <string name="local_thermal_max">Maximum</string>
+    <string name="local_thermal_min">Minimum</string>
+    <string name="local_thermal_much_cooler">Deutlich kühler</string>
+    <string name="local_thermal_cooler">Kühler</string>
+    <string name="local_thermal_near">Nahe der Referenz</string>
+    <string name="local_thermal_warmer">Wärmer</string>
+    <string name="local_thermal_much_warmer">Deutlich wärmer</string>
+
+    <string name="local_thermal_explanation">Differenz zwischen Modellmedian und ERA5-Mittel desselben Kalendertages über etwa 10 Jahre. Richtwerte bei ±3 und ±5 °C, keine Perzentile oder Gesundheitshinweise.</string>
+    <string name="local_thermal_warm_insight">Wärme über der lokalen Referenz</string>
+    <string name="local_thermal_warm_insight_detail">Die Temperatur liegt deutlich über dem üblichen Tagesmaximum. Dies ist keine Gesundheitswarnung.</string>
+    <string name="convective_title">CAPE und Gewitterpotenzial</string>
+    <string name="convective_cape_unavailable">CAPE für die angezeigten Vorhersagezeiten nicht verfügbar.</string>
+    <string name="convective_cape_peak">Spitze des verfügbaren Medians: %1$s J/kg (%2$s–%3$s) um %4$s</string>
+    <string name="convective_cape_coverage">CAPE: %1$d/%2$d Modelle zu dieser Zeit · %3$d Termine mit CAPE</string>
+    <string name="convective_signal_thunder">Gewitter-Wettercodes vorhergesagt</string>
+    <string name="convective_signal_wet">Instabilität und Niederschlag vorhergesagt</string>
+    <string name="convective_signal_unstable">Instabilität; kein weiteres Signal belegt</string>
+    <string name="convective_signal_none">Kein erhöhtes Signal in den verfügbaren Daten; Gewitter bleiben möglich.</string>
+    <string name="convective_signal_counts">CAPE ≥ 1000: %1$d/%2$d · Niederschlag bei instabilen Modellen mit Daten: %3$d/%6$d · Gewittercodes: %4$d/%5$d</string>
+    <string name="convective_explanation">CAPE misst potenzielle Energie (J/kg). Die Schwelle 1000 ist ein Richtwert; Niederschlag der folgenden Stunde stammt aus demselben Modell. Keine Gewitterwahrscheinlichkeit, Intensitätsangabe oder amtliche Warnung.</string>
+    <string name="adaptation_reference_zero">0 = lokale Klimareferenz</string>
+    <string name="adaptation_median">Median der Spitzen</string>
+    <string name="adaptation_range_count">Spanne %1$s – %2$s · %3$d Modelle</string>
+    <string name="adaptation_hourly_rain_max">Höchster Modellwert für diese Stunde</string>
+    <string name="adaptation_hourly_rain_explanation">Höchste verfügbare Stundensumme der Modelle. Keine momentane Spitze; interpolierte Daten können Intensitäten glätten.</string>
+    <string name="adaptation_rain_daily">1h-Spitze Med.</string>
+    <string name="adaptation_rain_hourly">1h-Spitze Max.</string>
+    <string name="adaptation_cape_daily">CAPE-Spitze</string>
+    <string name="adaptation_cape_hourly">CAPE</string>
+    <string name="adaptation_cape_peak_median">Maximum des Medians</string>
+    <string name="adaptation_cape_chart_legend">J/kg · Linie: Median; Balken: Min–Max</string>
+
+    <string name="adaptation_partial_day">Einige Modelle decken nur einen Teil des Tages ab.</string>
+    <string name="local_thermal_reference_label">Lokale Referenz</string>
+    <string name="local_thermal_forecast_label">Vorhersagemedian</string>
+    <string name="convective_current_cape">Aktueller CAPE</string>
+    <string name="convective_summary_expanded">Ausgeklappt</string>
+    <string name="convective_summary_collapsed">Eingeklappt</string>
+    <string name="adaptation_rain_peak_value">Spitze %1$s</string>
+    <string name="home_scenario_details">Szenariodetails</string>
+    <string name="home_scenario_wet_windows">Möglicher Niederschlag: %1$s</string>
+    <string name="home_scenario_gust_rising">Böen nehmen zu ab %1$s</string>
+    <string name="home_scenario_gust_easing">Böen lassen nach ab %1$s</string>
+    <string name="home_scenario_support_explain">Gewichtete Unterstützung · %1$d/%2$d Familien. Keine Wahrscheinlichkeit.</string>
+    <string name="home_scenario_by_model">Zeitfenster je Modell</string>
+    <string name="home_scenario_window_guide">1 Zelle = 1 Std. · 12-Std.-Summe (— bei Lücken).</string>
+    <string name="home_scenario_wet">Niederschl.</string>
+    <string name="home_scenario_dry">Trocken</string>
+    <string name="home_scenario_unknown">Unbekannt</string>
+    <string name="home_scenario_hourly_ranges">Stündliche Spannen</string>
+    <string name="home_scenario_hourly_guide">Strich: Min–Max · Punkt: Median. —: fehlend. Verhältnis: verfügbare Modelle. Niederschlag und Böen: Intervall; Temperatur und Wolken: Beginn.</string>
 </resources>

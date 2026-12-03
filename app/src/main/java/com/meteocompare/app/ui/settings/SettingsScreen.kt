@@ -28,6 +28,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -797,6 +799,11 @@ private fun CompactModelRow(
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold
             )
+            if (model == WeatherModel.BOM_ACCESS) {
+                Text(stringResource(R.string.model_discontinued_lot1),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             Spacer(Modifier.height(2.dp))
             Text(
                 text = stringResource(
@@ -1083,49 +1090,51 @@ private fun LanguageSelector(
     selected: LanguagePreference,
     onSelect: (LanguagePreference) -> Unit
 ) {
-    val options = listOf(
-        LanguagePreference.SYSTEM,
-        LanguagePreference.FRENCH,
-        LanguagePreference.ENGLISH,
-        LanguagePreference.SPANISH,
-        LanguagePreference.GERMAN,
-        LanguagePreference.ITALIAN,
-        LanguagePreference.TURKISH
-    )
-    ModernSlidingSelector(
-        options = options,
-        selected = selected,
-        onSelected = onSelect,
-        label = { pref ->
-            stringResource(
-                when (pref) {
-                    LanguagePreference.SYSTEM -> R.string.language_system_short
-                    LanguagePreference.FRENCH -> R.string.language_french_short
-                    LanguagePreference.ENGLISH -> R.string.language_english_short
-                    LanguagePreference.SPANISH -> R.string.language_spanish_short
-                    LanguagePreference.GERMAN -> R.string.language_german_short
-                    LanguagePreference.ITALIAN -> R.string.language_italian_short
-                    LanguagePreference.TURKISH -> R.string.language_turkish_short
-                }
-            )
-        },
-        accent = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.fillMaxWidth(),
-        itemModifier = { pref -> Modifier.testTag("$TAG_SETTINGS_LANGUAGE${pref.name}") },
-        accessibilityLabel = { pref ->
-            stringResource(
-                when (pref) {
-                    LanguagePreference.SYSTEM -> R.string.language_system
-                    LanguagePreference.FRENCH -> R.string.language_french
-                    LanguagePreference.ENGLISH -> R.string.language_english
-                    LanguagePreference.SPANISH -> R.string.language_spanish
-                    LanguagePreference.GERMAN -> R.string.language_german
-                    LanguagePreference.ITALIAN -> R.string.language_italian
-                    LanguagePreference.TURKISH -> R.string.language_turkish
-                }
-            )
+    val options = LanguagePreference.entries
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Keep compact labels and touch targets readable on phones.
+        val rows = if (maxWidth >= 64.dp * options.size) listOf(options) else options.chunked(4)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            rows.forEach { row ->
+                ModernSlidingSelector(
+                    options = row,
+                    selected = selected,
+                    onSelected = onSelect,
+                    label = { pref ->
+                        stringResource(
+                            when (pref) {
+                                LanguagePreference.SYSTEM -> R.string.language_system_short
+                                LanguagePreference.FRENCH -> R.string.language_french_short
+                                LanguagePreference.ENGLISH -> R.string.language_english_short
+                                LanguagePreference.SPANISH -> R.string.language_spanish_short
+                                LanguagePreference.GERMAN -> R.string.language_german_short
+                                LanguagePreference.ITALIAN -> R.string.language_italian_short
+                                LanguagePreference.TURKISH -> R.string.language_turkish_short
+                                LanguagePreference.RUSSIAN -> R.string.language_russian_short
+                            }
+                        )
+                    },
+                    accent = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.fillMaxWidth(),
+                    itemModifier = { pref -> Modifier.testTag("$TAG_SETTINGS_LANGUAGE${pref.name}") },
+                    accessibilityLabel = { pref ->
+                        stringResource(
+                            when (pref) {
+                                LanguagePreference.SYSTEM -> R.string.language_system
+                                LanguagePreference.FRENCH -> R.string.language_french
+                                LanguagePreference.ENGLISH -> R.string.language_english
+                                LanguagePreference.SPANISH -> R.string.language_spanish
+                                LanguagePreference.GERMAN -> R.string.language_german
+                                LanguagePreference.ITALIAN -> R.string.language_italian
+                                LanguagePreference.TURKISH -> R.string.language_turkish
+                                LanguagePreference.RUSSIAN -> R.string.language_russian
+                            }
+                        )
+                    }
+                )
+            }
         }
-    )
+    }
 }
 
 @Composable

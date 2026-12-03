@@ -122,4 +122,33 @@ class CloudLayersTimelineTest {
         assertFalse(result.last().hasCloudData)
         assertNull(result.last().high)
     }
+
+    @Test fun `equal completeness retains first row in ordered and irregular caches`() {
+        val original = modelSeries(WeatherModel.GFS)
+        val end = start.plusSeconds(3600)
+        val hourly = original.hourly.copy(
+            timestamps = listOf(start, start, end, end),
+            cloudCover = listOf(70, 90, 20, 40),
+            cloudCoverLow = listOf(5, 6, 7, 8),
+            cloudCoverMid = emptyList(), cloudCoverHigh = emptyList(),
+            sunshineDuration = listOf(null, null, 600.0, 1200.0),
+            directNormalIrradiance = listOf(null, null, 200.0, 300.0)
+        )
+        val irregular = hourly.copy(
+            timestamps = listOf(start, end, start, end),
+            cloudCover = listOf(70, 20, 90, 40),
+            cloudCoverLow = listOf(5, 7, 6, 8),
+            sunshineDuration = listOf(null, 600.0, null, 1200.0),
+            directNormalIrradiance = listOf(null, 200.0, null, 300.0)
+        )
+        for (snapshot in listOf(hourly, irregular)) {
+            val forecast = CityForecast(city, mapOf(WeatherModel.GFS to original.copy(hourly = snapshot)))
+            val row = buildCloudLayersTimeline(forecast, start, 1).single().readings.single()
+            assertEquals(70, row.total)
+            assertEquals(5, row.low)
+            assertEquals(10, row.sunshineMinutes)
+            assertEquals(200, row.directNormalWm2)
+        }
+    }
+
 }

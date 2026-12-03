@@ -1,0 +1,1 @@
+#60: clearer model coverage and unavailable official warnings. Local temperature anomalies, CAPE and peak hourly precipitation with charts and details. #67: more precise 12-hour scenarios, rain windows, gust trends and visual details. Russian translation, fixes and expanded regression tests.

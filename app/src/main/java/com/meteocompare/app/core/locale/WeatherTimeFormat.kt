@@ -42,12 +42,12 @@ object WeatherTimeFormat {
     /** Compact labels for hourly forecasts, timelines, charts and widgets. */
     fun hour(locale: Locale, preference: ClockFormatPreference = ClockFormatPreference.AUTO): DateTimeFormatter = if (usesTwelveHourClock(locale, preference)) {
         twelveHour(locale)
-    } else DateTimeFormatter.ofPattern("H'h'", locale)
+    } else DateTimeFormatter.ofPattern(if (locale.language == "ru") "H' ч'" else "H'h'", locale)
 
     /** Hour headings that historically pad 00–09 in 24-hour locales. */
     fun hourPadded(locale: Locale, preference: ClockFormatPreference = ClockFormatPreference.AUTO): DateTimeFormatter = if (usesTwelveHourClock(locale, preference)) {
         twelveHour(locale)
-    } else DateTimeFormatter.ofPattern("HH'h'", locale)
+    } else DateTimeFormatter.ofPattern(if (locale.language == "ru") "HH' ч'" else "HH'h'", locale)
 
     /** Exact clock time for sunrise/sunset, radar, tides and notifications. */
     fun clock(locale: Locale, preference: ClockFormatPreference = ClockFormatPreference.AUTO): DateTimeFormatter = if (usesTwelveHourClock(locale, preference)) {

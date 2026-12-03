@@ -1,6 +1,9 @@
 package com.meteocompare.app.ui.graphicview
 
 import com.meteocompare.app.core.util.windCardinal
+import com.meteocompare.app.domain.model.City
+import com.meteocompare.app.domain.model.OfficialVigilanceStatus
+import com.meteocompare.app.domain.model.officialVigilanceStatus
 
 import com.meteocompare.app.core.locale.LocalClockFormatPreference
 import com.meteocompare.app.core.locale.WeatherTimeFormat
@@ -368,12 +371,20 @@ internal fun GraphicForecastContent(
             onShowAgreementChange = { showAgreement = it }
         )
 
+        if (state.vigilance?.isStale == true && state.vigilance.activeAlerts.isNotEmpty()) {
+            Text(stringResource(R.string.vigilance_cached_warning),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        }
         GraphicChartPanel(
             point = selectedPoint,
             models = selectedModels,
             points = state.points,
             renderData = renderData,
             vigilance = state.vigilance,
+            city = state.city,
+            vigilanceLoading = state.vigilanceLoading,
             zone = zone,
             locale = locale,
             selectedIndex = selectedIndex,
@@ -396,6 +407,8 @@ private fun GraphicChartPanel(
     points: List<SimplifiedTimelinePoint>,
     renderData: GraphicRenderData,
     vigilance: VigilanceForecast?,
+    city: City,
+    vigilanceLoading: Boolean,
     zone: ZoneId,
     locale: Locale,
     selectedIndex: Int,
@@ -549,6 +562,8 @@ private fun GraphicChartPanel(
                     )
                     GraphicVigilanceLane(
                         vigilance = vigilance,
+                        city = city,
+                        loading = vigilanceLoading,
                         points = points,
                         modifier = Modifier.width(chartWidth).height(VigilanceLaneHeight)
                     )
@@ -2238,20 +2253,25 @@ internal fun graphicDaySpans(dates: List<LocalDate?>): List<GraphicDaySpan> {
 }
 
 @Composable
-private fun GraphicVigilanceLane(
+internal fun GraphicVigilanceLane(
     vigilance: VigilanceForecast?,
+    city: City,
     points: List<SimplifiedTimelinePoint>,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    loading: Boolean = false
 ) {
     val start = points.firstOrNull()?.instant
     val end = points.lastOrNull()?.instant?.plusSeconds(3_600)
-    val alerts = remember(vigilance, start, end) {
-        if (start == null || end == null) emptyList()
+    val status = remember(city, vigilance, start, end, loading) {
+        officialVigilanceStatus(city, vigilance, start, end, loading)
+    }
+    val alerts = remember(city, vigilance, start, end) {
+        if (!city.isFrenchLocation || start == null || end == null) emptyList()
         else vigilance?.activeAlerts.orEmpty().mapNotNull { alert ->
             val intervals = alert.intervals.filter { interval ->
                 val begin = interval.begin ?: return@filter false
                 val finish = interval.end ?: return@filter false
-                begin < end && finish > start
+                begin < finish && begin < end && finish > start
             }
             if (intervals.isEmpty()) null else alert to intervals
         }.take(3)
@@ -2268,10 +2288,20 @@ private fun GraphicVigilanceLane(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("✓", color = Color(0xFF43A047), fontWeight = FontWeight.Bold)
+                val allClear = status == OfficialVigilanceStatus.NO_ALERT
+                Text(if (allClear) "✓" else "ⓘ", color = if (allClear) Color(0xFF43A047)
+                    else MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    stringResource(R.string.graphic_view_no_vigilance),
+                    stringResource(when (status) {
+                        OfficialVigilanceStatus.NO_ALERT -> R.string.graphic_view_no_vigilance
+                        OfficialVigilanceStatus.UNSUPPORTED_LOCATION -> R.string.vigilance_unsupported_location
+                        OfficialVigilanceStatus.LOADING -> R.string.vigilance_loading_lot1
+                        OfficialVigilanceStatus.UNAVAILABLE -> R.string.vigilance_data_unavailable
+                        OfficialVigilanceStatus.STALE -> R.string.vigilance_cached_warning
+                        OfficialVigilanceStatus.INCOMPLETE_PERIOD -> R.string.vigilance_incomplete_period
+                        OfficialVigilanceStatus.ALERT -> R.string.vigilance_timing_unavailable_lot1
+                    }),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

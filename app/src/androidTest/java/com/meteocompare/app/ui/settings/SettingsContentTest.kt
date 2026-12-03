@@ -146,7 +146,7 @@ class SettingsContentTest {
     }
 
     @Test
-    fun spanish_german_italian_and_turkish_language_options_are_reachable() {
+    fun spanish_german_italian_turkish_and_russian_language_options_are_reachable() {
         var language: LanguagePreference? = null
         content(onLanguage = { language = it })
 
@@ -154,7 +154,8 @@ class SettingsContentTest {
             LanguagePreference.SPANISH,
             LanguagePreference.GERMAN,
             LanguagePreference.ITALIAN,
-            LanguagePreference.TURKISH
+            LanguagePreference.TURKISH,
+            LanguagePreference.RUSSIAN
         ).forEach { preference ->
             val tag = "$TAG_SETTINGS_LANGUAGE${preference.name}"
             scrollTo(tag)

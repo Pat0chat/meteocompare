@@ -60,7 +60,7 @@ internal fun <T> ModernSlidingSelector(
 ) {
     if (options.isEmpty()) return
 
-    val selectedIndex = options.indexOf(selected).coerceAtLeast(0)
+    val selectedIndex = options.indexOf(selected)
     val scheme = MaterialTheme.colorScheme
     val outerShape = RoundedCornerShape(14.dp)
     val indicatorShape = RoundedCornerShape(11.dp)
@@ -80,11 +80,11 @@ internal fun <T> ModernSlidingSelector(
         ) {
             val itemWidth = maxWidth / options.size.toFloat()
             val indicatorOffset by animateDpAsState(
-                targetValue = itemWidth * selectedIndex.toFloat(),
+                targetValue = itemWidth * selectedIndex.coerceAtLeast(0).toFloat(),
                 animationSpec = tween(durationMillis = SELECTOR_ANIMATION_MS)
             )
 
-            Box(
+            if (selectedIndex >= 0) Box(
                 modifier = Modifier
                     .offset { IntOffset(indicatorOffset.roundToPx(), 0) }
                     .width(itemWidth)

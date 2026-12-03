@@ -1,6 +1,8 @@
 package com.meteocompare.app.ui.citydetail
 
 import com.meteocompare.app.domain.model.WeatherCondition
+import com.meteocompare.app.domain.model.DayNormals
+import com.meteocompare.app.domain.util.warmAnomalyAboveDailyMax
 import java.time.Duration
 import java.time.ZoneId
 import kotlin.math.abs
@@ -91,7 +93,9 @@ internal data class ForecastInsight(
     /** Causes explicites lorsqu'un message synthétise un désaccord. */
     val divergenceReasons: Set<DivergenceReason> = point?.divergenceReasons.orEmpty(),
     /** Événement structuré à l'origine du message. */
-    val event: ForecastEvent? = null
+    val event: ForecastEvent? = null,
+    /** Difference above the typical local daily maximum; not a health warning. */
+    val localHeatAnomalyC: Double? = null
 ) {
     val isPersistent: Boolean
         get() = eventPointCount >= 2 && point != null && endPoint != null &&
@@ -109,17 +113,25 @@ internal data class ForecastInsight(
  * intenses, puis la sélection garantit qu'un signal important plus lointain
  * n'est pas évincé par une évolution mineure plus proche.
  */
-internal fun detectForecastEvents(overview: OverviewTimeline): List<ForecastEvent> {
+internal fun detectForecastEvents(
+    overview: OverviewTimeline,
+    normals: Map<Int, DayNormals>? = null
+): List<ForecastEvent> {
     val points = overview.analysisPoints.sortedBy(::insightSortKey)
     if (points.isEmpty()) return emptyList()
 
     val candidateInsights = buildCandidateInsights(overview)
+        .map { insight ->
+            if (insight.kind == ForecastInsightKind.TEMPERATURE_CHANGE) {
+                insight.copy(localHeatAnomalyC = localWarmAnomaly(insight.point, overview, normals))
+            } else insight
+        }
         .filter(::isEditoriallyUsefulInsight)
     val specific = candidateInsights.filterNot { it.kind == ForecastInsightKind.DISAGREEMENT }
         .map { insight -> enrichEventEvidence(forecastEventFromInsight(insight), points) }
         .toMutableList()
     if (specific.none { it.kind == ForecastEventKind.TEMPERATURE }) {
-        buildTemperatureThresholdEvent(points)?.let(specific::add)
+        buildTemperatureThresholdEvent(points, overview, normals)?.let(specific::add)
     }
     val disagreements = candidateInsights.filter { it.kind == ForecastInsightKind.DISAGREEMENT }
 
@@ -152,8 +164,8 @@ internal fun detectForecastEvents(overview: OverviewTimeline): List<ForecastEven
         )
 }
 
-internal fun buildForecastInsights(overview: OverviewTimeline): List<ForecastInsight> =
-    buildForecastInsights(detectForecastEvents(overview))
+internal fun buildForecastInsights(overview: OverviewTimeline, normals: Map<Int, DayNormals>? = null): List<ForecastInsight> =
+    buildForecastInsights(detectForecastEvents(overview, normals))
 
 internal fun buildForecastInsights(events: List<ForecastEvent>): List<ForecastInsight> =
     selectMostRelevantEvents(events).map { event ->
@@ -235,8 +247,18 @@ private fun selectMostRelevantEvents(events: List<ForecastEvent>): List<Forecast
         .sortedBy { insightSortKey(it.startPoint) }
 }
 
+private fun localWarmAnomaly(point: SimplifiedTimelinePoint?, overview: OverviewTimeline, normals: Map<Int, DayNormals>?): Double? {
+    point ?: return null
+    val zone = runCatching { ZoneId.of(overview.timezone ?: "UTC") }.getOrNull() ?: return null
+    val date = point.date ?: point.instant?.atZone(zone)?.toLocalDate() ?: return null
+    return warmAnomalyAboveDailyMax(date, point.temperatureC ?: point.tempMaxC, normals)
+        ?.takeIf { it >= 5.0 }
+}
+
 private fun buildTemperatureThresholdEvent(
-    points: List<SimplifiedTimelinePoint>
+    points: List<SimplifiedTimelinePoint>,
+    overview: OverviewTimeline,
+    normals: Map<Int, DayNormals>?
 ): ForecastEvent? {
     val temperaturePoints = points.filter {
         it.temperatureModelCount >= 2 && (it.temperatureC ?: it.tempMaxC) != null
@@ -245,15 +267,14 @@ private fun buildTemperatureThresholdEvent(
         val start = before.temperatureC ?: before.tempMaxC ?: return@firstOrNull false
         val target = after.temperatureC ?: after.tempMaxC ?: return@firstOrNull false
         (start > 0.0 && target <= 0.0) ||
-            (start < 30.0 && target >= 30.0) ||
-            target <= -3.0 || target >= 35.0
+            target <= -3.0 || localWarmAnomaly(after, overview, normals) != null
     } ?: return null
     val (reference, targetPoint) = pair
     val referenceTemperature = reference.temperatureC ?: reference.tempMaxC ?: return null
     val targetTemperature = targetPoint.temperatureC ?: targetPoint.tempMaxC ?: return null
     val referenceValue = referenceTemperature.roundToInt()
     val targetValue = targetTemperature.roundToInt()
-    val level = if (targetValue <= -3 || targetValue >= 35) {
+    val level = if (targetTemperature <= -3.0) {
         ForecastInsightLevel.ALERT
     } else {
         ForecastInsightLevel.WATCH
@@ -267,7 +288,8 @@ private fun buildTemperatureThresholdEvent(
         referenceValue = referenceValue,
         targetValue = targetValue,
         value = targetValue - referenceValue,
-        divergenceReasons = targetPoint.divergenceReasons
+        divergenceReasons = targetPoint.divergenceReasons,
+        localHeatAnomalyC = localWarmAnomaly(targetPoint, overview, normals)
     )
     return forecastEventFromInsight(source)
 }
@@ -277,7 +299,7 @@ private fun isEditoriallyUsefulInsight(insight: ForecastInsight): Boolean {
     val start = insight.referenceValue ?: return false
     val target = insight.targetValue ?: return false
     val crossesFreeze = (start > 0 && target <= 0) || target <= -3
-    val crossesHeat = (start < 30 && target >= 30) || target >= 35
+    val crossesHeat = insight.localHeatAnomalyC != null
     val hasTemperatureUncertainty = DivergenceReason.TEMPERATURE in insight.divergenceReasons
     val unusualShift = insight.level == ForecastInsightLevel.WATCH && abs(target - start) >= 7
     return crossesFreeze || crossesHeat || hasTemperatureUncertainty || unusualShift
