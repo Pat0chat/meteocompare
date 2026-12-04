@@ -63,6 +63,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -84,6 +85,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.meteocompare.app.R
 import com.meteocompare.app.ui.components.CollapsibleSectionHeader
@@ -94,6 +96,8 @@ import com.meteocompare.app.ui.components.temperatureHeatmapColor
 import com.meteocompare.app.ui.theme.confidenceColor
 import com.meteocompare.app.ui.theme.precipitationMetricAccent
 import com.meteocompare.app.ui.theme.windMetricAccent
+import com.meteocompare.app.domain.util.DailyThermalAnomalies
+import java.time.LocalDate
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -124,6 +128,8 @@ internal fun SimplifiedTimelineCard(
     onShowDailyRangesChange: ((Boolean) -> Unit)? = null,
     now: Instant = Instant.now(),
     expanded: Boolean = true,
+    thermalAnomalies: Map<LocalDate, DailyThermalAnomalies> = emptyMap(),
+    thermalRanges: Map<LocalDate, DailyThermalRanges> = emptyMap(),
     onExpandedChange: (Boolean) -> Unit = {}
 ) {
     if (points.isEmpty()) return
@@ -137,16 +143,28 @@ internal fun SimplifiedTimelineCard(
     val dayFormatter = remember(locale) { DateTimeFormatter.ofPattern("EEE d", locale) }
     val precipitationAccent = precipitationMetricAccent()
     val windAccent = windMetricAccent()
+    val eventSlots = remember(points, events, layout) {
+        if (layout == TimelineLayout.COLUMNS) assignTimelineEvents(points, events) else emptyList()
+    }
     val showRainPeak = remember(points) { points.any { it.precipitationPeak != null } }
     val showCape = remember(points) { points.any { it.convectivePotential != null } }
+    val showThermal = remember(points, mode, thermalAnomalies) {
+        mode == DisplayMode.DAILY && points.any { it.date?.let(thermalAnomalies::get) != null }
+    }
     val listState = rememberLazyListState()
     val chronoScrollState = rememberScrollState()
     val snapFlingBehavior = rememberSnapFlingBehavior(listState)
     val density = LocalDensity.current
+    val thermalWidth = if (showThermal) rememberTimelineThermalReadingWidth(
+        points, thermalAnomalies, thermalRanges, LocalWeatherUnits.current, showDailyRanges,
+        alignWithColumnMetrics = layout == TimelineLayout.COLUMNS
+    ) else 0.dp
+    val columnWidth = timelineColumnWidth(mode, showDailyRanges, showThermal, density.fontScale, thermalWidth)
+    val chronoWidth = chronoPointWidth(mode, showDailyRanges, showThermal, density.fontScale, thermalWidth)
     var highlightedKey by remember { mutableStateOf<String?>(null) }
     var showConvergenceInfo by remember { mutableStateOf(false) }
 
-    LaunchedEffect(focusRequestId, focusPoint, points, layout, mode, showDailyRanges, expanded) {
+    LaunchedEffect(focusRequestId, focusPoint, points, layout, mode, showDailyRanges, expanded, showThermal, density.fontScale, chronoWidth) {
         if (!expanded || focusRequestId <= 0 || focusPoint == null) return@LaunchedEffect
         val index = nearestTimelineDisplayIndex(points, focusPoint)
         if (index < 0) return@LaunchedEffect
@@ -157,7 +175,7 @@ internal fun SimplifiedTimelineCard(
                 val target = with(density) {
                     chronoFocusScrollOffset(
                         index = index,
-                        pointWidthPx = chronoPointWidth(mode, showDailyRanges).roundToPx()
+                        pointWidthPx = chronoWidth.roundToPx()
                     )
                 }
                 chronoScrollState.animateScrollTo(target)
@@ -257,11 +275,11 @@ internal fun SimplifiedTimelineCard(
                                 today = today,
                                 currentHour = currentHour
                             )
-                            val slotEvents = eventsAssignedToPoint(
-                                point = point,
-                                displayPoints = points,
-                                events = events
-                            )
+                            val slotEvents = eventSlots[index]
+                            val pointKey = timelinePointKey(point)
+                            val focused by remember(pointKey) {
+                                derivedStateOf { highlightedKey == pointKey }
+                            }
                             TimelinePointColumn(
                                 point = point,
                                 mode = mode,
@@ -272,11 +290,15 @@ internal fun SimplifiedTimelineCard(
                                 windAccent = windAccent,
                                 isFirst = index == 0,
                                 isLast = index == points.lastIndex,
-                                isFocused = highlightedKey == timelinePointKey(point),
+                                isFocused = focused,
                                 showDailyRanges = showDailyRanges,
                                 zone = zone,
                                 showRainPeak = showRainPeak,
                                 showCape = showCape,
+                                showThermal = showThermal,
+                                columnWidth = columnWidth,
+                                thermalAnomalies = point.date?.let(thermalAnomalies::get),
+                                thermalRanges = point.date?.let(thermalRanges::get),
                                 onConvergenceClick = { showConvergenceInfo = true }
                             )
                         }
@@ -290,6 +312,9 @@ internal fun SimplifiedTimelineCard(
                         scrollState = chronoScrollState,
                         highlightedKey = highlightedKey,
                         showDailyRanges = showDailyRanges,
+                        thermalAnomalies = thermalAnomalies,
+                        thermalRanges = thermalRanges,
+                        thermalReadingWidth = thermalWidth,
                         onConvergenceClick = { showConvergenceInfo = true }
                     )
                 }
@@ -602,17 +627,6 @@ private fun eventMarkerIcon(event: ForecastEvent) = when (event.kind) {
     ForecastEventKind.STABLE -> Icons.Outlined.CheckCircle
 }
 
-private fun eventsAssignedToPoint(
-    point: SimplifiedTimelinePoint,
-    displayPoints: List<SimplifiedTimelinePoint>,
-    events: List<ForecastEvent>
-): List<ForecastEvent> = events.filter { event ->
-    val nearest = displayPoints.minByOrNull { candidate ->
-        timelineDistance(candidate, event.peakPoint)
-    }
-    nearest != null && sameTimelinePoint(nearest, point) && event.kind != ForecastEventKind.STABLE
-}
-
 internal fun nearestTimelineDisplayIndex(
     points: List<SimplifiedTimelinePoint>,
     target: SimplifiedTimelinePoint
@@ -621,17 +635,6 @@ internal fun nearestTimelineDisplayIndex(
 /** Conserve une échéance de contexte avant le point ciblé dans la vue frise. */
 internal fun chronoFocusScrollOffset(index: Int, pointWidthPx: Int): Int =
     (index - 1).coerceAtLeast(0) * pointWidthPx.coerceAtLeast(0)
-
-private fun timelineDistance(
-    first: SimplifiedTimelinePoint,
-    second: SimplifiedTimelinePoint
-): Long = when {
-    first.instant != null && second.instant != null ->
-        kotlin.math.abs(first.instant.toEpochMilli() - second.instant.toEpochMilli())
-    first.date != null && second.date != null ->
-        kotlin.math.abs(first.date.toEpochDay() - second.date.toEpochDay()) * 86_400_000L
-    else -> Long.MAX_VALUE
-}
 
 private data class TimelineLabels(
     val timeLabel: String,
@@ -651,32 +654,39 @@ private fun timelineLabels(
     today: java.time.LocalDate,
     currentHour: Instant
 ): TimelineLabels {
-    if (mode == DisplayMode.DAILY) {
-        val date = point.date
-        val label = when {
-            date == null -> "—"
-            date == today -> stringResource(R.string.timeline_today)
-            date == today.plusDays(1) -> stringResource(R.string.timeline_tomorrow)
-            else -> date.format(dayFormatter).replaceFirstChar { it.uppercase() }
+    val todayLabel = stringResource(R.string.timeline_today)
+    val tomorrowLabel = stringResource(R.string.timeline_tomorrow)
+    val nowLabel = stringResource(R.string.timeline_now)
+    val previousInstant = points.getOrNull(index - 1)?.instant
+    return remember(point.instant, point.date, previousInstant, mode, zone, hourFormatter, dayFormatter,
+        today, currentHour, todayLabel, tomorrowLabel, nowLabel) {
+        if (mode == DisplayMode.DAILY) {
+            val date = point.date
+            val label = when {
+                date == null -> "—"
+                date == today -> todayLabel
+                date == today.plusDays(1) -> tomorrowLabel
+                else -> date.format(dayFormatter).replaceFirstChar { it.uppercase() }
+            }
+            return@remember TimelineLabels(label, null)
         }
-        return TimelineLabels(label, null)
-    }
 
-    val zoned = point.instant?.atZone(zone)
-    val currentDate = zoned?.toLocalDate()
-    val previousDate = points.getOrNull(index - 1)?.instant?.atZone(zone)?.toLocalDate()
-    val dayLabel = when {
-        currentDate == null || currentDate == previousDate || currentDate == today -> null
-        currentDate == today.plusDays(1) -> stringResource(R.string.timeline_tomorrow)
-        else -> currentDate.format(dayFormatter).replaceFirstChar { it.uppercase() }
+        val zoned = point.instant?.atZone(zone)
+        val currentDate = zoned?.toLocalDate()
+        val previousDate = previousInstant?.atZone(zone)?.toLocalDate()
+        val dayLabel = when {
+            currentDate == null || currentDate == previousDate || currentDate == today -> null
+            currentDate == today.plusDays(1) -> tomorrowLabel
+            else -> currentDate.format(dayFormatter).replaceFirstChar { it.uppercase() }
+        }
+        val contextLabel = dayLabel
+        val timeLabel = when {
+            point.instant == currentHour -> nowLabel
+            zoned != null -> zoned.format(hourFormatter)
+            else -> "—"
+        }
+        TimelineLabels(timeLabel, contextLabel)
     }
-    val contextLabel = dayLabel
-    val timeLabel = when {
-        point.instant == currentHour -> stringResource(R.string.timeline_now)
-        zoned != null -> zoned.format(hourFormatter)
-        else -> "—"
-    }
-    return TimelineLabels(timeLabel, contextLabel)
 }
 
 @Composable
@@ -695,6 +705,10 @@ private fun TimelinePointColumn(
     zone: ZoneId,
     showRainPeak: Boolean,
     showCape: Boolean,
+    showThermal: Boolean,
+    columnWidth: Dp,
+    thermalAnomalies: DailyThermalAnomalies?,
+    thermalRanges: DailyThermalRanges?,
     onConvergenceClick: (() -> Unit)? = null,
     units: WeatherUnits = LocalWeatherUnits.current
 ) {
@@ -725,7 +739,7 @@ private fun TimelinePointColumn(
 
     Column(
         modifier = Modifier
-            .width(timelineColumnWidth(mode, showDailyRanges))
+            .width(columnWidth)
             .then(focusModifier)
             .drawBehind {
                 if (!isLast) {
@@ -860,6 +874,11 @@ private fun TimelinePointColumn(
                     }
                 }
             }
+        }
+
+        if (showThermal) {
+            TimelineThermalCell(thermalAnomalies, units, "columns_daily_thermal", showDailyRanges, thermalRanges,
+                alignWithColumnMetrics = true)
         }
 
         PrecipitationHeatIndicator(
@@ -1332,12 +1351,12 @@ internal fun TimelineMetric(
     }
     Row(
         modifier = modifier.fillMaxWidth().heightIn(min = 19.dp)
-            .padding(start = 7.dp, end = 5.dp).then(semanticModifier),
+            .padding(start = 7.dp, end = timelineMetricReadingEnd).then(semanticModifier),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // Fixed narrow icon rail; labels (including wrapped spreads) start at
         // one common baseline, rather than drifting across the column.
-        Box(Modifier.width(15.dp), contentAlignment = Alignment.CenterStart) {
+        Box(Modifier.width(timelineMetricReadingStart - 7.dp), contentAlignment = Alignment.CenterStart) {
             Icon(icon, contentDescription = null, tint = tint,
                 modifier = Modifier.size(12.dp)
                     .then(iconTag?.let { Modifier.testTag(it) } ?: Modifier))
@@ -1396,7 +1415,10 @@ private fun TimelineSupportingText(
 }
 
 // Shared reading inset for iconless rows: 7 dp start padding + 15 dp icon rail.
-private fun Modifier.timelineMetricReadingInset(): Modifier = padding(start = 22.dp, end = 5.dp)
+internal val timelineMetricReadingStart = 22.dp
+internal val timelineMetricReadingEnd = 5.dp
+internal fun Modifier.timelineMetricReadingInset(): Modifier =
+    padding(start = timelineMetricReadingStart, end = timelineMetricReadingEnd)
 
 private fun divergenceIconTag(reason: DivergenceReason): String = when (reason) {
     DivergenceReason.PRECIPITATION -> TAG_TIMELINE_DIVERGENCE_ICON_RAIN
@@ -1422,8 +1444,12 @@ internal const val TAG_TIMELINE_COLUMNS_APPARENT = "timeline_columns_apparent"
 internal const val TAG_TIMELINE_HEATMAP_BAND = "timeline_heatmap_band"
 internal const val TAG_TIMELINE_PRECIP_HEAT_DOT = "timeline_precip_heat_dot"
 private const val TAG_TIMELINE_POINT_PREFIX = "timeline_point_"
-internal fun timelineColumnWidth(mode: DisplayMode, showDailyRanges: Boolean): androidx.compose.ui.unit.Dp =
-    if (showDailyRanges) 136.dp else 112.dp
+internal fun timelineColumnWidth(mode: DisplayMode, showDailyRanges: Boolean,
+    showThermal: Boolean = false, fontScale: Float = 1f, thermalReadingWidth: Dp = 0.dp): Dp {
+    val base = if (showDailyRanges) 136.dp else 112.dp
+    return if (mode == DisplayMode.DAILY && showThermal)
+        maxOf(base * fontScale.coerceAtLeast(1f), thermalReadingWidth) else base
+}
 private val EVENT_RULER_HEIGHT = 24.dp
 private val TIMELINE_RULER_EDGE_INSET = 56.dp
 private const val MAX_MARKERS_PER_SLOT = 4

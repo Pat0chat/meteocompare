@@ -81,7 +81,7 @@ jobs:
         run: |
           python3 scripts/summarize_android_test_results.py \
             --results app/build/outputs/androidTest-results/connected \
-            --api-level ${{ matrix.api-level }} --require-execution \
+            --api-level ${{ matrix.api-level }} --require-execution --require-v1251 \
             --summary "$GITHUB_STEP_SUMMARY"
 
       - name: Preserve failing instrumentation reports

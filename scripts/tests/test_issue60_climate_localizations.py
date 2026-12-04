@@ -6,7 +6,7 @@ import unittest
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
-PREFIXES = ("local_thermal_", "convective_")
+PREFIXES = ("local_thermal_", "convective_", "timeline_thermal_")
 LOCALES = ("values", "values-en", "values-de", "values-es", "values-it", "values-ru", "values-tr")
 
 
@@ -22,6 +22,7 @@ class Issue60ClimateLocalizationTest(unittest.TestCase):
     def test_climate_and_cape_translations_match_and_formats_are_compatible(self):
         reference = self.load("values")
         self.assertGreaterEqual(len(reference), 23)
+        self.assertIn("timeline_thermal_short", reference)
         for locale in LOCALES:
             with self.subTest(locale=locale):
                 strings = self.load(locale)

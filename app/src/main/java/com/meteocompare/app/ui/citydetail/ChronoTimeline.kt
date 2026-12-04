@@ -74,6 +74,7 @@ import androidx.compose.ui.semantics.Role
 import com.meteocompare.app.core.units.weatherStringResource as stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -87,6 +88,7 @@ import com.meteocompare.app.ui.theme.confidenceColor
 import com.meteocompare.app.ui.theme.precipitationMetricAccent
 import com.meteocompare.app.ui.theme.temperatureMetricAccent
 import com.meteocompare.app.ui.theme.windMetricAccent
+import com.meteocompare.app.domain.util.DailyThermalAnomalies
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -108,6 +110,9 @@ internal fun ChronoTimelineView(
     scrollState: androidx.compose.foundation.ScrollState = rememberScrollState(),
     highlightedKey: String? = null,
     showDailyRanges: Boolean = false,
+    thermalAnomalies: Map<LocalDate, DailyThermalAnomalies> = emptyMap(),
+    thermalRanges: Map<LocalDate, DailyThermalRanges> = emptyMap(),
+    thermalReadingWidth: Dp? = null,
     onConvergenceClick: (() -> Unit)? = null
 ) {
     if (points.isEmpty()) return
@@ -120,8 +125,6 @@ internal fun ChronoTimelineView(
     val clockPreference = LocalClockFormatPreference.current
     val hourFormatter = remember(locale, clockPreference) { WeatherTimeFormat.hourPadded(locale, clockPreference) }
     val dayFormatter = remember(locale) { DateTimeFormatter.ofPattern("EEE d", locale) }
-    val pointWidth = chronoPointWidth(mode, showDailyRanges)
-    val contentWidth = pointWidth * points.size.toFloat()
     val availableWidthDp = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp().value }
     val labelWidth = chronoLabelColumnWidth(
         availableWidthDp.toInt(), compact = showDailyRanges
@@ -134,6 +137,15 @@ internal fun ChronoTimelineView(
     val ariaLabel = stringResource(R.string.timeline_layout_chrono)
     val showRainPeak = remember(points) { points.any { it.precipitationPeak != null } }
     val showCape = remember(points) { points.any { it.convectivePotential != null } }
+    val showThermal = remember(points, mode, thermalAnomalies) {
+        mode == DisplayMode.DAILY && points.any { it.date?.let(thermalAnomalies::get) != null }
+    }
+
+    val thermalWidth = if (showThermal) thermalReadingWidth ?: rememberTimelineThermalReadingWidth(
+        points, thermalAnomalies, thermalRanges, LocalWeatherUnits.current, showDailyRanges
+    ) else 0.dp
+    val pointWidth = chronoPointWidth(mode, showDailyRanges, showThermal, LocalDensity.current.fontScale, thermalWidth)
+    val contentWidth = pointWidth * points.size.toFloat()
 
     Surface(
         modifier = modifier
@@ -153,6 +165,7 @@ internal fun ChronoTimelineView(
                 showDailyRanges = showDailyRanges,
                 showRainPeak = showRainPeak,
                 showCape = showCape,
+                showThermal = showThermal,
                 onConvergenceClick = onConvergenceClick
             )
 
@@ -168,6 +181,7 @@ internal fun ChronoTimelineView(
                         pointCount = points.size,
                         showRainPeak = showRainPeak,
                         showCape = showCape,
+                        showThermal = showThermal,
                         highlightedIndex = highlightedIndex,
                         modifier = Modifier.matchParentSize()
                     )
@@ -205,6 +219,17 @@ internal fun ChronoTimelineView(
                                 }
                             }
                         }
+                        if (showThermal) {
+                            Row(Modifier.fillMaxWidth().height(chronoThermalHeight(LocalDensity.current.fontScale, showDailyRanges))
+                                .testTag("timeline_chrono_thermal_lane")) {
+                                points.forEach { point ->
+                                    ChronoCell {
+                                        TimelineThermalCell(point.date?.let(thermalAnomalies::get), LocalWeatherUnits.current,
+                                            "timeline_daily_thermal", showDailyRanges, point.date?.let(thermalRanges::get))
+                                    }
+                                }
+                            }
+                        }
                         ChronoConditionsLane(points = points, mode = mode)
                         ChronoRainLane(points = points, mode = mode, showDailyRanges = showDailyRanges)
                         if (showRainPeak) ChronoAdaptationLane(points, mode, AdaptationMetric.RAIN_PEAK, showDailyRanges, zone)
@@ -230,13 +255,17 @@ private fun ChronoGridBackdrop(
     pointCount: Int,
     showRainPeak: Boolean,
     showCape: Boolean,
+    showThermal: Boolean,
     highlightedIndex: Int?,
     modifier: Modifier = Modifier
 ) {
     val scheme = MaterialTheme.colorScheme
     val rowDivider = scheme.outlineVariant.copy(alpha = 0.12f)
     val highlight = scheme.primaryContainer.copy(alpha = 0.16f)
-    val rowHeights = chronoRowHeights(mode, showDailyRanges, LocalDensity.current.fontScale, showRainPeak, showCape)
+    val fontScale = LocalDensity.current.fontScale
+    val rowHeights = remember(mode, showDailyRanges, fontScale, showRainPeak, showCape, showThermal) {
+        chronoRowHeights(mode, showDailyRanges, fontScale, showRainPeak, showCape, showThermal)
+    }
 
     Canvas(modifier = modifier) {
         if (pointCount <= 0) return@Canvas
@@ -255,8 +284,8 @@ private fun ChronoGridBackdrop(
         }
 
         var y = 0f
-        rowHeights.dropLast(1).forEach { height ->
-            y += height.toPx()
+        for (i in 0 until rowHeights.lastIndex) {
+            y += rowHeights[i].toPx()
             drawLine(
                 color = rowDivider,
                 start = Offset(8.dp.toPx(), y),
@@ -274,6 +303,7 @@ private fun ChronoLabelsColumn(
     showDailyRanges: Boolean,
     showRainPeak: Boolean,
     showCape: Boolean,
+    showThermal: Boolean,
     onConvergenceClick: (() -> Unit)? = null,
     units: WeatherUnits = LocalWeatherUnits.current
 ) {
@@ -316,6 +346,16 @@ private fun ChronoLabelsColumn(
                     tint = temperatureMetricAccent()
                 )
             }
+            if (showThermal) ChronoRowLabel(
+                icon = Icons.Outlined.Thermostat,
+                title = stringResource(R.string.timeline_thermal_short),
+                support = "Δ ${units.temperatureUnit}",
+                height = chronoThermalHeight(LocalDensity.current.fontScale, showDailyRanges),
+                tint = temperatureMetricAccent(),
+                interactionTag = "timeline_chrono_thermal_title",
+                verticalPadding = 3.dp,
+                fillTitleWidth = true
+            )
             ChronoRowLabel(
                 icon = Icons.Outlined.Cloud,
                 title = stringResource(R.string.detail_tab_conditions),
@@ -405,21 +445,24 @@ private fun ChronoLabelsColumn(
         }
 
         ChronoLabelGrid(mode = mode, showDailyRanges = showDailyRanges, showRainPeak = showRainPeak,
-            showCape = showCape, modifier = Modifier.matchParentSize())
+            showCape = showCape, showThermal = showThermal, modifier = Modifier.matchParentSize())
     }
 }
 
 @Composable
 private fun ChronoLabelGrid(mode: DisplayMode, showDailyRanges: Boolean, showRainPeak: Boolean,
-    showCape: Boolean, modifier: Modifier = Modifier) {
+    showCape: Boolean, showThermal: Boolean, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     val divider = scheme.outlineVariant.copy(alpha = 0.10f)
-    val rowHeights = chronoRowHeights(mode, showDailyRanges, LocalDensity.current.fontScale, showRainPeak, showCape)
+    val fontScale = LocalDensity.current.fontScale
+    val rowHeights = remember(mode, showDailyRanges, fontScale, showRainPeak, showCape, showThermal) {
+        chronoRowHeights(mode, showDailyRanges, fontScale, showRainPeak, showCape, showThermal)
+    }
 
     Canvas(modifier = modifier) {
         var y = 0f
-        rowHeights.dropLast(1).forEach { height ->
-            y += height.toPx()
+        for (i in 0 until rowHeights.lastIndex) {
+            y += rowHeights[i].toPx()
             drawLine(
                 color = divider,
                 start = Offset(12.dp.toPx(), y),
@@ -446,7 +489,9 @@ private fun ChronoRowLabel(
     iconTag: String? = null,
     onClick: (() -> Unit)? = null,
     interactionTag: String? = null,
-    compact: Boolean = false
+    compact: Boolean = false,
+    verticalPadding: Dp = if (compact) 3.dp else 8.dp,
+    fillTitleWidth: Boolean = false
 ) {
     val clickModifier = if (onClick != null) {
         Modifier.clickable(
@@ -461,19 +506,38 @@ private fun ChronoRowLabel(
             .height(height)
             .then(clickModifier)
             .then(interactionTag?.let { Modifier.testTag(it) } ?: Modifier)
-            .padding(horizontal = 10.dp, vertical = if (compact) 3.dp else 8.dp),
+            .padding(horizontal = 10.dp, vertical = verticalPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = if (compact) MaterialTheme.typography.labelSmall.copy(lineHeight = 13.sp) else MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
+            val titleStyle = if (compact) MaterialTheme.typography.labelSmall.copy(lineHeight = 13.sp)
+                else MaterialTheme.typography.labelMedium
+            if (fillTitleWidth) {
+                // The thermal heading can wrap when ranges narrow the fixed rail.
+                // Use the full available pixel width and retain the actual layout
+                // result (observed 220 px size vs 221 px paragraph constraint
+                // when querying the String fast path's semantics result).
+                Text(
+                    text = remember(title) { AnnotatedString(title) },
+                    modifier = Modifier.fillMaxWidth(),
+                    style = titleStyle,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    softWrap = true,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            } else {
+                Text(
+                    text = title,
+                    style = titleStyle,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
             Spacer(Modifier.height(2.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1498,10 +1562,11 @@ internal fun chronoDailyApparentHeight(showDailyRanges: Boolean, fontScale: Floa
     CHRONO_DAILY_APPARENT_HEIGHT * if (showDailyRanges) fontScale.coerceAtLeast(1f) else 1f
 
 internal fun chronoRowHeights(mode: DisplayMode, showDailyRanges: Boolean, fontScale: Float = 1f,
-    showRainPeak: Boolean = false, showCape: Boolean = false): List<Dp> = listOf(
+    showRainPeak: Boolean = false, showCape: Boolean = false, showThermal: Boolean = false): List<Dp> = listOf(
     CHRONO_DATE_HEIGHT,
     chronoTemperatureRowHeight(mode, showDailyRanges, fontScale)
-) + (if (mode == DisplayMode.DAILY) listOf(chronoDailyApparentHeight(showDailyRanges, fontScale)) else emptyList()) + listOf(
+) + (if (mode == DisplayMode.DAILY) listOf(chronoDailyApparentHeight(showDailyRanges, fontScale)) else emptyList()) +
+    (if (mode == DisplayMode.DAILY && showThermal) listOf(chronoThermalHeight(fontScale, showDailyRanges)) else emptyList()) + listOf(
     CHRONO_CONDITIONS_HEIGHT,
     chronoRainRowHeight(mode, showDailyRanges, fontScale)
 ) + (if (showRainPeak) listOf(adaptationLaneHeight(showDailyRanges, fontScale)) else emptyList()) + listOf(
@@ -1515,9 +1580,11 @@ internal fun chronoRowHeights(mode: DisplayMode, showDailyRanges: Boolean, fontS
     CHRONO_AGREEMENT_HEIGHT
 )
 
-internal fun chronoPointWidth(mode: DisplayMode, showDailyRanges: Boolean = false): Dp = when (mode) {
+internal fun chronoPointWidth(mode: DisplayMode, showDailyRanges: Boolean = false,
+    showThermal: Boolean = false, fontScale: Float = 1f, thermalReadingWidth: Dp = 0.dp): Dp = when (mode) {
     DisplayMode.HOURLY -> if (showDailyRanges) 128.dp else 96.dp
-    DisplayMode.DAILY -> 148.dp
+    DisplayMode.DAILY -> if (showThermal)
+        maxOf(148.dp * fontScale.coerceAtLeast(1f), thermalReadingWidth) else 148.dp
 }
 
 internal fun chronoLabelColumnWidth(screenWidthDp: Int, compact: Boolean = false): Dp =

@@ -21,7 +21,9 @@ import com.meteocompare.app.domain.usecase.ForecastConsensus
 import com.meteocompare.app.domain.usecase.ForecastEngineV3
 import com.meteocompare.app.domain.usecase.WeatherConditionConsensus
 import com.meteocompare.app.domain.util.dailyCloudCoverMean
-import com.meteocompare.app.domain.util.resolveDailyCondition
+import com.meteocompare.app.domain.util.toDailyConditionResolution
+import com.meteocompare.app.domain.util.ForecastConditionResolver
+import com.meteocompare.app.domain.util.ForecastSolarWindow
 import com.meteocompare.app.domain.util.DailyConditionPeriod
 import com.meteocompare.app.domain.util.ConditionDecision
 import com.meteocompare.app.domain.util.HourlySampling
@@ -311,7 +313,13 @@ private fun buildDailyTimeline(
     val today = now.atZone(zone).toLocalDate()
     val calibrationBaseDate = forecast.fetchedAt?.atZone(zone)?.toLocalDate()
     val safeHorizonDays = horizonDays.coerceIn(1, MAX_DAILY_TIMELINE_DAYS)
-    val indexed = forecast.seriesByModel.map { (model, series) -> indexDailySnapshots(model, series, zone) }
+    // Scoped to this build, not a global cache: no stale results across forecasts.
+    val decisions = forecast.seriesByModel.mapValues { (_, series) -> DailyDecisionCache(series, zone) }
+    val indexed = forecast.seriesByModel.map { (model, series) ->
+        indexDailySnapshots(model, series, zone, decisions.getValue(model))
+    }
+    val solarWindows = mutableMapOf<LocalDate, ForecastSolarWindow>()
+    fun solarWindow(date: LocalDate) = solarWindows.getOrPut(date) { forecastSolarWindow(forecast, date) }
     val dates = indexed
         .flatMap { it.keys }
         .distinct()
@@ -323,11 +331,11 @@ private fun buildDailyTimeline(
 
     return dates.mapNotNull { date ->
         val snapshots = indexed.mapNotNull { it[date] }
-        val solar = forecastSolarWindow(forecast, date)
-        val nextSolar = forecastSolarWindow(forecast, date.plusDays(1))
+        val solar = solarWindow(date)
+        val nextSolar = solarWindow(date.plusDays(1))
         fun periodConsensus(period: DailyConditionPeriod): ConditionDecision =
-            com.meteocompare.app.domain.util.ForecastConditionResolver.periodConsensus(
-                forecast, date, zone, period, solar, nextSolar
+            ForecastConditionResolver.consensusFromDecisions(
+                decisions.map { (model, cache) -> model to cache.period(date, period, solar, nextSolar) }, zone
             )
         val dayDecision = periodConsensus(DailyConditionPeriod.DAY)
         val nightDecision = periodConsensus(DailyConditionPeriod.NIGHT)
@@ -346,9 +354,8 @@ private fun buildDailyTimeline(
         // Full-day is resolved by exactly the same per-model period engine as
         // Engine Comparison. Numeric clouds may depend on the selected engine;
         // they refine the sky vote but never invent precipitation.
-        val fullDayDecision = com.meteocompare.app.domain.util.ForecastConditionResolver.periodConsensus(
-            forecast = forecast,
-            date = date,
+        val fullDayDecision = ForecastConditionResolver.consensusFromDecisions(
+            byModel = decisions.map { (model, cache) -> model to cache.fullDay(date) },
             zone = zone,
             cloudCoverPercent = base?.cloudCoverPercent?.toDouble(),
             cloudCoverFamilyCount = snapshots.filter { it.cloudCover != null }
@@ -448,10 +455,25 @@ private fun indexHourlySnapshots(
     }
 }
 
+private class DailyDecisionCache(private val series: ForecastSeries, private val zone: java.time.ZoneId) {
+    private val hourly = arrayOfNulls<ConditionDecision>(series.hourly.timestamps.size)
+    private val fullDays = mutableMapOf<LocalDate, ConditionDecision>()
+    private fun hour(index: Int): ConditionDecision = hourly[index] ?: ConditionDecisionEngine.hourly(series.hourly, index)
+        .also { hourly[index] = it }
+
+    fun fullDay(date: LocalDate): ConditionDecision = fullDays.getOrPut(date) {
+        ConditionDecisionEngine.period(series, date, zone, hourlyDecision = ::hour)
+    }
+
+    fun period(date: LocalDate, period: DailyConditionPeriod, solar: ForecastSolarWindow, nextSolar: ForecastSolarWindow): ConditionDecision =
+        ConditionDecisionEngine.period(series, date, zone, period, solar, nextSolar, hourlyDecision = ::hour)
+}
+
 private fun indexDailySnapshots(
     model: WeatherModel,
     series: ForecastSeries,
-    zone: java.time.ZoneId
+    zone: java.time.ZoneId,
+    decisions: DailyDecisionCache
 ): Map<LocalDate, TimelineSnapshot> = buildMap {
     val dates = (series.daily.dates + series.hourly.timestamps.map { it.atZone(zone).toLocalDate() })
         .distinct().sorted()
@@ -471,7 +493,7 @@ private fun indexDailySnapshots(
         // Un code daily sévère peut ne représenter qu'une heure. Faire voter
         // la condition corrigée, pas le MAX brut qui recréerait le bug #40
         // dans « Next few days » malgré sa correction dans le tableau.
-        val resolved = series.resolveDailyCondition(date, zone)
+        val resolved = decisions.fullDay(date).toDailyConditionResolution()
         val nativeCondition = resolved?.takeUnless { it.inferred }?.condition
         val condition = resolved?.condition
         val snapshot = TimelineSnapshot(

@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 import unittest
+from scripts.corpus_support import canonical_fixture_bytes
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / 'app/src/main/java/com/meteocompare/app'
@@ -14,9 +15,10 @@ FIXTURE = ROOT / 'app/src/test/resources/weather_regression/v3'
 
 class TemporalWindowsContractTest(unittest.TestCase):
     def test_independent_corpus_is_reproducible(self):
-        subprocess.run([sys.executable, str(ROOT/'scripts/generate_temporal_windows_corpus.py'), '--check'],
-                       check=True, capture_output=True, text=True)
-        body = (FIXTURE/'temporal_windows.tsv').read_bytes()
+        result = subprocess.run([sys.executable, str(ROOT/'scripts/generate_temporal_windows_corpus.py'), '--check'],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        body = canonical_fixture_bytes((FIXTURE/'temporal_windows.tsv').read_bytes())
         manifest = json.loads((FIXTURE/'manifest.json').read_text(encoding="utf-8"))
         self.assertEqual(hashlib.sha256(body).hexdigest(), manifest['sha256'])
         rows = list(csv.DictReader(body.decode().splitlines(), delimiter='\t'))

@@ -1,6 +1,7 @@
 package com.meteocompare.app.domain.util
 
 import com.meteocompare.app.domain.model.CityForecast
+import com.meteocompare.app.domain.model.WeatherModel
 import com.meteocompare.app.domain.model.WeatherCondition
 import com.meteocompare.app.domain.usecase.ForecastConsensus
 import com.meteocompare.app.domain.usecase.WeatherConditionConsensus
@@ -24,6 +25,16 @@ internal object ForecastConditionResolver {
         val byModel = forecast.seriesByModel.map { (model, series) ->
             model to ConditionDecisionEngine.period(series, date, zone, period, solar, nextSolar)
         }
+        return consensusFromDecisions(byModel, zone, cloudCoverPercent, cloudCoverFamilyCount)
+    }
+
+    /** Preserve every model decision, including null conditions and diagnostics. */
+    internal fun consensusFromDecisions(
+        byModel: List<Pair<WeatherModel, ConditionDecision>>,
+        zone: ZoneId,
+        cloudCoverPercent: Double? = null,
+        cloudCoverFamilyCount: Int = 0
+    ): ConditionDecision {
         val native = byModel.mapNotNull { (model, decision) ->
             decision.condition?.takeIf {
                 decision.status == ConditionStatus.RELIABLE && decision.origin == ConditionOrigin.HOURLY_DOMINANT

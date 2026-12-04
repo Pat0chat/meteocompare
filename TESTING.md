@@ -24,14 +24,24 @@ pour les limites de couverture et l'ajout de nouveaux scénarios.
 utiliser le lanceur installé (`py -3` ou `py -3.13`) :
 
 ```powershell
+py -3 -m pip install -r requirements-test.txt
 py -3 scripts/generate_weather_regression_corpus.py --check
 py -3 -m unittest discover -s scripts/tests -p "test_*.py" -v
 ```
 
+Sous Windows, `zoneinfo` nécessite généralement le paquet Python `tzdata` (base IANA).
+Installer les dépendances avec le même interpréteur que celui des tests ; pour
+Python 3.14 : `py -3.14 -m pip install -r requirements-test.txt`. Une absence
+de fuseau horaire est une erreur explicite, jamais remplacée par un décalage fixe.
+Sous Linux, la base IANA système reste utilisable.
+
 Les fichiers de référence sont conservés avec des fins de ligne LF via
 `.gitattributes`. Les tests de SHA-256 et le mode `--check` normalisent uniquement
 les fins de ligne Windows CRLF, sans régénérer ni modifier le corpus et sans
-masquer une modification du contenu des scénarios.
+masquer une modification du contenu des scénarios. Les quatre générateurs météo
+utilisant les fuseaux horaires (v1, v2 et v3) vérifient les fichiers sans les
+réécrire. Un écart réel doit être investigué, pas corrigé par une régénération
+automatique.
 
 ## Pyramide de tests
 
@@ -437,10 +447,39 @@ confondre les gains de complexité théorique avec un gain mesuré sur appareil.
 
 #### Workflow GitHub Actions : Performance checks
 
+**Lancement après validation qualité.** À la fin d'un run Quality checks sur une
+branche (`push` ou `workflow_dispatch`), le job `Benchmarks available` publie son lien
+uniquement si Python, JVM/Lint, API 35 et 36 et le rapport consolidé ont réussi.
+Dans le résumé de ce job, suivre le lien **Open Performance checks / Run workflow**,
+attendre la fin du run qualité, sélectionner la même branche puis cliquer sur le
+bouton natif **Run workflow**. `quality_run_id` est facultatif : recopier l'ID
+proposé permet de cibler une exécution précise ; sans ID, la CI recherche un run
+qualité réussi pour le SHA demandé. `baseline_run_id` garde son rôle distinct
+(référence de comparaison des performances). Aucun benchmark n'est déclenché
+automatiquement. Le workflow doit être disponible sur la branche par défaut et
+le déclencheur doit avoir les droits d'écriture sur le dépôt.
+
+Le job `quality-gate` vérifie, via l'API GitHub en lecture seule, l'identité du
+workflow qualité, le dépôt, la branche, le SHA, la conclusion et tous les jobs
+requis. Un run absent, incomplet, ignoré, annulé, échoué ou concernant un autre
+commit ne suffit pas. En cas d'échec, aucun runner de benchmark n'est démarré.
+Si la branche a avancé, relancer Quality checks. Les runs de pull request
+(y compris les forks) et les tags ne sont pas acceptés comme preuve : utiliser
+une validation sur la branche du dépôt pour éviter toute confusion entre SHA de
+merge et SHA de branche. Un lien Markdown dans le résumé ne peut pas remplacer
+le bouton natif de dispatch GitHub. Aucun secret supplémentaire n'est requis.
+
+Les deux tests UI `eventAssignmentsRefreshAfterDataAndLayoutChanges` et
+`accessibilityDescriptionRefreshesWithForecastAndUnits` doivent réussir
+exactement une fois sur chacune des API 35 et 36 dans Quality checks et Release.
+Un rapport partiel, un test ignoré ou un test manquant ne valide pas ces cas.
+
 Le workflow `.github/workflows/performance-checks.yml` est déclenché manuellement
 (Actions → Performance checks (Android Macrobenchmark) → Run workflow). Il est
-indépendant des contrôles qualité, du corpus ERA5 et de la publication. Il utilise
-un émulateur Pixel 5 API 35 x86_64, Java 21 et le Gradle Wrapper validé.
+facultatif et non bloquant pour la publication, mais exige désormais une validation
+qualité terminée et réussie pour le **même commit SHA et la même branche**.
+Il ne télécharge pas lui-même ERA5 ; le workflow qualité préalable exige le
+corpus réel. Il utilise un émulateur Pixel 5 API 35 x86_64, Java 21 et le Gradle Wrapper validé.
 
 Le runner effectue d'abord les calculs JVM sur une fixture déterministe (3 modèles,
 10 jours, 241 heures, et 3 653 lignes historiques synthétiques 2016–2025) : CAPE
@@ -477,11 +516,12 @@ Le contrôle JUnit/JSON reste obligatoire : un `BUILD SUCCESSFUL` de Gradle ne
 garantit pas que les tests instrumentés ont réellement démarré.
 
 Le runner génère un Baseline Profile applicatif, le copie dans le source
-set `benchmark` temporaire, assemble et vérifie les APK, puis exécute six
-macrobenchmarks (8 itérations chacun).
+set `benchmark` temporaire, assemble et vérifie les APK, puis exécute douze
+macrobenchmarks (8 itérations chacun, 96 itérations au total). Les six parcours
+historiques restent comparables à la v1.25.0.
 Les deux tests historiques démarrent l'application réelle avec/sans profil ;
-les quatre autres ouvrent `PerformanceActivity`, exclusivement dans la variante
-benchmark, sans modifier `src/main` : défilement d'une liste de 25 cartes
+les quatre autres parcours historiques ouvrent `PerformanceActivity`, exclusivement dans la variante
+benchmark, sans inclure cette activité dans `src/main` : défilement d'une liste de 25 cartes
 chargées, ouverture du vrai composant de détail, changement de mode via le
 sélecteur de la vraie chronologie, et focus sur le dixième jour via un bouton
 de test. Le bouton est placé dans les insets de sécurité et expose une description
@@ -500,8 +540,12 @@ Les traces restent obligatoires ; aucun résultat absent n'est accepté. Les par
 pas les ViewModels de production, la base Room, le réseau ou la navigation
 NavHost. Les trois autres parcours dédiés mesurent les temps de frames et non la latence
 bout-en-bout. Seul l'avertissement `EMULATOR` est neutralisé ; pas de dry run.
-Le workflow exige six succès JUnit, six résultats JSON avec huit itérations,
-les mesures de démarrage historiques, les temps de frames des trois parcours,
+Les six nouveaux parcours mesurent le défilement de 25 et 50 cartes hétérogènes,
+le changement de plage et le focus à J+9 avec événements, le basculement Colonnes/Chrono
+et les plages journalières, ainsi que le changement de plage dans le vrai composant
+de détail avec fixture hors ligne (sans ViewModel, Room ni NavHost).
+Le workflow exige douze succès JUnit, douze résultats JSON avec huit itérations,
+les mesures de démarrage historiques, les temps de frames des neuf parcours dédiés,
 les huit durées du détail avec une transition chacune et les 60
 échantillons JVM complets. Un résultat ignoré, absent ou invalide est un échec.
 
@@ -511,7 +555,10 @@ contiennent les JSON normalisés `weather-performance.json` et
 profil et journaux, conservés 30 jours. Pour comparer à une autre release ayant
 exécuté ce même périmètre, indiquer son identifiant numérique de run dans
 `baseline_run_id` lors du déclenchement manuel. Les deux rapports précédents
-sont téléchargés du même dépôt ; les deltas sont indicatifs, sans seuil bloquant.
+sont téléchargés du même dépôt. Par défaut, sans identifiant, la référence figée
+`/scripts/performance-baselines/v1.25.0/` (run 47083836716) est utilisée, y compris
+après expiration des artefacts GitHub. Les nouveaux scénarios n’ont pas de référence
+v1.25.0 et ne reçoivent pas de delta. Les deltas sont indicatifs, sans seuil bloquant.
 Comparer à matériel, image Android, JDK et conditions identiques. Le détail
 utilise une nouvelle métrique non comparable aux anciens temps de frames. Les anciens
 runs (avant l'extension) ne possèdent pas ces rapports normalisés. Aucun seuil
@@ -526,7 +573,58 @@ python scripts/report_weather_performance.py
 
 Les runners Ubuntu standards sont gratuits pour les dépôts publics (hors
 conditions particulières de stockage) ; dans un dépôt privé, le quota du compte
-s'applique. Le workflow reste manuel, avec un timeout de 120 minutes.
+s'applique. Le workflow reste manuel, avec un timeout de 180 minutes.
 
 Références : [Macrobenchmark en CI](https://developer.android.com/topic/performance/benchmarking/benchmarking-in-ci),
 [configuration des Baseline Profiles](https://developer.android.com/topic/performance/baselineprofiles/configure-baselineprofiles).
+
+
+## Non-régression v1.25.1 : performance P1/P2
+
+Les corpus et contrôles obligatoires historiques sont inchangés. Quatre nouveaux
+consommateurs JUnit ajoutent 1 178 scénarios d'équivalence :
+
+| Consommateur | Scénarios | Comparaison |
+|---|---:|---|
+| `SolarWindowEquivalenceTest` | 600 | Ancien algorithme, résultat complet et provenance |
+| `ClimateBoundedEquivalenceTest` | 150 | Ancienne agrégation, ordre exact des additions |
+| `TimelineV1250EquivalenceTest` | 128 | Empreintes du code v1.25.0, quatre moteurs, objets horaires/journaliers, événements, diagnostics et enrichissements |
+| `TimelineEventAssignmentTest` | 300 | Ancienne affectation, égalités et doublons |
+
+Les empreintes `timeline_v1250_sha256.tsv` ont été calculées à partir des sources
+v1.25.0, avant exécution sur le candidat ; elles ne doivent pas être régénérées
+avec le candidat pour résoudre un échec. La sérialisation utilisée est celle des
+objets Kotlin (vérification stricte, non un format d'échange public). Les preuves
+`METEOCOMPARE_CONSOLIDATION_V1` ne sont émises qu'après les assertions, et les
+rapports Debug/Release exigent les compteurs exacts. Le test ERA5 réel exige en
+plus l'égalité exacte avec l'agrégateur v1.25.0 et conserve l'oracle Decimal
+indépendant. Les données réelles doivent être acquises et versionnées selon la
+procédure précédente ; les fixtures synthétiques ne les remplacent pas.
+
+Les tests instrumentés existants (API 35/36) sont conservés et complétés par la
+vérification des changements d'événements et de disposition. Les nouveaux
+macrobenchmarks restent manuels et non bloquants pour la publication ; les
+mesures de rendu doivent être confirmées sur appareil physique.
+
+### Anomalies thermiques locales dans la chronologie journalière
+
+Les dispositions Colonnes et Timeline (Chrono) utilisent la même carte de dates
+civiles → `DailyThermalAnomalies`. Elle est recalculée lorsque les prévisions ou
+les références climatiques changent. Elle est indépendante du moteur de
+consensus, des points de chronologie, des événements et de la sélection de plages.
+Les écarts Tmax/Tmin sont signés, à une décimale, convertis comme **différences**
+(°F = °C × 1,8, sans +32). La couleur reprend la convention du résumé climatique
+(chaud/froid/neutre), sans constituer un niveau de vigilance. Si aucune référence
+n'est disponible, la voie n'est pas affichée ; si une date ou une extrême manque,
+les tirets préservent l'alignement. Le mode horaire reste inchangé.
+
+Vérifications : `TimelineThermalDataTest` (dates, 29 février, données invalides,
+unités et actualisation), `Issue60GeographicRegressionTest` (1 300 cas, comparaison
+exacte avec le calcul existant et libellés français/anglais),
+`ChronoTimelineTemperatureTest` (géométrie de la voie), `TimelineThermalRenderTest`
+(changement d'unités et disposition, données absentes, alignement, grande police
+et thème sombre) et `CityDetailContentTest.dailyTimelineReceivesClimateNormalsAfterLoading`
+(chemin de données réel de l'écran). Les cinq nouveaux tests instrumentés sont
+obligatoires sur API 35 et 36 via `--require-v1251` dans Quality checks et Release.
+Les benchmarks historiques restent inchangés : ils n'injectent pas de référence
+climatique dans leurs fixtures, afin de préserver la comparabilité.

@@ -1,6 +1,7 @@
 # Golden TSV datasets are hashed as LF bytes on every platform.
 app/src/test/resources/weather_regression/**/*.tsv text eol=lf
 app/src/test/resources/weather_regression/**/manifest.json text eol=lf
+app/src/test/resources/weather_regression/**/*_manifest.json text eol=lf
 
 # Preserve frozen ERA5 byte-level hashes across checkouts.
 app/src/test/resources/era5_reference/*.json -text

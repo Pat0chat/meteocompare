@@ -389,6 +389,7 @@ Fait :
 - ✅ v1.24.0 — Plages optionnelles en chronologie quotidienne, unités personnalisées (dont nœuds), widgets plus robustes et lisibles, interface de comparaison simplifiée et tests renforcés.
 - ✅ v1.24.1 — Mémorisation des plages quotidiennes, températures ressenties min/max et leurs plages (#54), provenance réelle de l’ensoleillement estimé (#58), repli de sélection dans Évolution des prévisions (#57), corpus de 656 179 références de conversion d’unités.
 - ✅ v1.25.0 — Couverture des modèles et vigilances clarifiées, anomalies thermiques locales, CAPE et pics horaires de précipitations (#60), scénarios Home détaillés (#67), traduction russe et tests renforcés.
+- ✅ v1.25.1 — Optimisation de la chronologie, des calculs d'ensoleillement et des historiques climatiques ERA5. Réduction des allocations temporaires et amélioration du rendu des cartes météo. Tests de non-régression renforcés sur les quatre moteurs de prévision. Écarts thermiques locaux min/max dans les deux chronologies journalières.
 
 ## Licence
 

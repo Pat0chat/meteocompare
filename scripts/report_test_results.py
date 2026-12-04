@@ -51,6 +51,10 @@ CONSOLIDATION_CONSUMERS = {
     'thermal': ('Issue60GeographicRegressionTest', '25 locations four seasons and thirteen thermal boundaries with model medians', 1300),
     'calendar': ('Issue60GeographicRegressionTest', 'calendar boundaries and half hour transitions keep exact local days', 125),
     'convection': ('ConsolidationEquivalenceTest', 'grouped daily convection equals separate days with gaps duplicates and civil transitions', 240),
+    'solar_v1251': ('SolarWindowEquivalenceTest', 'sixHundredSolarWindowsMatchV1250', 600),
+    'archive_v1251': ('ClimateBoundedEquivalenceTest', 'oneHundredFiftyArchivesMatchV1250', 150),
+    'timeline_v1251': ('TimelineV1250EquivalenceTest', 'allFourEnginesMatchFrozenV1250', 128),
+    'events_v1251': ('TimelineEventAssignmentTest', 'assignmentsRetainFirstTieDuplicateIdentityAndOrder', 300),
     'era5_locations': ('Era5FrozenReferenceTest', 'frozen ERA5 archive agrees with independent decimal means for 25 locations', 25),
     'era5_days': ('Era5FrozenReferenceTest', 'frozen ERA5 archive agrees with independent decimal means for 25 locations', 91325),
 }
@@ -352,10 +356,13 @@ def main(argv=None):
         markdown += f"- {variant}: {len(ADDITIONAL_CORPUS_METHODS) - len(missing)}/{len(ADDITIONAL_CORPUS_METHODS)} validés"
         markdown += (": " + ", ".join(missing) if missing else "") + "\n"
     consolidation = {key: consolidation_status(suites[key]) for key in ('debug', 'release')}
-    markdown += '\n**Corpus de consolidation v1.25.0 (preuves après assertions)**\n\n'
+    markdown += '\n**Corpus de consolidation v1.25.0 / v1.25.1 (preuves après assertions)**\n\n'
     markdown += '| Corpus | Attendus | Debug validés (état) | Release validés (état) |\n|---|---:|---|---|\n'
     labels = {'geographic': 'Géographique', 'thermal': 'Anomalies thermiques', 'calendar': 'Calendrier',
-              'convection': 'Convection', 'era5_locations': 'ERA5 localités', 'era5_days': 'ERA5 journées d’entrée'}
+              'convection': 'Convection', 'solar_v1251': 'Ensoleillement v1.25.1',
+              'archive_v1251': 'Agrégation climatique v1.25.1', 'timeline_v1251': 'Chronologies quatre moteurs',
+              'events_v1251': 'Affectation des événements',
+              'era5_locations': 'ERA5 localités', 'era5_days': 'ERA5 journées d’entrée'}
     for key, label in labels.items():
         debug, release = consolidation['debug'][key], consolidation['release'][key]
         markdown += (f'| {label} | {debug["expected"]} | {debug["validated"]} ({debug["state"]}) | '

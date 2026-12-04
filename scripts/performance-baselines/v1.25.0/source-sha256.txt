@@ -1,0 +1,2 @@
+326cf33ecb8a0012236db409925092c23ee3d78d96164ca29ef46c6fb4d6c2e9   meteocompare-v1.25.0-performance-detail-fix.zip
+f50ff897d4691f29af70c714b485c19971bb03b15d964d71a4068b93ead3d1e6   performance-api35-47083836716-1.zip

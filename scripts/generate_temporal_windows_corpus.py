@@ -5,10 +5,12 @@ V1 historical weather corpus is immutable; new physical-time cases live in v3.
 Use --check in CI to assert committed fixtures are reproducible.
 """
 from datetime import date, datetime, timedelta, timezone
-from zoneinfo import ZoneInfo
+if __package__:
+    from .corpus_support import corpus_zone, verify_fixture
+else:
+    from corpus_support import corpus_zone, verify_fixture
 from pathlib import Path
 import argparse
-import csv
 import hashlib
 import json
 
@@ -28,7 +30,7 @@ COLUMNS = ('id','zone','date','kind','hourUtc','startUtc','endUtc','dayStartUtc'
 
 def vectors():
     for zone_name, day_str in DATES:
-        zone = ZoneInfo(zone_name)
+        zone = corpus_zone(zone_name)
         day = date.fromisoformat(day_str)
         day_start = datetime(day.year,day.month,day.day,tzinfo=zone).astimezone(timezone.utc)
         next_day = day + timedelta(days=1)
@@ -73,8 +75,8 @@ def main():
     args=parser.parse_args()
     data, manifest=generate()
     if args.check:
-        assert (OUT/'temporal_windows.tsv').read_bytes() == data, 'Temporal windows corpus differs'
-        assert (OUT/'manifest.json').read_bytes() == manifest, 'Temporal corpus manifest differs'
+        verify_fixture(OUT/'temporal_windows.tsv', data)
+        verify_fixture(OUT/'manifest.json', manifest)
     else:
         OUT.mkdir(parents=True,exist_ok=True)
         (OUT/'temporal_windows.tsv').write_bytes(data)

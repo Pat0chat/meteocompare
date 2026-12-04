@@ -65,6 +65,13 @@ private fun unrelated() { NotPreviewedComposable() }
                    'citydetail/DailyRangeLabelPreviews.kt')
         self.assertIn('DailyRangeLabel', self.previews.preview_invocations([preview]))
 
+    def test_timeline_thermal_cell_and_width_have_a_real_debug_preview(self):
+        preview = (ROOT / 'app/src/debug/java/com/meteocompare/app/ui/'
+                   'citydetail/TimelineThermalCellPreviews.kt')
+        calls = self.previews.preview_invocations([preview])
+        self.assertIn('TimelineThermalCell', calls)
+        self.assertIn('rememberTimelineThermalReadingWidth', calls)
+
     def test_a_preview_annotation_definition_is_not_a_preview_function(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'Annotation.kt'

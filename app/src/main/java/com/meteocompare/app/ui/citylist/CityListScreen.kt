@@ -103,9 +103,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -614,12 +614,19 @@ internal fun CityList(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         if (!isOnline) {
-            item(key = "offline-list-banner") {
+            item(key = "offline-list-banner", contentType = "offline-banner") {
                 OfflineCityListBanner()
             }
         }
 
-        items(items, key = { it.city.id }) { state ->
+        items(items, key = { it.city.id }, contentType = { state ->
+            // Same composition family for equal layout/state; stable city ID stays the key.
+            (if (state.city.id == expandedCityId) "expanded" else "compact") + when (state.forecast) {
+                ForecastState.Loading -> "-loading"
+                is ForecastState.Error -> "-error"
+                is ForecastState.Loaded -> "-loaded"
+            }
+        }) { state ->
             CityCard(
                 state = state,
                 onClick = {
@@ -659,7 +666,7 @@ internal fun CityList(
             )
         }
 
-        item(key = "open-meteo-attribution") {
+        item(key = "open-meteo-attribution", contentType = "attribution") {
             Box(
                 modifier = Modifier.fillMaxWidth(),
                 contentAlignment = Alignment.Center
@@ -736,9 +743,11 @@ internal fun CityCard(
         val riskRes = com.meteocompare.app.ui.components.uvRiskLabelRes(it)
         resources.getString(R.string.uv_accessibility, value, resources.getString(riskRes))
     }
-    val a11yDescription = A11yFormatter
-        .cityCardDescription(resources, state, units = units) +
-        (uvDescription?.let { ". $it" } ?: "")
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val a11yDescription = remember(resources, configuration, state.city, state.forecast, units, uvDescription) {
+        A11yFormatter.cityCardDescription(resources, state, units = units) +
+            (uvDescription?.let { ". $it" } ?: "")
+    }
     val a11yTapHint = stringResource(
         if (expanded) R.string.home_city_card_open_details else R.string.home_city_card_expand
     )
@@ -820,7 +829,10 @@ internal fun CityCard(
             modifier = modifier
                 .padding(start = compactStartInset)
                 .fillMaxWidth()
-                .alpha(emphasisAlpha)
+                .graphicsLayer {
+                    alpha = emphasisAlpha
+                    clip = alpha < 1f
+                }
                 .testTag("$TAG_CITY_CARD${state.city.id}")
                 .semantics(mergeDescendants = true) {
                     contentDescription = "$a11yDescription. $a11yTapHint"
@@ -844,10 +856,9 @@ internal fun CityCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .drawBehind {
+                    .drawWithCache {
                         val gradientStart = displayedAccentColor.copy(alpha = gradientAccentAlpha)
-                        drawRect(
-                            brush = Brush.horizontalGradient(
+                        val brush = Brush.horizontalGradient(
                                 colors = listOf(
                                     gradientStart,
                                     displayedAccentColor.copy(
@@ -855,15 +866,13 @@ internal fun CityCard(
                                     ),
                                     displayedAccentColor.copy(alpha = 0f)
                                 )
-                            )
                         )
-                        drawRect(
-                            color = displayedAccentColor,
-                            size = Size(
-                                width = 4.dp.toPx(),
-                                height = size.height
-                            )
-                        )
+                        val stripeColor = displayedAccentColor
+                        val stripeSize = Size(4.dp.toPx(), size.height)
+                        onDrawBehind {
+                            drawRect(brush = brush)
+                            drawRect(color = stripeColor, size = stripeSize)
+                        }
                     }
             ) {
 
@@ -983,11 +992,13 @@ private fun CompactCityCardContent(
 ) {
     val loaded = state.forecast as? ForecastState.Loaded
     val precipitation = precipitationMetricPresentation(loaded?.today?.precipitation, units)
-    val wind = windMetricPresentation(
-        score = loaded?.today?.windMax ?: loaded?.today?.windGustMax,
-        gust = null,
-        units = units
-    )
+    val windScore = loaded?.today?.windMax ?: loaded?.today?.windGustMax
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val locale = LocalLocale.current.platformLocale
+    val wind = remember(windScore, units, locale, configuration) {
+        if (windScore == null) MetricPresentation(value = "—")
+        else MetricPresentation(value = windValue(windScore, units, locale), unit = units.windUnit)
+    }
     val conditionLabel = when (val forecast = state.forecast) {
         ForecastState.Loading -> stringResource(R.string.widget_error_loading)
         is ForecastState.Error -> forecast.message
@@ -998,10 +1009,9 @@ private fun CompactCityCardContent(
         } ?: stringResource(R.string.weather_unknown)
     }
     val agreement = loaded?.today?.overallPercent
-    val upcomingTemperature = homeTemperatureTrend(
-        currentTemp = loaded?.currentTemp,
-        hourlyTemps = loaded?.next24hTemps.orEmpty()
-    )
+    val upcomingTemperature = remember(loaded?.currentTemp, loaded?.next24hTemps) {
+        homeTemperatureTrend(currentTemp = loaded?.currentTemp, hourlyTemps = loaded?.next24hTemps.orEmpty())
+    }
     // Already supplied by CityListViewModel; no additional vigilance fetch.
     val vigilanceLevel = remember(state.city, state.vigilance) {
         state.compactVigilanceLevel()
@@ -1791,12 +1801,12 @@ private fun temperatureMetricPresentation(score: ConfidenceScore?, units: Weathe
     return MetricPresentation(value = value, unit = units.temperatureSuffix)
 }
 
-private fun windValue(score: ConfidenceScore?, units: WeatherUnits): String {
+private fun windValue(score: ConfidenceScore?, units: WeatherUnits, locale: java.util.Locale): String {
     if (score == null) return "—"
     return if (score.spread <= 2.0) {
-        units.value(score.meanValue, WeatherUnit.WIND_SPEED)
+        units.value(score.meanValue, WeatherUnit.WIND_SPEED, locale = locale)
     } else {
-        "${units.value(score.minValue, WeatherUnit.WIND_SPEED)}–${units.value(score.maxValue, WeatherUnit.WIND_SPEED)}"
+        "${units.value(score.minValue, WeatherUnit.WIND_SPEED, locale = locale)}–${units.value(score.maxValue, WeatherUnit.WIND_SPEED, locale = locale)}"
     }
 }
 
@@ -1807,13 +1817,14 @@ private fun windMetricPresentation(
     units: WeatherUnits = LocalWeatherUnits.current
 ): MetricPresentation {
     if (score == null) return MetricPresentation(value = "—")
+    val locale = LocalLocale.current.platformLocale
     return MetricPresentation(
-        value = windValue(score, units = units),
+        value = windValue(score, units = units, locale = locale),
         unit = units.windUnit,
         supporting = gust?.let {
             stringResource(
                 R.string.metric_gust_supporting,
-                units.value(it.maxValue, WeatherUnit.WIND_SPEED)
+                units.value(it.maxValue, WeatherUnit.WIND_SPEED, locale = locale)
             )
         }
     )
@@ -1823,33 +1834,39 @@ private fun windMetricPresentation(
 private fun precipitationMetricPresentation(
     precip: PrecipitationConfidence?,
     units: WeatherUnits = LocalWeatherUnits.current
-): MetricPresentation = when (precip) {
-    null -> MetricPresentation(value = "—")
-    is PrecipitationConfidence.NoRain ->
-        MetricPresentation(value = stringResource(R.string.precip_dry))
-    is PrecipitationConfidence.Rain -> {
-        val value = if (units.sameDisplayedValue(precip.minMm, precip.maxMm, WeatherUnit.PRECIPITATION, 1)) {
-            units.value((precip.meta.centralAmountMm ?: precip.meanMm), WeatherUnit.PRECIPITATION, if (units.precipitationInInches) 2 else 0)
-        } else {
-            "${units.value(precip.minMm, WeatherUnit.PRECIPITATION, if (units.precipitationInInches) 2 else 0)}–${units.value(precip.maxMm, WeatherUnit.PRECIPITATION, if (units.precipitationInInches) 2 else 0)}"
+): MetricPresentation {
+    val dry = if (precip is PrecipitationConfidence.NoRain) stringResource(R.string.precip_dry) else null
+    val supporting = if (precip is PrecipitationConfidence.Divided) stringResource(
+        R.string.metric_precip_models_short, precip.modelsForRain, precip.modelCount
+    ) else null
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val locale = LocalLocale.current.platformLocale
+    return remember(precip, units, locale, configuration, dry, supporting) {
+        when (precip) {
+            null -> MetricPresentation(value = "—")
+            is PrecipitationConfidence.NoRain ->
+                MetricPresentation(value = requireNotNull(dry))
+            is PrecipitationConfidence.Rain -> {
+                val value = if (units.sameDisplayedValue(precip.minMm, precip.maxMm, WeatherUnit.PRECIPITATION, 1, locale)) {
+                    units.value((precip.meta.centralAmountMm ?: precip.meanMm), WeatherUnit.PRECIPITATION, if (units.precipitationInInches) 2 else 0, locale)
+                } else {
+                    "${units.value(precip.minMm, WeatherUnit.PRECIPITATION, if (units.precipitationInInches) 2 else 0, locale)}–${units.value(precip.maxMm, WeatherUnit.PRECIPITATION, if (units.precipitationInInches) 2 else 0, locale)}"
+                }
+                MetricPresentation(value = value, unit = units.precipitationUnit)
+            }
+            is PrecipitationConfidence.Divided -> {
+                val value = if (units.sameDisplayedValue(precip.rainMinMm, precip.rainMaxMm, WeatherUnit.PRECIPITATION, 1, locale)) {
+                    units.value((precip.meta.centralAmountMm ?: precip.rainMeanMm), WeatherUnit.PRECIPITATION, if (units.precipitationInInches) 2 else 0, locale)
+                } else {
+                    "${units.value(precip.rainMinMm, WeatherUnit.PRECIPITATION, if (units.precipitationInInches) 2 else 0, locale)}–${units.value(precip.rainMaxMm, WeatherUnit.PRECIPITATION, if (units.precipitationInInches) 2 else 0, locale)}"
+                }
+                MetricPresentation(
+                    value = value,
+                    unit = units.precipitationUnit,
+                    supporting = supporting
+                )
+            }
         }
-        MetricPresentation(value = value, unit = units.precipitationUnit)
-    }
-    is PrecipitationConfidence.Divided -> {
-        val value = if (units.sameDisplayedValue(precip.rainMinMm, precip.rainMaxMm, WeatherUnit.PRECIPITATION, 1)) {
-            units.value((precip.meta.centralAmountMm ?: precip.rainMeanMm), WeatherUnit.PRECIPITATION, if (units.precipitationInInches) 2 else 0)
-        } else {
-            "${units.value(precip.rainMinMm, WeatherUnit.PRECIPITATION, if (units.precipitationInInches) 2 else 0)}–${units.value(precip.rainMaxMm, WeatherUnit.PRECIPITATION, if (units.precipitationInInches) 2 else 0)}"
-        }
-        MetricPresentation(
-            value = value,
-            unit = units.precipitationUnit,
-            supporting = stringResource(
-                R.string.metric_precip_models_short,
-                precip.modelsForRain,
-                precip.modelCount
-            )
-        )
     }
 }
 

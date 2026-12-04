@@ -49,7 +49,8 @@ class ChronologyUiContract(unittest.TestCase):
     def test_daily_columns_use_shared_icon_rail_and_secondary_ranges(self):
         body = section(COLUMNS, 'internal fun TimelineMetric(',
                        'private fun TimelineSupportingText(')
-        self.assertIn('Box(Modifier.width(15.dp)', body)
+        self.assertIn('Box(Modifier.width(timelineMetricReadingStart - 7.dp)', body)
+        self.assertIn('val timelineMetricReadingStart = 22.dp', COLUMNS)
         self.assertIn('modifier = Modifier.weight(1f)', body)
         self.assertIn('rangeColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)', body)
         self.assertIn('horizontalAlignment = Alignment.Start', body)
@@ -64,7 +65,9 @@ class ChronologyUiContract(unittest.TestCase):
         self.assertIn('horizontalAlignment = Alignment.Start', columns)
         supporting = section(COLUMNS, 'private fun TimelineSupportingText(', 'private fun divergenceIconTag(')
         self.assertIn('.timelineMetricReadingInset()', supporting)
-        self.assertIn('padding(start = 22.dp, end = 5.dp)', supporting)
+        self.assertIn('val timelineMetricReadingStart = 22.dp', supporting)
+        self.assertIn('val timelineMetricReadingEnd = 5.dp', supporting)
+        self.assertIn('padding(start = timelineMetricReadingStart, end = timelineMetricReadingEnd)', supporting)
         chrono = CHRONO.split('DailyApparentRangeLabels(', 1)[1].split('} else {', 1)[0]
         self.assertNotIn('Alignment.Start', chrono)
 

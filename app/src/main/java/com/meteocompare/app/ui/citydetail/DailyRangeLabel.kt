@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -40,17 +41,36 @@ internal fun DailyRangeLabel(
     rangeColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     valueWeight: FontWeight? = FontWeight.SemiBold,
     singleLine: Boolean = false,
-    horizontalAlignment: Alignment.Horizontal = Alignment.CenterHorizontally
+    horizontalAlignment: Alignment.Horizontal = Alignment.CenterHorizontally,
+    valueModifier: Modifier = Modifier,
+    stacked: Boolean = false
 ) {
-    // Fast path for either time scale when a range is unavailable or hidden.
-    // No text measurement or layout negotiation is needed.
+    // Thermal readings use the same AnnotatedString layout as their width
+    // measurement. The plain String fast path may reconstruct a different
+    // MultiParagraph when GetTextLayoutResult is requested by accessibility/tests.
+    // Keep the real layout result, including when the range is hidden.
+    if (stacked) {
+        Column(modifier = modifier, horizontalAlignment = horizontalAlignment) {
+            Text(remember(value) { AnnotatedString(value) }, style = valueStyle,
+                color = valueColor, fontWeight = valueWeight, softWrap = false,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = if (valueTag != null) valueModifier.testTag(valueTag) else valueModifier)
+            if (!range.isNullOrBlank()) {
+                Text(remember(range) { AnnotatedString(range) }, style = rangeStyle,
+                    color = rangeColor, softWrap = false, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag(rangeTag))
+            }
+        }
+        return
+    }
+    // Fast path for other metrics when a range is unavailable or hidden.
     if (range.isNullOrBlank()) {
         Row(modifier = modifier,
             horizontalArrangement = if (horizontalAlignment == Alignment.Start) Arrangement.Start else Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically) {
             Text(value, style = valueStyle, color = valueColor, fontWeight = valueWeight,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = if (valueTag != null) Modifier.testTag(valueTag) else Modifier)
+                modifier = if (valueTag != null) valueModifier.testTag(valueTag) else valueModifier)
         }
         return
     }
@@ -65,7 +85,7 @@ internal fun DailyRangeLabel(
         ) {
             Text(value, style = valueStyle, color = valueColor, fontWeight = valueWeight,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = if (valueTag != null) Modifier.testTag(valueTag) else Modifier)
+                modifier = if (valueTag != null) valueModifier.testTag(valueTag) else valueModifier)
             Text(range, style = rangeStyle, color = rangeColor,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = 3.dp).weight(1f, fill = false).testTag(rangeTag))
@@ -90,7 +110,7 @@ internal fun DailyRangeLabel(
             ) {
                 Text(value, style = valueStyle, color = valueColor, fontWeight = valueWeight,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = if (valueTag != null) Modifier.testTag(valueTag) else Modifier)
+                    modifier = if (valueTag != null) valueModifier.testTag(valueTag) else valueModifier)
                 Text(range, style = rangeStyle, color = rangeColor,
                     maxLines = 1, modifier = Modifier.padding(start = 5.dp).testTag(rangeTag))
             }
@@ -102,7 +122,7 @@ internal fun DailyRangeLabel(
             ) {
                 Text(value, style = valueStyle, color = valueColor, fontWeight = valueWeight,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = if (valueTag != null) Modifier.testTag(valueTag) else Modifier)
+                    modifier = if (valueTag != null) valueModifier.testTag(valueTag) else valueModifier)
                 if (!range.isNullOrBlank()) {
                     Text(range, style = rangeStyle, color = rangeColor,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,

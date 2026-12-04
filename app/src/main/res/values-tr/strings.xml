@@ -1297,6 +1297,7 @@
     <string name="model_discontinued_lot1">Open-Meteo kaynağı durduruldu (BOM ACCESS)</string>
 
     <!-- Issue #60, lot 2: climate and convection -->
+    <string name="timeline_thermal_short">Yerel sapma</string>
     <string name="local_thermal_title">Yerel sıcaklık anomalileri</string>
     <string name="local_thermal_unavailable">İklim referansı veya günlük tahmin kullanılamıyor.</string>
     <string name="local_thermal_max">Maksimum</string>

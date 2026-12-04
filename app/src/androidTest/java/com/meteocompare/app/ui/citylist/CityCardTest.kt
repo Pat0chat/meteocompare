@@ -208,6 +208,35 @@ class CityCardTest {
     }
 
     @Test
+    fun accessibilityDescriptionRefreshesWithForecastAndUnits() {
+        val loaded = ForecastState.Loaded(
+            today = DayConfidence(TestFixtures.today, null, null, null, null), currentTemp = 20.0
+        )
+        val forecast = mutableStateOf<ForecastState>(loaded)
+        val units = mutableStateOf(WeatherUnits(UnitSystem.METRIC))
+        composeRule.setContent {
+            CompositionLocalProvider(LocalWeatherUnits provides units.value) {
+                MeteoCompareTheme {
+                    Surface {
+                        CityCard(state = CityCardState(TestFixtures.paris, forecast.value),
+                            onClick = {}, onRemove = {}, onRetry = {})
+                    }
+                }
+            }
+        }
+        fun description(state: ForecastState, weatherUnits: WeatherUnits): String =
+            com.meteocompare.app.ui.accessibility.A11yFormatter.cityCardDescription(
+                context.resources, CityCardState(TestFixtures.paris, state), weatherUnits)
+        composeRule.onNodeWithContentDescription(description(loaded, units.value), substring = true).assertExists()
+        val updated = loaded.copy(currentTemp = 35.0)
+        composeRule.runOnIdle { forecast.value = updated; units.value = WeatherUnits(UnitSystem.IMPERIAL) }
+        composeRule.onNodeWithContentDescription(description(updated, units.value), substring = true).assertExists()
+        val error = ForecastState.Error("New offline error")
+        composeRule.runOnIdle { forecast.value = error }
+        composeRule.onNodeWithContentDescription(description(error, units.value), substring = true).assertExists()
+    }
+
+    @Test
     fun error_state_shows_message_and_retry_callback() {
         var retried = false
         render(ForecastState.Error("Délai dépassé"), onRetry = { retried = true })

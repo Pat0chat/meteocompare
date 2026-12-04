@@ -1,0 +1,1 @@
+Zaman çizelgesi, güneşlenme tahminleri ve ERA5 iklim geçmişi hesaplamaları iyileştirildi. Geçici bellek tahsisleri azaltıldı, hava durumu kartlarının çizimi iyileştirildi. Dört tahmin motoru için regresyon testleri genişletildi. Her iki günlük zaman çizelgesinde yerel min/maks sıcaklık anomalileri.

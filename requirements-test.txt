@@ -1,0 +1,3 @@
+# IANA time zone rules for Python's zoneinfo (including Windows).
+# The pinned release reproduces the frozen 2026 regression vectors.
+tzdata==2026.2

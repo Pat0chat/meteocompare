@@ -156,7 +156,7 @@ jobs:
         run: |
           python3 scripts/summarize_android_test_results.py \
             --results app/build/outputs/androidTest-results/connected \
-            --api-level ${{ matrix.api-level }} --require-execution \
+            --api-level ${{ matrix.api-level }} --require-execution --require-v1251 \
             --summary "$GITHUB_STEP_SUMMARY"
 
       - name: Preserve failing device test reports
@@ -213,3 +213,27 @@ jobs:
           path: |
             ci-test-summary.md
             ci-test-summary.json
+
+  benchmarks-available:
+    name: Benchmarks available
+    needs: [python, android-jvm, android-device, test-report]
+    if: ${{ success() && github.ref_type == 'branch' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Publish manual benchmark launch link
+        env:
+          SERVER_URL: ${{ github.server_url }}
+          REPOSITORY: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+          QUALITY_RUN_ID: ${{ github.run_id }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          {
+            echo '## Performance — optional manual launch'
+            echo 'All quality checks passed, including Android API 35 and 36.'
+            printf '[Open Performance checks / Run workflow](%s/%s/actions/workflows/performance-checks.yml)\n\n' "$SERVER_URL" "$REPOSITORY"
+            printf 'After this quality run completes, select branch `%s` and enter `quality_run_id = %s` (optional if the branch still points to this commit).\n\n' "$BRANCH" "$QUALITY_RUN_ID"
+            printf 'Validated commit: `%s`. If the branch advances, run Quality checks again.\n' "$COMMIT_SHA"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -66,14 +66,13 @@ class WeatherPerformanceTest {
         val bean = ManagementFactory.getThreadMXBean() as? ThreadMXBean
         check(bean != null && bean.isThreadAllocatedMemorySupported) { "Thread allocation counter unavailable" }
         if (!bean.isThreadAllocatedMemoryEnabled) bean.isThreadAllocatedMemoryEnabled = true
-        val thread = Thread.currentThread().id
         repeat(5) { repeat(batch) { sink = operation() } }
         repeat(12) { index ->
-            val bytesBefore = bean.getThreadAllocatedBytes(thread)
+            val bytesBefore = bean.getCurrentThreadAllocatedBytes()
             val before = System.nanoTime()
             repeat(batch) { sink = operation() }
             val elapsed = System.nanoTime() - before
-            val bytes = bean.getThreadAllocatedBytes(thread) - bytesBefore
+            val bytes = bean.getCurrentThreadAllocatedBytes() - bytesBefore
             check(elapsed > 0 && bytes >= 0)
             println("METEOCOMPARE_PERF_V1 $name $index $batch $elapsed $bytes")
         }

@@ -1,0 +1,1 @@
+Optimización de la cronología, las estimaciones de insolación y la agregación del historial climático ERA5. Menos asignaciones temporales y una representación más eficiente de las tarjetas meteorológicas. Más pruebas de regresión para los cuatro motores. Anomalías térmicas mín./máx. en ambas vistas diarias.

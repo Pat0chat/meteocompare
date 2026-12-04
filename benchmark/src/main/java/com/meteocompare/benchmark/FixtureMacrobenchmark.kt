@@ -62,6 +62,80 @@ class FixtureMacrobenchmark {
         device.waitForIdle()
     }
 
+    @Test fun heterogeneousHome25() = measure("home_mixed25", "city_card_perf0") {
+        scrollMixedHome()
+    }
+
+    @Test fun heterogeneousHome50() = measure("home_mixed50", "city_card_perf0") {
+        scrollMixedHome()
+    }
+
+    @Test fun switchHourlyDailyWithEvents() = measure("timeline_events", "timeline_mode_selector") {
+        clickMode("display_mode_hourly")
+        awaitPoint("instant")
+        awaitTag("timeline_event_marker")
+        clickMode("display_mode_daily")
+        awaitPoint("date")
+        awaitTag("timeline_event_marker")
+    }
+
+    @Test fun navigateTenDaysWithEvents() = measure("timeline_events", "timeline_mode_selector") {
+        val button = dayTenButton()
+        val targetDate = checkNotNull(button.contentDescription).removePrefix("perf_day10:")
+        val targetTag = "timeline_point_date:$targetDate"
+        check(device.findObject(By.res(targetTag)) == null) { "Day 10 already visible" }
+        button.click()
+        awaitTag(targetTag)
+        awaitTag("timeline_event_marker")
+        device.waitForIdle()
+    }
+
+    @Test fun switchChronoAndRanges() = measure("timeline_events", "timeline_layout_selector") {
+        clickMode("timeline_layout_chrono")
+        awaitTag("timeline_chrono_view")
+        // Daily ranges toggle is below the chart; the fixture provides vertical scrolling.
+        scrollToTag("timeline_daily_ranges_toggle")
+        val toggle = checkNotNull(device.findObject(By.res("timeline_daily_ranges_toggle")))
+        check(!toggle.isChecked) { "Daily ranges already enabled" }
+        toggle.click()
+        check(device.wait(Until.hasObject(By.res("timeline_daily_ranges_toggle").checked(true)), 15_000)) {
+            "Daily ranges did not enable"
+        }
+        scrollToTag("timeline_layout_selector", backwards = true)
+        clickMode("timeline_layout_columns")
+        awaitPoint("date")
+    }
+
+    @Test fun realDetailSwitchRange() = measure("detail_extended", "detail_loaded") {
+        // The real LoadedView starts hourly; its own state and event selection are used.
+        clickMode("display_mode_daily")
+        awaitPoint("date")
+        clickMode("display_mode_hourly")
+        awaitPoint("instant")
+    }
+
+    private fun MacrobenchmarkScope.scrollMixedHome() {
+        repeat(5) {
+            device.swipe(device.displayWidth / 2, device.displayHeight * 4 / 5,
+                device.displayWidth / 2, device.displayHeight / 3, 15)
+            device.waitForIdle()
+        }
+        check(device.findObject(By.res("city_card_perf0")) == null) { "Home did not scroll" }
+        check(device.findObject(By.res(Pattern.compile("city_card_perf[0-9]+"))) != null) { "No city visible" }
+    }
+
+    private fun MacrobenchmarkScope.scrollToTag(tag: String, backwards: Boolean = false) {
+        repeat(12) {
+            if (device.hasObject(By.res(tag))) return
+            val top = device.displayHeight / 4
+            val bottom = device.displayHeight * 3 / 4
+            device.swipe(device.displayWidth / 2, if (backwards) top else bottom,
+                device.displayWidth / 2, if (backwards) bottom else top, 18)
+            device.waitForIdle()
+        }
+        awaitTag(tag)
+    }
+
     private fun measure(screen: String, ready: String, metrics: List<Metric> = listOf(FrameTimingMetric()),
         block: MacrobenchmarkScope.() -> Unit) {
         rule.measureRepeated(packageName = PACKAGE, metrics = metrics,
@@ -72,9 +146,13 @@ class FixtureMacrobenchmark {
                     .putExtra("screen", screen))
                 awaitTag(ready)
                 device.waitForIdle()
-                if (screen == "timeline") {
+                if (screen == "timeline" || screen == "timeline_events") {
                     awaitPoint("date")
                     dayTenButton()
+                }
+                if (screen == "detail_extended") {
+                    scrollToTag("timeline_mode_selector")
+                    awaitPoint("instant")
                 }
             }, measureBlock = block)
     }

@@ -1,0 +1,1 @@
+Reference: GitHub Actions run 47083836716, commit d872a1be62a46ef5560f292420e84b82006732cb, Android API 35 emulator. The two normalized JSON files are unmodified from the supplied successful artifact. These are indicative reference measurements, not fixed latency acceptance thresholds. New v1.25.1 scenarios have no v1.25.0 counterpart and must not be reported as comparable.

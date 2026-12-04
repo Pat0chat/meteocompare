@@ -1301,6 +1301,7 @@
     <string name="model_discontinued_lot1">Source arrêtée sur Open-Meteo (BOM ACCESS)</string>
 
     <!-- Issue #60, lot 2: climate and convection -->
+    <string name="timeline_thermal_short">Écart local</string>
     <string name="local_thermal_title">Écarts thermiques locaux</string>
     <string name="local_thermal_unavailable">Référence climatique ou prévision journalière indisponible.</string>
     <string name="local_thermal_max">Maximum</string>

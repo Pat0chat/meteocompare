@@ -67,8 +67,9 @@ class ConditionPresentationV7Contract(unittest.TestCase):
 
     def test_generator_check_does_not_alter_fixtures(self):
         before = (ROOT / 'app/src/test/resources/weather_regression/v1/manifest.json').read_bytes()
-        subprocess.run([sys.executable, 'scripts/generate_weather_regression_corpus.py', '--check'],
-                       cwd=ROOT, check=True, capture_output=True, text=True)
+        result = subprocess.run([sys.executable, 'scripts/generate_weather_regression_corpus.py', '--check'],
+                       cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         after = (ROOT / 'app/src/test/resources/weather_regression/v1/manifest.json').read_bytes()
         self.assertEqual(before, after)
 

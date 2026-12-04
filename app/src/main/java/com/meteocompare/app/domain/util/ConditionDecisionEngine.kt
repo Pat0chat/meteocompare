@@ -208,7 +208,8 @@ internal object ConditionDecisionEngine {
         zone: ZoneId,
         period: DailyConditionPeriod = DailyConditionPeriod.FULL_DAY,
         solarWindow: ForecastSolarWindow? = null,
-        nextSolarWindow: ForecastSolarWindow? = null
+        nextSolarWindow: ForecastSolarWindow? = null,
+        hourlyDecision: ((Int) -> ConditionDecision)? = null
     ): ConditionDecision {
         val daily = series.daily
         val dailyIndex = daily.indexOfDate(date)
@@ -231,23 +232,25 @@ internal object ConditionDecisionEngine {
         } ?: return missing(setOf(if (period == DailyConditionPeriod.NIGHT)
             ConditionReason.MISSING_FOLLOWING_SUNRISE else ConditionReason.MISSING_SOLAR_WINDOW))
         if (end <= start) return missing(setOf(ConditionReason.MISSING_SOLAR_WINDOW))
-        return periodBetween(series, start, end, dailyIndex, period == DailyConditionPeriod.FULL_DAY)
+        return periodBetween(series, start, end, dailyIndex, period == DailyConditionPeriod.FULL_DAY, hourlyDecision)
             .inZone(zone)
     }
 
     /** For deterministic fixture testing, independent of sunrise/sunset lookup. */
     internal fun periodBetween(
         series: ForecastSeries, start: Instant, end: Instant,
-        dailyIndex: Int = -1, allowDailyMaximum: Boolean = false
+        dailyIndex: Int = -1, allowDailyMaximum: Boolean = false,
+        hourlyDecision: ((Int) -> ConditionDecision)? = null
     ): ConditionDecision {
         if (end <= start) return missing()
-        return classifyPeriodBetween(series, start, end, dailyIndex, allowDailyMaximum)
+        return classifyPeriodBetween(series, start, end, dailyIndex, allowDailyMaximum, hourlyDecision)
             .copy(timeWindow = ConditionTimeWindow(start, end))
     }
 
     private fun classifyPeriodBetween(
         series: ForecastSeries, start: Instant, end: Instant,
-        dailyIndex: Int, allowDailyMaximum: Boolean
+        dailyIndex: Int, allowDailyMaximum: Boolean,
+        hourlyDecision: ((Int) -> ConditionDecision)?
     ): ConditionDecision {
         val duration = Duration.between(start, end).seconds
         if (duration <= 0) return missing()
@@ -262,7 +265,7 @@ internal object ConditionDecisionEngine {
         val firstCandidate = start.coerceAtLeast(Instant.MIN.plusSeconds(HOUR_SECONDS)).minusSeconds(HOUR_SECONDS)
         val lastCandidate = end.coerceAtMost(Instant.MAX.minusSeconds(HOUR_SECONDS)).plusSeconds(HOUR_SECONDS)
         series.hourly.forEachTimestampInRange(firstCandidate, lastCandidate, includeEnd = true) { index, timestamp ->
-            val decision = hourly(series.hourly, index)
+            val decision = hourlyDecision?.invoke(index) ?: hourly(series.hourly, index)
             val window = decision.timeWindow ?: return@forEachTimestampInRange
             if (!window.endExclusive.isAfter(start) || !window.start.isBefore(end)) return@forEachTimestampInRange
             val previous = byInstant[timestamp]

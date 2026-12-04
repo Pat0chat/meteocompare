@@ -1,5 +1,11 @@
 package com.meteocompare.app.domain.model
 
+import com.meteocompare.app.core.units.WeatherUnits
+import com.meteocompare.app.ui.citydetail.dailyTimelineThermalAnomalies
+import com.meteocompare.app.ui.citydetail.dailyTimelineThermalRanges
+import com.meteocompare.app.ui.citydetail.timelineThermalDeltaLabel
+import java.util.Locale
+import kotlin.math.abs
 import com.meteocompare.app.domain.util.dailyPrecipitationPeak
 import com.meteocompare.app.domain.util.precipitationIntensityForHour
 import com.meteocompare.app.domain.util.dailyThermalAnomalies
@@ -268,6 +274,22 @@ class Issue60GeographicRegressionTest {
                 assertEquals(id, delta, actual.max.deltaC, 1e-10)
                 assertEquals(id, delta, actual.min.deltaC, 1e-10)
                 assertEquals(id, 3, actual.max.modelCount)
+                // Both daily layouts consume this display-only map and formatter.
+                // The independent oracle uses the fixture delta (not the displayed consensus).
+                val displayed = dailyTimelineThermalAnomalies(listOf(date), forecast, mapOf(normal.key to normal)).getValue(date)
+                assertEquals(id, actual, displayed)
+                val ranges = dailyTimelineThermalRanges(forecast, mapOf(date to displayed)).getValue(date)
+                for (range in listOf(ranges.max!!, ranges.min!!)) {
+                    assertEquals(id, delta - 1.0, range.lowC, 1e-10)
+                    assertEquals(id, delta + 1.0, range.highC, 1e-10)
+                }
+                val sign = if (delta < 0.0) "−" else if (delta > 0.0) "+" else ""
+                val celsius = sign + String.format(Locale.FRANCE, "%.1f", abs(delta)) + " °C"
+                val fahrenheit = sign + String.format(Locale.US, "%.1f", abs(delta) * 1.8) + " °F"
+                for (reading in listOf(displayed.max, displayed.min)) {
+                    assertEquals(id, celsius, timelineThermalDeltaLabel(reading, WeatherUnits(), Locale.FRANCE))
+                    assertEquals(id, fahrenheit, timelineThermalDeltaLabel(reading, WeatherUnits(UnitSystem.IMPERIAL), Locale.US))
+                }
                 assertEquals(id, actual, forecast.copy(seriesByModel = series.reversed().associateBy { it.model })
                     .dailyThermalAnomalies(date, mapOf(normal.key to normal)))
                 executed++

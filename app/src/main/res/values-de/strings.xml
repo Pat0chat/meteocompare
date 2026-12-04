@@ -1283,6 +1283,7 @@ Daten</string>
     <string name="model_discontinued_lot1">Quelle bei Open-Meteo eingestellt (BOM ACCESS)</string>
 
     <!-- Issue #60, lot 2: climate and convection -->
+    <string name="timeline_thermal_short">Lokale Abw.</string>
     <string name="local_thermal_title">Lokale Temperaturabweichungen</string>
     <string name="local_thermal_unavailable">Klimareferenz oder Tagesvorhersage nicht verfügbar.</string>
     <string name="local_thermal_max">Maximum</string>

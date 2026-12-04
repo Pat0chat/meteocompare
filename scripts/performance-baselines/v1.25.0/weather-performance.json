@@ -1,0 +1,275 @@
+{
+  "schema": "meteocompare-weather-perf-v1",
+  "workloads": {
+    "cape_24h": {
+      "ns_per_operation": 89585.0,
+      "bytes_per_operation": 30008.0,
+      "samples": [
+        {
+          "ns_per_operation": 144331.6,
+          "bytes_per_operation": 30008.0
+        },
+        {
+          "ns_per_operation": 80439.25,
+          "bytes_per_operation": 30008.0
+        },
+        {
+          "ns_per_operation": 61014.85,
+          "bytes_per_operation": 30008.0
+        },
+        {
+          "ns_per_operation": 92732.95,
+          "bytes_per_operation": 30008.0
+        },
+        {
+          "ns_per_operation": 93253.85,
+          "bytes_per_operation": 30008.0
+        },
+        {
+          "ns_per_operation": 86437.05,
+          "bytes_per_operation": 30013.2
+        },
+        {
+          "ns_per_operation": 96220.1,
+          "bytes_per_operation": 30008.0
+        },
+        {
+          "ns_per_operation": 97170.0,
+          "bytes_per_operation": 30008.0
+        },
+        {
+          "ns_per_operation": 102187.9,
+          "bytes_per_operation": 30010.4
+        },
+        {
+          "ns_per_operation": 64485.95,
+          "bytes_per_operation": 30008.0
+        },
+        {
+          "ns_per_operation": 59694.1,
+          "bytes_per_operation": 30008.0
+        },
+        {
+          "ns_per_operation": 58686.5,
+          "bytes_per_operation": 30008.0
+        }
+      ]
+    },
+    "convection_10d": {
+      "ns_per_operation": 500098.4,
+      "bytes_per_operation": 280744.0,
+      "samples": [
+        {
+          "ns_per_operation": 1476103.8,
+          "bytes_per_operation": 280744.0
+        },
+        {
+          "ns_per_operation": 459924.8,
+          "bytes_per_operation": 280787.2
+        },
+        {
+          "ns_per_operation": 589288.4,
+          "bytes_per_operation": 280904.0
+        },
+        {
+          "ns_per_operation": 561965.0,
+          "bytes_per_operation": 280744.0
+        },
+        {
+          "ns_per_operation": 463818.8,
+          "bytes_per_operation": 280756.8
+        },
+        {
+          "ns_per_operation": 407463.2,
+          "bytes_per_operation": 280744.0
+        },
+        {
+          "ns_per_operation": 565645.8,
+          "bytes_per_operation": 280763.2
+        },
+        {
+          "ns_per_operation": 495265.8,
+          "bytes_per_operation": 280744.0
+        },
+        {
+          "ns_per_operation": 575169.0,
+          "bytes_per_operation": 280744.0
+        },
+        {
+          "ns_per_operation": 486812.8,
+          "bytes_per_operation": 273064.0
+        },
+        {
+          "ns_per_operation": 504931.0,
+          "bytes_per_operation": 271777.6
+        },
+        {
+          "ns_per_operation": 483321.0,
+          "bytes_per_operation": 265384.0
+        }
+      ]
+    },
+    "thermal_10d": {
+      "ns_per_operation": 7068.33,
+      "bytes_per_operation": 6384.0,
+      "samples": [
+        {
+          "ns_per_operation": 8054.05,
+          "bytes_per_operation": 6384.0
+        },
+        {
+          "ns_per_operation": 6902.22,
+          "bytes_per_operation": 6384.0
+        },
+        {
+          "ns_per_operation": 6308.6,
+          "bytes_per_operation": 6384.0
+        },
+        {
+          "ns_per_operation": 8367.87,
+          "bytes_per_operation": 6390.72
+        },
+        {
+          "ns_per_operation": 8796.35,
+          "bytes_per_operation": 6384.0
+        },
+        {
+          "ns_per_operation": 8839.93,
+          "bytes_per_operation": 6384.0
+        },
+        {
+          "ns_per_operation": 8198.52,
+          "bytes_per_operation": 6384.0
+        },
+        {
+          "ns_per_operation": 5687.82,
+          "bytes_per_operation": 6384.0
+        },
+        {
+          "ns_per_operation": 6203.85,
+          "bytes_per_operation": 6384.0
+        },
+        {
+          "ns_per_operation": 6708.95,
+          "bytes_per_operation": 6384.0
+        },
+        {
+          "ns_per_operation": 5471.34,
+          "bytes_per_operation": 6384.0
+        },
+        {
+          "ns_per_operation": 7234.44,
+          "bytes_per_operation": 6384.0
+        }
+      ]
+    },
+    "era5_10y": {
+      "ns_per_operation": 2353387.6,
+      "bytes_per_operation": 2311820.8,
+      "samples": [
+        {
+          "ns_per_operation": 2473757.6,
+          "bytes_per_operation": 2397848.0
+        },
+        {
+          "ns_per_operation": 2461245.6,
+          "bytes_per_operation": 2397848.0
+        },
+        {
+          "ns_per_operation": 2678796.4,
+          "bytes_per_operation": 2397848.0
+        },
+        {
+          "ns_per_operation": 2808630.2,
+          "bytes_per_operation": 2397848.0
+        },
+        {
+          "ns_per_operation": 1933104.4,
+          "bytes_per_operation": 2397848.0
+        },
+        {
+          "ns_per_operation": 2148612.8,
+          "bytes_per_operation": 2397848.0
+        },
+        {
+          "ns_per_operation": 2513581.4,
+          "bytes_per_operation": 2225793.6
+        },
+        {
+          "ns_per_operation": 2239692.6,
+          "bytes_per_operation": 2193280.0
+        },
+        {
+          "ns_per_operation": 2152018.8,
+          "bytes_per_operation": 2193280.0
+        },
+        {
+          "ns_per_operation": 2168358.0,
+          "bytes_per_operation": 2193280.0
+        },
+        {
+          "ns_per_operation": 2514781.4,
+          "bytes_per_operation": 2193280.0
+        },
+        {
+          "ns_per_operation": 2245529.6,
+          "bytes_per_operation": 2193280.0
+        }
+      ]
+    },
+    "timeline_10d": {
+      "ns_per_operation": 6199099.166666666,
+      "bytes_per_operation": 5353197.333333333,
+      "samples": [
+        {
+          "ns_per_operation": 9906671.666666666,
+          "bytes_per_operation": 5531752.0
+        },
+        {
+          "ns_per_operation": 9288679.666666666,
+          "bytes_per_operation": 5507837.333333333
+        },
+        {
+          "ns_per_operation": 7363373.333333333,
+          "bytes_per_operation": 5426920.0
+        },
+        {
+          "ns_per_operation": 9802994.333333334,
+          "bytes_per_operation": 5427026.666666667
+        },
+        {
+          "ns_per_operation": 6891590.333333333,
+          "bytes_per_operation": 5426920.0
+        },
+        {
+          "ns_per_operation": 5933446.666666667,
+          "bytes_per_operation": 5424413.333333333
+        },
+        {
+          "ns_per_operation": 6385526.333333333,
+          "bytes_per_operation": 5281981.333333333
+        },
+        {
+          "ns_per_operation": 4431778.666666667,
+          "bytes_per_operation": 4892920.0
+        },
+        {
+          "ns_per_operation": 5704064.333333333,
+          "bytes_per_operation": 4890381.333333333
+        },
+        {
+          "ns_per_operation": 4739527.0,
+          "bytes_per_operation": 4892920.0
+        },
+        {
+          "ns_per_operation": 5061944.333333333,
+          "bytes_per_operation": 4890381.333333333
+        },
+        {
+          "ns_per_operation": 6012672.0,
+          "bytes_per_operation": 4890381.333333333
+        }
+      ]
+    }
+  }
+}

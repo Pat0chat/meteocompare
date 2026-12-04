@@ -78,7 +78,7 @@ data class HourlyForecast(
     // Forecast lists are read-only snapshots. Validate ordering once, lazily:
     // cached/imported series can contain gaps, duplicates or out-of-order rows.
     // The derived flag is not part of the data-class equality or copy contract.
-    private val orderedRandomAccess by lazy {
+    internal val orderedRandomAccess by lazy {
         timestamps is java.util.RandomAccess &&
             (1 until timestamps.size).all { timestamps[it - 1] <= timestamps[it] }
     }

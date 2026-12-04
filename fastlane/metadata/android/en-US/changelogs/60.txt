@@ -1,0 +1,1 @@
+Optimized timeline building, sunshine estimates and ERA5 climate history aggregation. Reduced temporary allocations and improved weather card rendering. Expanded regression checks across all four forecast engines. Local high/low temperature anomalies in both daily timeline layouts.

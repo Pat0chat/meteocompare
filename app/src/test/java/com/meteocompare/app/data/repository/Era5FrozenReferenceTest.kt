@@ -33,8 +33,11 @@ class Era5FrozenReferenceTest {
                 val (month, day) = row[0].split('-').map(String::toInt)
                 DayNormals.key(month, day) to (row[1].toDouble() to row[2].toDouble())
             }
-            val actual = requireNotNull(ClimateArchiveAggregation.completeNormals(response, LocalDate.of(2016, 1, 1), LocalDate.of(2025, 12, 31)))
-                .associateBy { it.key }
+            val actualNormals = requireNotNull(ClimateArchiveAggregation.completeNormals(response, LocalDate.of(2016, 1, 1), LocalDate.of(2025, 12, 31)))
+            // Exact source-order arithmetic against v1.25.0, in addition to the independent Decimal oracle.
+            assertEquals("$city v1.25.0 archive equivalence", ReferenceArchiveAggregation.completeNormals(
+                response, LocalDate.of(2016, 1, 1), LocalDate.of(2025, 12, 31)), actualNormals)
+            val actual = actualNormals.associateBy { it.key }
             assertEquals(city, expected.keys, actual.keys)
             for ((key, pair) in expected) {
                 assertEquals("$city/$key Tmax", pair.first, actual.getValue(key).tempMaxNormal, 1e-10)

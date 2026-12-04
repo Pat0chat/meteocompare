@@ -22,6 +22,11 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.meteocompare.app.R
 import com.meteocompare.app.domain.model.City
 import com.meteocompare.app.domain.model.CityForecast
+import com.meteocompare.app.domain.model.DailyForecast
+import com.meteocompare.app.domain.model.DayNormals
+import com.meteocompare.app.domain.model.HourlyForecast
+import com.meteocompare.app.core.units.WeatherUnits
+import com.meteocompare.app.core.units.WeatherUnit
 import com.meteocompare.app.domain.model.CityDetailSection
 import com.meteocompare.app.domain.model.VigilanceColor
 import com.meteocompare.app.domain.model.VigilanceForecast
@@ -66,6 +71,38 @@ class CityDetailContentTest {
         calculatedAt = TestFixtures.now,
         fetchedAt = forecast.fetchedAt
     )
+
+    @Test
+    fun dailyTimelineReceivesClimateNormalsAfterLoading() {
+        val date = TestFixtures.today
+        val source = TestFixtures.forecast()
+        // Daily-only input selects Daily without depending on localized selector text.
+        val forecast = source.copy(seriesByModel = source.seriesByModel.mapValues { (_, series) ->
+            series.copy(hourly = HourlyForecast(emptyList(), emptyList(), emptyList(), emptyList()),
+                daily = DailyForecast(listOf(date), listOf(25.0), listOf(8.0), listOf(0.0), listOf(12.0)))
+        })
+        val loaded = loadedState(forecast, ConfidenceCalculator(EqualWeighting()))
+        val state = mutableStateOf(loaded)
+        composeRule.setContent { MeteoCompareTheme {
+            CityDetailContent(state = state.value, isRefreshing = false,
+                biasState = BiasScreenState.EMPTY,
+                collapsedSections = CityDetailSection.entries.toSet() - CityDetailSection.TIMELINE,
+                snackbarHostState = snackbar, onBack = {}, onRefresh = {})
+        } }
+        val timeline = hasTestTag(TAG_SIMPLIFIED_TIMELINE)
+        composeRule.onNodeWithTag(TAG_DETAIL_LOADED).performScrollToNode(timeline)
+        composeRule.onNodeWithTag("columns_daily_thermal", useUnmergedTree = true).assertDoesNotExist()
+        val normal = DayNormals(date.monthValue, date.dayOfMonth, 20.0, 10.0)
+        composeRule.runOnIdle { state.value = loaded.copy(normals = mapOf(normal.key to normal)) }
+        composeRule.onNodeWithTag(TAG_DETAIL_LOADED).performScrollToNode(timeline)
+        val locale = context.resources.configuration.locales[0]
+        composeRule.onNodeWithTag("columns_daily_thermal_max", useUnmergedTree = true)
+            .assertTextEquals("Δ ${context.getString(R.string.today_summary_temp_max_short)} " +
+                WeatherUnits().signedDelta(5.0, WeatherUnit.TEMPERATURE, 1, locale, compact = true))
+        composeRule.onNodeWithTag("columns_daily_thermal_min", useUnmergedTree = true)
+            .assertTextEquals("Δ ${context.getString(R.string.today_summary_temp_min_short)} " +
+                WeatherUnits().signedDelta(-2.0, WeatherUnit.TEMPERATURE, 1, locale, compact = true))
+    }
 
     @Test
     fun loading_state_is_identifiable() {

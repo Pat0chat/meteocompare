@@ -67,11 +67,34 @@ class AndroidTestSummaryTests(unittest.TestCase):
         self.assertNotIn('\n', reporter.annotation_escape('bad\nnewline'))
         self.assertIn('%25', reporter.annotation_escape('100%'))
 
+    def test_v1251_regressions_must_be_present_once_and_pass(self):
+        import xml.etree.ElementTree as ET
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'TEST-ui.xml'
+            args = ['--results', directory, '--require-execution', '--require-v1251']
+            for state in ('success', 'missing', 'duplicate', 'skipped', 'failure'):
+                with self.subTest(state=state):
+                    root = ET.Element('testsuite')
+                    ET.SubElement(root, 'testcase', classname='other', name='passes')
+                    for index, (cls, method) in enumerate(sorted(reporter.V1251_REQUIRED_TESTS)):
+                        if index == 0 and state == 'missing':
+                            continue
+                        case = ET.SubElement(root, 'testcase', classname=cls, name=method)
+                        if index == 0 and state == 'duplicate':
+                            ET.SubElement(root, 'testcase', classname=cls, name=method)
+                        if index == 0 and state in ('skipped', 'failure'):
+                            ET.SubElement(case, state)
+                    ET.ElementTree(root).write(path, encoding='utf-8')
+                    proc = subprocess.run([sys.executable, str(SCRIPT), *args],
+                                          capture_output=True, text=True, timeout=10)
+                    self.assertEqual(0 if state == 'success' else 1, proc.returncode, proc.stdout)
+
     def test_workflows_publish_diagnostics_after_failed_emulator_step(self):
         for workflow in ('quality-checks.yml', 'release-fdroid.yml'):
             with self.subTest(workflow=workflow):
                 text = (ROOT / '.github/workflows' / workflow).read_text(encoding='utf-8')
                 self.assertIn('scripts/summarize_android_test_results.py', text)
+                self.assertIn('--require-v1251', text)
                 self.assertIn('--summary "$GITHUB_STEP_SUMMARY"', text)
                 self.assertRegex(text, r'(?s)Show Android test failures in GitHub job summary.*?if: always\(\)')
                 self.assertIn('if-no-files-found: warn', text)
