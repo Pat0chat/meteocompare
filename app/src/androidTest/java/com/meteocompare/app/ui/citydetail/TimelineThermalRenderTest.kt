@@ -60,10 +60,14 @@ class TimelineThermalRenderTest {
         return "Δ $label ${reading(value, units).replace(" ${units.temperatureUnit}", units.temperatureUnit)}"
     }
 
-    private fun assertStacked(value: DpRect, range: DpRect) {
+    private fun assertStacked(value: DpRect, range: DpRect, alignStart: Boolean = false) {
         assertTrue("Range must be on the next line", range.top >= value.bottom)
-        assertTrue("Range must be centered below the value",
-            abs((value.left.value + value.right.value) / 2f - (range.left.value + range.right.value) / 2f) <= 1f)
+        if (alignStart) {
+            assertTrue("Range must start at the same x as its value", abs(value.left.value - range.left.value) <= 1f)
+        } else {
+            assertTrue("Range must be centered below the value",
+                abs((value.left.value + value.right.value) / 2f - (range.left.value + range.right.value) / 2f) <= 1f)
+        }
     }
 
     private fun textLayout(node: SemanticsNodeInteraction): TextLayoutResult {
@@ -103,6 +107,12 @@ class TimelineThermalRenderTest {
             val high = composeRule.onNodeWithTag("${prefix}_max", useUnmergedTree = true).getUnclippedBoundsInRoot()
             val low = composeRule.onNodeWithTag("${prefix}_min", useUnmergedTree = true).getUnclippedBoundsInRoot()
             assertTrue("No excess space between the extrema", abs(low.top.value - high.top.value - expectedHeight / 2f) <= 1f)
+            if (!ranges.value) {
+                for (bounds in listOf(high, low)) {
+                    assertTrue("Without ranges the reading stays centered",
+                        abs((bounds.left.value + bounds.right.value - cell.left.value - cell.right.value) / 2f) <= 1f)
+                }
+            }
             composeRule.onNodeWithTag("timeline_thermal_explanation").assertDoesNotExist()
             composeRule.onNodeWithTag("timeline_thermal_explanation_dialog").assertDoesNotExist()
         }
@@ -112,7 +122,16 @@ class TimelineThermalRenderTest {
                 if (visible) {
                     node.assertTextEquals(requireNotNull(timelineThermalRangeLabel(spread, units.value, locale)))
                     val value = composeRule.onNodeWithTag("${prefix}_$key", useUnmergedTree = true)
-                    assertStacked(value.getUnclippedBoundsInRoot(), node.getUnclippedBoundsInRoot())
+                    val alignStart = prefix == "columns_daily_thermal"
+                    val bounds = value.getUnclippedBoundsInRoot()
+                    assertStacked(bounds, node.getUnclippedBoundsInRoot(), alignStart)
+                    if (alignStart) {
+                        // Both extrema and their spreads share the ordinary metric reading rail.
+                        val rain = composeRule.onNodeWithTag("columns_daily_rain_probability_value", useUnmergedTree = true)
+                            .getUnclippedBoundsInRoot()
+                        assertTrue("Thermal reading must align with other daily metrics",
+                            abs(bounds.left.value - rain.left.value) <= 1f)
+                    }
                 } else node.assertDoesNotExist()
             }
         }
@@ -207,13 +226,14 @@ class TimelineThermalRenderTest {
                 MeteoCompareTheme(themePreference = ThemePreference.DARK, dynamicColor = false) {
                     val readingWidth = rememberTimelineThermalReadingWidth(
                         listOf(SimplifiedTimelinePoint(date = date)), mapOf(date to DailyThermalAnomalies(max, min)),
-                        mapOf(date to ranges), units, showRanges.value
+                        mapOf(date to ranges), units, showRanges.value, alignWithColumnMetrics = true
                     )
                     // A large-font reading may be wider than the viewport. The real timelines
                     // scroll horizontally; reproduce that constraint instead of clipping the text.
                     Row(Modifier.horizontalScroll(rememberScrollState())) {
                         Box(Modifier.width(timelineColumnWidth(DisplayMode.DAILY, showRanges.value, true, 2f, readingWidth))) {
-                            TimelineThermalCell(DailyThermalAnomalies(max, min), units, "large_thermal", showRanges.value, ranges)
+                            TimelineThermalCell(DailyThermalAnomalies(max, min), units, "large_thermal", showRanges.value, ranges,
+                                alignWithColumnMetrics = true)
                         }
                     }
                 }
@@ -236,7 +256,7 @@ class TimelineThermalRenderTest {
                 val range = composeRule.onNodeWithTag("large_thermal_${key}_range", useUnmergedTree = true)
                 if (enabled) {
                     range.performScrollTo().assertIsDisplayed()
-                    assertStacked(value.getUnclippedBoundsInRoot(), range.getUnclippedBoundsInRoot())
+                    assertStacked(value.getUnclippedBoundsInRoot(), range.getUnclippedBoundsInRoot(), alignStart = true)
                     val rangeLayouts = mutableListOf<TextLayoutResult>()
                     val rangeAction = range.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action
                     assertTrue(rangeAction?.invoke(rangeLayouts) == true)

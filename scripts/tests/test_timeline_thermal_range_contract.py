@@ -55,6 +55,19 @@ class ThermalRangeContractTest(unittest.TestCase):
         self.assertNotIn('tight =', heading)
         self.assertIn('verticalPadding = 3.dp', heading)
 
+    def test_columns_thermal_ranges_share_metric_reading_rail(self):
+        columns = (UI / 'citydetail/SimplifiedTimeline.kt').read_text(encoding='utf-8')
+        chrono = (UI / 'citydetail/ChronoTimeline.kt').read_text(encoding='utf-8')
+        cell = (UI / 'citydetail/TimelineThermalCell.kt').read_text(encoding='utf-8')
+        self.assertIn('alignWithColumnMetrics = layout == TimelineLayout.COLUMNS', columns)
+        self.assertIn('"columns_daily_thermal", showDailyRanges, thermalRanges,\n                alignWithColumnMetrics = true', columns)
+        self.assertNotIn('alignWithColumnMetrics = true', chrono)
+        self.assertIn('val alignStart = showRanges && alignWithColumnMetrics', cell)
+        self.assertIn('if (alignStart) Modifier.timelineMetricReadingInset()', cell)
+        self.assertIn('timelineMetricReadingStart + timelineMetricReadingEnd else 6.dp', cell)
+        self.assertIn('widest.toDp() } + readingInset + 2.dp', cell)
+        self.assertIn('stacked = true, horizontalAlignment = horizontalAlignment', cell)
+
     def test_jvm_benchmark_uses_current_thread_allocation_counter(self):
         benchmark = (UI.parents[5] / 'test/java/com/meteocompare/app/performance/WeatherPerformanceTest.kt')
         source = benchmark.read_text(encoding='utf-8')

@@ -156,7 +156,8 @@ internal fun SimplifiedTimelineCard(
     val snapFlingBehavior = rememberSnapFlingBehavior(listState)
     val density = LocalDensity.current
     val thermalWidth = if (showThermal) rememberTimelineThermalReadingWidth(
-        points, thermalAnomalies, thermalRanges, LocalWeatherUnits.current, showDailyRanges
+        points, thermalAnomalies, thermalRanges, LocalWeatherUnits.current, showDailyRanges,
+        alignWithColumnMetrics = layout == TimelineLayout.COLUMNS
     ) else 0.dp
     val columnWidth = timelineColumnWidth(mode, showDailyRanges, showThermal, density.fontScale, thermalWidth)
     val chronoWidth = chronoPointWidth(mode, showDailyRanges, showThermal, density.fontScale, thermalWidth)
@@ -876,7 +877,8 @@ private fun TimelinePointColumn(
         }
 
         if (showThermal) {
-            TimelineThermalCell(thermalAnomalies, units, "columns_daily_thermal", showDailyRanges, thermalRanges)
+            TimelineThermalCell(thermalAnomalies, units, "columns_daily_thermal", showDailyRanges, thermalRanges,
+                alignWithColumnMetrics = true)
         }
 
         PrecipitationHeatIndicator(
@@ -1349,12 +1351,12 @@ internal fun TimelineMetric(
     }
     Row(
         modifier = modifier.fillMaxWidth().heightIn(min = 19.dp)
-            .padding(start = 7.dp, end = 5.dp).then(semanticModifier),
+            .padding(start = 7.dp, end = timelineMetricReadingEnd).then(semanticModifier),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // Fixed narrow icon rail; labels (including wrapped spreads) start at
         // one common baseline, rather than drifting across the column.
-        Box(Modifier.width(15.dp), contentAlignment = Alignment.CenterStart) {
+        Box(Modifier.width(timelineMetricReadingStart - 7.dp), contentAlignment = Alignment.CenterStart) {
             Icon(icon, contentDescription = null, tint = tint,
                 modifier = Modifier.size(12.dp)
                     .then(iconTag?.let { Modifier.testTag(it) } ?: Modifier))
@@ -1413,7 +1415,10 @@ private fun TimelineSupportingText(
 }
 
 // Shared reading inset for iconless rows: 7 dp start padding + 15 dp icon rail.
-private fun Modifier.timelineMetricReadingInset(): Modifier = padding(start = 22.dp, end = 5.dp)
+internal val timelineMetricReadingStart = 22.dp
+internal val timelineMetricReadingEnd = 5.dp
+internal fun Modifier.timelineMetricReadingInset(): Modifier =
+    padding(start = timelineMetricReadingStart, end = timelineMetricReadingEnd)
 
 private fun divergenceIconTag(reason: DivergenceReason): String = when (reason) {
     DivergenceReason.PRECIPITATION -> TAG_TIMELINE_DIVERGENCE_ICON_RAIN
