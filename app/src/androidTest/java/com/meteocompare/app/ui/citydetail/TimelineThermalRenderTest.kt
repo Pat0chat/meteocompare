@@ -158,17 +158,30 @@ class TimelineThermalRenderTest {
             hasAnyAncestor(hasTestTag("timeline_chrono_thermal_title")), useUnmergedTree = true)
         val standardHeading = composeRule.onNode(hasText(context.getString(R.string.metric_temperature)) and
             hasAnyAncestor(hasTestTag(TAG_TIMELINE_CHRONO_VIEW)), useUnmergedTree = true)
-        assertEquals(textLayout(standardHeading).layoutInput.style.fontSize, textLayout(heading).layoutInput.style.fontSize)
-        assertTrue("Thermal heading must not be clipped", !textLayout(heading).hasVisualOverflow)
+        fun assertHeadingReadable() {
+            val result = textLayout(heading)
+            val diagnostic = "ranges=${ranges.value}, text=${result.layoutInput.text}, " +
+                "size=${result.size}, constraints=${result.layoutInput.constraints}, " +
+                "widthOverflow=${result.didOverflowWidth}, heightOverflow=${result.didOverflowHeight}"
+            assertEquals(diagnostic, textLayout(standardHeading).layoutInput.style.fontSize, result.layoutInput.style.fontSize)
+            assertEquals("Thermal heading must use the available width: $diagnostic",
+                result.layoutInput.constraints.maxWidth, result.size.width)
+            assertTrue("Thermal heading must not be clipped: $diagnostic", !result.hasVisualOverflow)
+            assertTrue("Thermal heading must contain at least one line: $diagnostic", result.lineCount > 0)
+            for (line in 0 until result.lineCount) {
+                assertTrue("Thermal heading must not be ellipsized: $diagnostic", !result.isLineEllipsized(line))
+            }
+            assertEquals(diagnostic, result.layoutInput.text.length, result.getLineEnd(result.lineCount - 1))
+        }
+        assertHeadingReadable()
         assertTrue(abs(lane.getUnclippedBoundsInRoot().heightDp() - 64f) <= 1f)
         composeRule.runOnIdle { ranges.value = false }
         assertValues("timeline_daily_thermal", warm, cold)
         assertRanges("timeline_daily_thermal", false)
-        assertTrue(abs(lane.getUnclippedBoundsInRoot().heightDp() - 56f) <= 1f)
+        assertTrue("Chrono heading retains its 64 dp minimum without ranges", abs(lane.getUnclippedBoundsInRoot().heightDp() - 64f) <= 1f)
         assertEquals(title.getUnclippedBoundsInRoot().top, lane.getUnclippedBoundsInRoot().top)
         assertEquals(title.getUnclippedBoundsInRoot().bottom, lane.getUnclippedBoundsInRoot().bottom)
-        assertEquals(textLayout(standardHeading).layoutInput.style.fontSize, textLayout(heading).layoutInput.style.fontSize)
-        assertTrue(!textLayout(heading).hasVisualOverflow)
+        assertHeadingReadable()
         val zero = ThermalAnomaly(10.0, 10.0, 1)
         composeRule.runOnIdle { anomalies.value = mapOf(date to DailyThermalAnomalies(null, zero)); ranges.value = false }
         assertValues("timeline_daily_thermal", null, zero)

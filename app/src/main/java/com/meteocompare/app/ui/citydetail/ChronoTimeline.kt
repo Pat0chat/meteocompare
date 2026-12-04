@@ -74,6 +74,7 @@ import androidx.compose.ui.semantics.Role
 import com.meteocompare.app.core.units.weatherStringResource as stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -352,7 +353,8 @@ private fun ChronoLabelsColumn(
                 height = chronoThermalHeight(LocalDensity.current.fontScale, showDailyRanges),
                 tint = temperatureMetricAccent(),
                 interactionTag = "timeline_chrono_thermal_title",
-                verticalPadding = 3.dp
+                verticalPadding = 3.dp,
+                fillTitleWidth = true
             )
             ChronoRowLabel(
                 icon = Icons.Outlined.Cloud,
@@ -488,7 +490,8 @@ private fun ChronoRowLabel(
     onClick: (() -> Unit)? = null,
     interactionTag: String? = null,
     compact: Boolean = false,
-    verticalPadding: Dp = if (compact) 3.dp else 8.dp
+    verticalPadding: Dp = if (compact) 3.dp else 8.dp,
+    fillTitleWidth: Boolean = false
 ) {
     val clickModifier = if (onClick != null) {
         Modifier.clickable(
@@ -508,14 +511,33 @@ private fun ChronoRowLabel(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = if (compact) MaterialTheme.typography.labelSmall.copy(lineHeight = 13.sp) else MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
+            val titleStyle = if (compact) MaterialTheme.typography.labelSmall.copy(lineHeight = 13.sp)
+                else MaterialTheme.typography.labelMedium
+            if (fillTitleWidth) {
+                // The thermal heading can wrap when ranges narrow the fixed rail.
+                // Use the full available pixel width and retain the actual layout
+                // result (observed 220 px size vs 221 px paragraph constraint
+                // when querying the String fast path's semantics result).
+                Text(
+                    text = remember(title) { AnnotatedString(title) },
+                    modifier = Modifier.fillMaxWidth(),
+                    style = titleStyle,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    softWrap = true,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            } else {
+                Text(
+                    text = title,
+                    style = titleStyle,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
             Spacer(Modifier.height(2.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),

@@ -51,10 +51,12 @@ class ChronoTimelineTemperatureTest {
         assertEquals(96.dp, timelineThermalHeight(1.5f, true))
         assertEquals(128.dp, timelineThermalHeight(2f, true))
         // Chrono has room for a normal two-line heading and unit even without ranges.
-        assertEquals(56.dp, chronoThermalHeight())
+        assertEquals(64.dp, chronoThermalHeight())
         assertEquals(64.dp, chronoThermalHeight(showRanges = true))
-        assertEquals(112.dp, chronoThermalHeight(2f))
+        assertEquals(128.dp, chronoThermalHeight(2f))
         assertEquals(128.dp, chronoThermalHeight(2f, true))
+        assertEquals(96.dp, chronoThermalHeight(1.5f))
+        assertEquals(96.dp, chronoThermalHeight(1.5f, true))
         // Both layouts expand only when an actual thermal reading is wider.
         assertEquals(180.dp, timelineColumnWidth(DisplayMode.DAILY, true, true, 1f, 180.dp))
         assertEquals(180.dp, chronoPointWidth(DisplayMode.DAILY, true, true, 1f, 180.dp))

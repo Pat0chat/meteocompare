@@ -39,8 +39,10 @@ internal fun timelineThermalHeight(fontScale: Float = 1f, showRanges: Boolean = 
 
 // Chrono's fixed heading also contains a title, an icon and the unit. Keep
 // the normal heading typography, even when the readings themselves are compact.
+// Keep the 64 dp minimum in both range modes for a wrapped title and its
+// support line, independently of the width used to lay out the title.
 internal fun chronoThermalHeight(fontScale: Float = 1f, showRanges: Boolean = false) =
-    maxOf(56.dp * fontScale.coerceAtLeast(1f), timelineThermalHeight(fontScale, showRanges))
+    maxOf(64.dp * fontScale.coerceAtLeast(1f), timelineThermalHeight(fontScale, showRanges))
 
 private fun thermalReadingText(shortLabel: String, value: String, units: WeatherUnits): String =
     "Δ $shortLabel ${value.replace(" ${units.temperatureUnit}", units.temperatureUnit)}"

@@ -84,6 +84,32 @@ class ThermalRangeContractTest(unittest.TestCase):
         gate = (UI.parents[7] / 'scripts/summarize_android_test_results.py').read_text(encoding='utf-8')
         self.assertIn("'constrainedThermalReadingStillReportsRealTruncation'", gate)
 
+    def test_chrono_thermal_heading_keeps_room_without_ranges(self):
+        cell = (UI / 'citydetail/TimelineThermalCell.kt').read_text(encoding='utf-8')
+        self.assertIn('maxOf(64.dp * fontScale.coerceAtLeast(1f), timelineThermalHeight(fontScale, showRanges))', cell)
+        self.assertIn('(if (showRanges) 64.dp else 40.dp)', cell)
+        render = (UI.parents[5] / 'androidTest/java/com/meteocompare/app/ui/citydetail/TimelineThermalRenderTest.kt').read_text(encoding='utf-8')
+        self.assertEqual(render.count('assertHeadingReadable()'), 3)  # definition + both modes
+        self.assertIn('!result.isLineEllipsized(line)', render)
+        self.assertIn('result.getLineEnd(result.lineCount - 1)', render)
+
+    def test_chrono_thermal_heading_uses_actual_full_width_text_layout(self):
+        chrono = (UI / 'citydetail/ChronoTimeline.kt').read_text(encoding='utf-8')
+        heading = chrono.split('if (showThermal) ChronoRowLabel(', 1)[1].split('ChronoRowLabel(', 1)[0]
+        self.assertIn('fillTitleWidth = true', heading)
+        self.assertEqual(chrono.count('fillTitleWidth = true'), 1)
+        self.assertIn('fillTitleWidth: Boolean = false', chrono)
+        full = chrono.split('if (fillTitleWidth) {', 1)[1].split('} else {', 1)[0]
+        self.assertIn('text = remember(title) { AnnotatedString(title) }', full)
+        self.assertIn('modifier = Modifier.fillMaxWidth()', full)
+        self.assertIn('style = titleStyle', full)
+        self.assertIn('softWrap = true', full)
+        self.assertIn('maxLines = 2', full)
+        self.assertIn('overflow = TextOverflow.Ellipsis', full)
+        render = (UI.parents[5] / 'androidTest/java/com/meteocompare/app/ui/citydetail/TimelineThermalRenderTest.kt').read_text(encoding='utf-8')
+        self.assertIn('result.layoutInput.constraints.maxWidth, result.size.width', render)
+        self.assertIn('!result.hasVisualOverflow', render)
+
     def test_jvm_benchmark_uses_current_thread_allocation_counter(self):
         benchmark = (UI.parents[5] / 'test/java/com/meteocompare/app/performance/WeatherPerformanceTest.kt')
         source = benchmark.read_text(encoding='utf-8')
