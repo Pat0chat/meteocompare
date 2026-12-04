@@ -41,7 +41,8 @@ internal fun DailyRangeLabel(
     valueWeight: FontWeight? = FontWeight.SemiBold,
     singleLine: Boolean = false,
     horizontalAlignment: Alignment.Horizontal = Alignment.CenterHorizontally,
-    valueModifier: Modifier = Modifier
+    valueModifier: Modifier = Modifier,
+    stacked: Boolean = false
 ) {
     // Fast path for either time scale when a range is unavailable or hidden.
     // No text measurement or layout negotiation is needed.
@@ -52,6 +53,18 @@ internal fun DailyRangeLabel(
             Text(value, style = valueStyle, color = valueColor, fontWeight = valueWeight,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = if (valueTag != null) valueModifier.testTag(valueTag) else valueModifier)
+        }
+        return
+    }
+    // Thermal anomalies always show their spread below the main reading.
+    // Avoid measuring both strings again: their column width is precomputed.
+    if (stacked) {
+        Column(modifier = modifier, horizontalAlignment = horizontalAlignment) {
+            Text(value, style = valueStyle, color = valueColor, fontWeight = valueWeight,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = if (valueTag != null) valueModifier.testTag(valueTag) else valueModifier)
+            Text(range, style = rangeStyle, color = rangeColor,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag(rangeTag))
         }
         return
     }

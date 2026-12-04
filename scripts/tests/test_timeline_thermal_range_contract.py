@@ -18,7 +18,46 @@ class ThermalRangeContractTest(unittest.TestCase):
         cell = (UI / 'citydetail/TimelineThermalCell.kt').read_text(encoding='utf-8')
         self.assertIn('"columns_daily_thermal", showDailyRanges, thermalRanges', columns)
         self.assertIn('"timeline_daily_thermal", showDailyRanges, point.date?.let(thermalRanges::get)', chrono)
-        self.assertIn('DailyRangeLabel(value = "Δ $shortLabel $compactValue"', cell)
-        self.assertIn('timelineThermalHeight(fontScale, showDailyRanges)', chrono)
+        self.assertIn('DailyRangeLabel(value = thermalReadingText(shortLabel, value, units)', cell)
+        self.assertIn('chronoThermalHeight(fontScale, showDailyRanges)', chrono)
         self.assertIn('if (showRanges) ranges?.max else null', cell)
         self.assertIn('if (showRanges) ranges?.min else null', cell)
+
+    def test_stacked_thermal_geometry_and_focus_share_the_measured_width(self):
+        columns = (UI / 'citydetail/SimplifiedTimeline.kt').read_text(encoding='utf-8')
+        chrono = (UI / 'citydetail/ChronoTimeline.kt').read_text(encoding='utf-8')
+        cell = (UI / 'citydetail/TimelineThermalCell.kt').read_text(encoding='utf-8')
+        self.assertIn('stacked = true', cell)
+        self.assertIn('(if (showRanges) 64.dp else 40.dp)', cell)
+        self.assertIn('height(timelineThermalHeight(LocalDensity.current.fontScale, showRanges))', cell)
+        self.assertIn('maxOf(valueWidth, spread?.let', cell)
+        self.assertIn('height(chronoThermalHeight(LocalDensity.current.fontScale, showDailyRanges))', chrono)
+        self.assertIn('height = chronoThermalHeight(LocalDensity.current.fontScale, showDailyRanges)', chrono)
+        self.assertIn('rememberTimelineThermalReadingWidth(', columns)
+        self.assertIn('thermalReadingWidth = thermalWidth', columns)
+        self.assertIn('pointWidthPx = chronoWidth.roundToPx()', columns)
+        self.assertIn('columnWidth = columnWidth', columns)
+        self.assertIn('maxOf(base * fontScale.coerceAtLeast(1f), thermalReadingWidth)', columns)
+        self.assertIn('maxOf(148.dp * fontScale.coerceAtLeast(1f), thermalReadingWidth)', chrono)
+
+    def test_thermal_ranges_use_explicit_stacked_layout_without_an_intro_note(self):
+        columns = (UI / 'citydetail/SimplifiedTimeline.kt').read_text(encoding='utf-8')
+        chrono = (UI / 'citydetail/ChronoTimeline.kt').read_text(encoding='utf-8')
+        cell = (UI / 'citydetail/TimelineThermalCell.kt').read_text(encoding='utf-8')
+        range_label = (UI / 'citydetail/DailyRangeLabel.kt').read_text(encoding='utf-8')
+        self.assertNotIn('TimelineThermalExplanation', columns + cell)
+        stacked = range_label.split('if (stacked) {', 1)[1].split('if (singleLine)', 1)[0]
+        self.assertIn('Column(', stacked)
+        self.assertLess(stacked.index('Text(value'), stacked.index('Text(range'))
+        self.assertLess(range_label.index('if (range.isNullOrBlank())'), range_label.index('if (stacked)'))
+        heading = chrono.split('if (showThermal) ChronoRowLabel(', 1)[1].split('ChronoRowLabel(', 1)[0]
+        self.assertNotIn('compact = true', heading)
+        self.assertNotIn('tight =', heading)
+        self.assertIn('verticalPadding = 3.dp', heading)
+
+    def test_jvm_benchmark_uses_current_thread_allocation_counter(self):
+        benchmark = (UI.parents[5] / 'test/java/com/meteocompare/app/performance/WeatherPerformanceTest.kt')
+        source = benchmark.read_text(encoding='utf-8')
+        self.assertNotIn('Thread.currentThread().id', source)
+        self.assertNotIn('getThreadAllocatedBytes(', source)
+        self.assertEqual(2, source.count('bean.getCurrentThreadAllocatedBytes()'))

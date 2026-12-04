@@ -14,7 +14,7 @@ class ChronoTimelineTemperatureTest {
         for (ranges in listOf(false, true)) for (scale in listOf(1f, 1.5f, 2f)) {
             val base = chronoRowHeights(DisplayMode.DAILY, ranges, scale, true, true)
             val withThermal = chronoRowHeights(DisplayMode.DAILY, ranges, scale, true, true, showThermal = true)
-            assertEquals(base.take(3) + listOf(timelineThermalHeight(scale, ranges)) + base.drop(3), withThermal)
+            assertEquals(base.take(3) + listOf(chronoThermalHeight(scale, ranges)) + base.drop(3), withThermal)
             assertEquals(chronoRowHeights(DisplayMode.HOURLY, ranges, scale, true, true),
                 chronoRowHeights(DisplayMode.HOURLY, ranges, scale, true, true, showThermal = true))
         }
@@ -38,13 +38,30 @@ class ChronoTimelineTemperatureTest {
     }
 
     @Test
-    fun daily_ranges_fit_into_compact_columns_and_do_not_widen_the_chrono_grid() {
+    fun daily_ranges_keep_original_width_unless_thermal_readings_need_more_space() {
         assertEquals(224.dp, timelineColumnWidth(DisplayMode.DAILY, false, true, 2f))
         assertEquals(272.dp, timelineColumnWidth(DisplayMode.DAILY, true, true, 2f))
         assertEquals(296.dp, chronoPointWidth(DisplayMode.DAILY, true, true, 2f))
         assertEquals(128.dp, chronoPointWidth(DisplayMode.HOURLY, true, true, 2f))
         assertEquals(136.dp, timelineColumnWidth(DisplayMode.HOURLY, true, true, 2f))
-        assertTrue(timelineThermalHeight(2f, true) > timelineThermalHeight(2f, false))
+        assertEquals(40.dp, timelineThermalHeight())
+        assertEquals(60.dp, timelineThermalHeight(1.5f))
+        assertEquals(80.dp, timelineThermalHeight(2f))
+        assertEquals(64.dp, timelineThermalHeight(showRanges = true))
+        assertEquals(96.dp, timelineThermalHeight(1.5f, true))
+        assertEquals(128.dp, timelineThermalHeight(2f, true))
+        // Chrono has room for a normal two-line heading and unit even without ranges.
+        assertEquals(56.dp, chronoThermalHeight())
+        assertEquals(64.dp, chronoThermalHeight(showRanges = true))
+        assertEquals(112.dp, chronoThermalHeight(2f))
+        assertEquals(128.dp, chronoThermalHeight(2f, true))
+        // Both layouts expand only when an actual thermal reading is wider.
+        assertEquals(180.dp, timelineColumnWidth(DisplayMode.DAILY, true, true, 1f, 180.dp))
+        assertEquals(180.dp, chronoPointWidth(DisplayMode.DAILY, true, true, 1f, 180.dp))
+        assertEquals(136.dp, timelineColumnWidth(DisplayMode.DAILY, true, false, 1f, 180.dp))
+        assertEquals(148.dp, chronoPointWidth(DisplayMode.DAILY, true, false, 1f, 180.dp))
+        assertEquals(136.dp, timelineColumnWidth(DisplayMode.HOURLY, true, true, 1f, 180.dp))
+        assertEquals(128.dp, chronoPointWidth(DisplayMode.HOURLY, true, true, 1f, 180.dp))
         assertEquals(148.dp, chronoPointWidth(DisplayMode.DAILY))
         assertEquals(148.dp, chronoPointWidth(DisplayMode.DAILY, true))
         assertEquals(96.dp, chronoPointWidth(DisplayMode.HOURLY, false))

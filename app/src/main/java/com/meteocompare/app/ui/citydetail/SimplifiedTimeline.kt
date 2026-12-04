@@ -85,6 +85,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.meteocompare.app.R
 import com.meteocompare.app.ui.components.CollapsibleSectionHeader
@@ -154,10 +155,15 @@ internal fun SimplifiedTimelineCard(
     val chronoScrollState = rememberScrollState()
     val snapFlingBehavior = rememberSnapFlingBehavior(listState)
     val density = LocalDensity.current
+    val thermalWidth = if (showThermal) rememberTimelineThermalReadingWidth(
+        points, thermalAnomalies, thermalRanges, LocalWeatherUnits.current, showDailyRanges
+    ) else 0.dp
+    val columnWidth = timelineColumnWidth(mode, showDailyRanges, showThermal, density.fontScale, thermalWidth)
+    val chronoWidth = chronoPointWidth(mode, showDailyRanges, showThermal, density.fontScale, thermalWidth)
     var highlightedKey by remember { mutableStateOf<String?>(null) }
     var showConvergenceInfo by remember { mutableStateOf(false) }
 
-    LaunchedEffect(focusRequestId, focusPoint, points, layout, mode, showDailyRanges, expanded, showThermal, density.fontScale) {
+    LaunchedEffect(focusRequestId, focusPoint, points, layout, mode, showDailyRanges, expanded, showThermal, density.fontScale, chronoWidth) {
         if (!expanded || focusRequestId <= 0 || focusPoint == null) return@LaunchedEffect
         val index = nearestTimelineDisplayIndex(points, focusPoint)
         if (index < 0) return@LaunchedEffect
@@ -168,7 +174,7 @@ internal fun SimplifiedTimelineCard(
                 val target = with(density) {
                     chronoFocusScrollOffset(
                         index = index,
-                        pointWidthPx = chronoPointWidth(mode, showDailyRanges, showThermal, density.fontScale).roundToPx()
+                        pointWidthPx = chronoWidth.roundToPx()
                     )
                 }
                 chronoScrollState.animateScrollTo(target)
@@ -245,10 +251,6 @@ internal fun SimplifiedTimelineCard(
                     Spacer(Modifier.height(8.dp))
                 }
 
-                if (showThermal) {
-                    TimelineThermalExplanation(Modifier.padding(horizontal = 16.dp))
-                }
-
                 when (layout) {
                     TimelineLayout.COLUMNS -> LazyRow(
                         state = listState,
@@ -293,6 +295,7 @@ internal fun SimplifiedTimelineCard(
                                 showRainPeak = showRainPeak,
                                 showCape = showCape,
                                 showThermal = showThermal,
+                                columnWidth = columnWidth,
                                 thermalAnomalies = point.date?.let(thermalAnomalies::get),
                                 thermalRanges = point.date?.let(thermalRanges::get),
                                 onConvergenceClick = { showConvergenceInfo = true }
@@ -310,6 +313,7 @@ internal fun SimplifiedTimelineCard(
                         showDailyRanges = showDailyRanges,
                         thermalAnomalies = thermalAnomalies,
                         thermalRanges = thermalRanges,
+                        thermalReadingWidth = thermalWidth,
                         onConvergenceClick = { showConvergenceInfo = true }
                     )
                 }
@@ -701,6 +705,7 @@ private fun TimelinePointColumn(
     showRainPeak: Boolean,
     showCape: Boolean,
     showThermal: Boolean,
+    columnWidth: Dp,
     thermalAnomalies: DailyThermalAnomalies?,
     thermalRanges: DailyThermalRanges?,
     onConvergenceClick: (() -> Unit)? = null,
@@ -733,7 +738,7 @@ private fun TimelinePointColumn(
 
     Column(
         modifier = Modifier
-            .width(timelineColumnWidth(mode, showDailyRanges, showThermal, LocalDensity.current.fontScale))
+            .width(columnWidth)
             .then(focusModifier)
             .drawBehind {
                 if (!isLast) {
@@ -1435,9 +1440,11 @@ internal const val TAG_TIMELINE_HEATMAP_BAND = "timeline_heatmap_band"
 internal const val TAG_TIMELINE_PRECIP_HEAT_DOT = "timeline_precip_heat_dot"
 private const val TAG_TIMELINE_POINT_PREFIX = "timeline_point_"
 internal fun timelineColumnWidth(mode: DisplayMode, showDailyRanges: Boolean,
-    showThermal: Boolean = false, fontScale: Float = 1f): androidx.compose.ui.unit.Dp =
-    (if (showDailyRanges) 136.dp else 112.dp) *
-        if (mode == DisplayMode.DAILY && showThermal) fontScale.coerceAtLeast(1f) else 1f
+    showThermal: Boolean = false, fontScale: Float = 1f, thermalReadingWidth: Dp = 0.dp): Dp {
+    val base = if (showDailyRanges) 136.dp else 112.dp
+    return if (mode == DisplayMode.DAILY && showThermal)
+        maxOf(base * fontScale.coerceAtLeast(1f), thermalReadingWidth) else base
+}
 private val EVENT_RULER_HEIGHT = 24.dp
 private val TIMELINE_RULER_EDGE_INSET = 56.dp
 private const val MAX_MARKERS_PER_SLOT = 4
