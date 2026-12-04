@@ -9,7 +9,10 @@ import hashlib
 import json
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from zoneinfo import ZoneInfo
+if __package__:
+    from .corpus_support import corpus_zone, verify_fixture
+else:
+    from corpus_support import corpus_zone, verify_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'app/src/test/resources/weather_regression/v3'
@@ -34,7 +37,7 @@ def generate():
     rows = []
     hours_stats = {}
     for zone_name, date_s in DATES:
-        zone = ZoneInfo(zone_name)
+        zone = corpus_zone(zone_name)
         day = date.fromisoformat(date_s)
         next_day = day + timedelta(days=1)
         start = datetime(day.year, day.month, day.day, tzinfo=zone).astimezone(timezone.utc)
@@ -72,8 +75,8 @@ def main():
     options = p.parse_args()
     body, manifest, cases = generate()
     if options.check:
-        assert (OUT/'civil_day_coverage.tsv').read_bytes() == body
-        assert (OUT/'civil_day_coverage_manifest.json').read_bytes() == manifest
+        verify_fixture(OUT/'civil_day_coverage.tsv', body)
+        verify_fixture(OUT/'civil_day_coverage_manifest.json', manifest)
         print(f'Civil-day coverage corpus: {cases} cases verified')
     else:
         OUT.mkdir(parents=True, exist_ok=True)

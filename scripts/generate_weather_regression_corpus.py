@@ -11,7 +11,10 @@ import hashlib
 import json
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from zoneinfo import ZoneInfo
+if __package__:
+    from .corpus_support import corpus_zone, verify_fixture
+else:
+    from corpus_support import corpus_zone, verify_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'app/src/test/resources/weather_regression/v1'
@@ -30,9 +33,9 @@ DATES = (
 
 def day_hours(zone: str, day: str) -> int:
     d = date.fromisoformat(day)
-    start = datetime(d.year, d.month, d.day, tzinfo=ZoneInfo(zone)).astimezone(timezone.utc)
+    start = datetime(d.year, d.month, d.day, tzinfo=corpus_zone(zone)).astimezone(timezone.utc)
     nxt = d + timedelta(days=1)
-    end = datetime(nxt.year, nxt.month, nxt.day, tzinfo=ZoneInfo(zone)).astimezone(timezone.utc)
+    end = datetime(nxt.year, nxt.month, nxt.day, tzinfo=corpus_zone(zone)).astimezone(timezone.utc)
     return int((end - start).total_seconds() / 3600)
 
 
@@ -394,18 +397,12 @@ def main():
     parser.add_argument('--check', action='store_true', help='Check committed golden files without modifying them')
     args = parser.parse_args()
     generated = outputs()
-    OUT.mkdir(parents=True, exist_ok=True)
+    if not args.check:
+        OUT.mkdir(parents=True, exist_ok=True)
     for name, content in generated.items():
         destination = OUT / name
         if args.check:
-            if not destination.exists():
-                raise SystemExit(f'MISSING: {destination}. Run scripts/generate_weather_regression_corpus.py')
-            # Git on Windows may check out TSV/JSON text with CRLF endings.
-            # The generator's bytes remain canonical LF. Only line-ending
-            # normalization is permitted during --check: real fixture edits fail.
-            actual = destination.read_bytes().replace(b'\r\n', b'\n')
-            if b'\r' in actual or actual != content:
-                raise SystemExit(f'OUT OF DATE: {destination}. Run scripts/generate_weather_regression_corpus.py')
+            verify_fixture(destination, content)
         else:
             destination.write_bytes(content)
     print('weather regression corpus:', ', '.join(f'{k}={v["cases"]}' for k, v in json.loads(generated['manifest.json'])['files'].items()), 'OK')

@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -72,10 +73,12 @@ internal fun rememberTimelineThermalReadingWidth(
         fun width(shortLabel: String, anomaly: ThermalAnomaly?, range: ThermalDeltaRange?): Int {
             val value = timelineThermalDeltaLabel(anomaly, units, locale)
             val text = thermalReadingText(shortLabel, value, units)
-            val valueWidth = measurer.measure(AnnotatedString(text), valueStyle, maxLines = 1).size.width
+            val valueWidth = measurer.measure(AnnotatedString(text), valueStyle,
+                softWrap = false, overflow = TextOverflow.Ellipsis, maxLines = 1).size.width
             val spread = if (showRanges) thermalReadingRange(anomaly, value, range, units, locale) else null
             return maxOf(valueWidth, spread?.let {
-                measurer.measure(AnnotatedString(it), rangeStyle, maxLines = 1).size.width
+                measurer.measure(AnnotatedString(it), rangeStyle,
+                    softWrap = false, overflow = TextOverflow.Ellipsis, maxLines = 1).size.width
             } ?: 0)
         }
         val widest = points.maxOfOrNull { point ->

@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpRect
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -216,12 +217,25 @@ class TimelineThermalRenderTest {
         noAnomalies()
     }
 
+    private fun assertCompleteThermalLine(node: SemanticsNodeInteraction, label: String) {
+        val result = textLayout(node)
+        val diagnostic = "$label: text=${result.layoutInput.text}, " +
+            "widthOverflow=${result.didOverflowWidth}, heightOverflow=${result.didOverflowHeight}, " +
+            "size=${result.size}, constraints=${result.layoutInput.constraints}, " +
+            "fontScale=${result.layoutInput.density.fontScale}"
+        assertTrue("Thermal reading must not be clipped: $diagnostic", !result.hasVisualOverflow)
+        assertEquals(diagnostic, 1, result.lineCount)
+        assertTrue("Thermal reading must not be ellipsized: $diagnostic", !result.isLineEllipsized(0))
+        assertEquals(diagnostic, result.layoutInput.text.length, result.getLineEnd(0))
+    }
+
     @Test
     fun largeFontAndExtremeValuesKeepBothReadingsVisible() {
         val units = WeatherUnits(UnitSystem.IMPERIAL)
         val max = ThermalAnomaly(70.0, -100.0, 2)
         val min = ThermalAnomaly(-100.0, 70.0, 2)
         val showRanges = mutableStateOf(false)
+        val columns = mutableStateOf(true)
         val ranges = DailyThermalRanges(ThermalDeltaRange(170.0, 170.0), ThermalDeltaRange(-170.0, -170.0))
         composeRule.setContent {
             val density = LocalDensity.current.density
@@ -229,46 +243,60 @@ class TimelineThermalRenderTest {
                 MeteoCompareTheme(themePreference = ThemePreference.DARK, dynamicColor = false) {
                     val readingWidth = rememberTimelineThermalReadingWidth(
                         listOf(SimplifiedTimelinePoint(date = date)), mapOf(date to DailyThermalAnomalies(max, min)),
-                        mapOf(date to ranges), units, showRanges.value, alignWithColumnMetrics = true
+                        mapOf(date to ranges), units, showRanges.value, alignWithColumnMetrics = columns.value
                     )
+                    val width = if (columns.value) {
+                        timelineColumnWidth(DisplayMode.DAILY, showRanges.value, true, 2f, readingWidth)
+                    } else {
+                        chronoPointWidth(DisplayMode.DAILY, showRanges.value, true, 2f, readingWidth)
+                    }
                     // A large-font reading may be wider than the viewport. The real timelines
                     // scroll horizontally; reproduce that constraint instead of clipping the text.
                     Row(Modifier.horizontalScroll(rememberScrollState())) {
-                        Box(Modifier.width(timelineColumnWidth(DisplayMode.DAILY, showRanges.value, true, 2f, readingWidth))) {
+                        Box(Modifier.width(width)) {
                             TimelineThermalCell(DailyThermalAnomalies(max, min), units, "large_thermal", showRanges.value, ranges,
-                                alignWithColumnMetrics = true)
+                                alignWithColumnMetrics = columns.value)
                         }
                     }
                 }
             }
         }
-        for (enabled in listOf(false, true)) {
-            composeRule.runOnIdle { showRanges.value = enabled }
+        for (isColumns in listOf(true, false)) for (enabled in listOf(false, true)) {
+            composeRule.runOnIdle { columns.value = isColumns; showRanges.value = enabled }
             val cell = composeRule.onNodeWithTag("large_thermal", useUnmergedTree = true).getUnclippedBoundsInRoot()
             assertTrue(abs(cell.heightDp() - (if (enabled) 128f else 80f)) <= 1f)
             for ((key, anomaly) in listOf("max" to max, "min" to min)) {
+                val label = "columns=$isColumns, ranges=$enabled, $key"
                 val value = composeRule.onNodeWithTag("large_thermal_$key", useUnmergedTree = true)
                     .performScrollTo().assertIsDisplayed().assertTextEquals(displayed(anomaly, key == "max", units))
                 val bounds = value.getUnclippedBoundsInRoot()
                 assertTrue(bounds.top >= cell.top && bounds.bottom <= cell.bottom)
-                val layouts = mutableListOf<TextLayoutResult>()
-                val action = value.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action
-                assertTrue(action?.invoke(layouts) == true)
-                assertTrue("Thermal reading must not be clipped", !layouts.single().hasVisualOverflow)
-                assertEquals(1, layouts.single().lineCount)
+                assertCompleteThermalLine(value, label)
                 val range = composeRule.onNodeWithTag("large_thermal_${key}_range", useUnmergedTree = true)
                 if (enabled) {
                     range.performScrollTo().assertIsDisplayed()
-                    assertStacked(value.getUnclippedBoundsInRoot(), range.getUnclippedBoundsInRoot(), alignStart = true)
-                    val rangeLayouts = mutableListOf<TextLayoutResult>()
-                    val rangeAction = range.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action
-                    assertTrue(rangeAction?.invoke(rangeLayouts) == true)
-                    assertTrue("Thermal range must not be clipped", !rangeLayouts.single().hasVisualOverflow)
-                    assertEquals(1, rangeLayouts.single().lineCount)
+                    assertStacked(value.getUnclippedBoundsInRoot(), range.getUnclippedBoundsInRoot(), alignStart = isColumns)
+                    assertCompleteThermalLine(range, "$label spread")
                     assertTrue(range.getUnclippedBoundsInRoot().bottom <= cell.bottom)
                 } else range.assertDoesNotExist()
             }
         }
+    }
+
+    @Test
+    fun constrainedThermalReadingStillReportsRealTruncation() {
+        composeRule.setContent {
+            MeteoCompareTheme {
+                Box(Modifier.width(24.dp)) {
+                    DailyRangeLabel(value = "Δ Max +306.0°F", range = null,
+                        rangeTag = "narrow_thermal_range", valueTag = "narrow_thermal_value", stacked = true)
+                }
+            }
+        }
+        val result = textLayout(composeRule.onNodeWithTag("narrow_thermal_value", useUnmergedTree = true))
+        // Negative control: the full layout path must still expose a genuinely clipped line.
+        assertTrue("The deliberately narrow reading must report truncation",
+            result.hasVisualOverflow || result.isLineEllipsized(0))
     }
 
     @Test

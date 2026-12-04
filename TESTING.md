@@ -24,14 +24,24 @@ pour les limites de couverture et l'ajout de nouveaux scénarios.
 utiliser le lanceur installé (`py -3` ou `py -3.13`) :
 
 ```powershell
+py -3 -m pip install -r requirements-test.txt
 py -3 scripts/generate_weather_regression_corpus.py --check
 py -3 -m unittest discover -s scripts/tests -p "test_*.py" -v
 ```
 
+Sous Windows, `zoneinfo` nécessite généralement le paquet Python `tzdata` (base IANA).
+Installer les dépendances avec le même interpréteur que celui des tests ; pour
+Python 3.14 : `py -3.14 -m pip install -r requirements-test.txt`. Une absence
+de fuseau horaire est une erreur explicite, jamais remplacée par un décalage fixe.
+Sous Linux, la base IANA système reste utilisable.
+
 Les fichiers de référence sont conservés avec des fins de ligne LF via
 `.gitattributes`. Les tests de SHA-256 et le mode `--check` normalisent uniquement
 les fins de ligne Windows CRLF, sans régénérer ni modifier le corpus et sans
-masquer une modification du contenu des scénarios.
+masquer une modification du contenu des scénarios. Les quatre générateurs météo
+utilisant les fuseaux horaires (v1, v2 et v3) vérifient les fichiers sans les
+réécrire. Un écart réel doit être investigué, pas corrigé par une régénération
+automatique.
 
 ## Pyramide de tests
 

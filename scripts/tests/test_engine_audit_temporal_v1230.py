@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 import unittest
+from scripts.corpus_support import canonical_fixture_bytes
 
 ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / 'app/src/main/java/com/meteocompare/app'
@@ -14,9 +15,10 @@ FIXTURES = ROOT / 'app/src/test/resources/weather_regression/v3'
 
 class EngineAuditTemporalTest(unittest.TestCase):
     def test_civil_day_corpus_is_reproducible_and_has_dst_and_fractional_offsets(self):
-        subprocess.run([sys.executable, str(ROOT / 'scripts/generate_civil_day_coverage_corpus.py'), '--check'],
-                       check=True, capture_output=True, text=True)
-        contents = (FIXTURES / 'civil_day_coverage.tsv').read_bytes()
+        result = subprocess.run([sys.executable, str(ROOT / 'scripts/generate_civil_day_coverage_corpus.py'), '--check'],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        contents = canonical_fixture_bytes((FIXTURES / 'civil_day_coverage.tsv').read_bytes())
         manifest = json.loads((FIXTURES / 'civil_day_coverage_manifest.json').read_text(encoding="utf-8"))
         self.assertEqual(357, manifest['cases'])
         self.assertEqual(hashlib.sha256(contents).hexdigest(), manifest['sha256'])

@@ -123,6 +123,8 @@ V1251_REQUIRED_TESTS = frozenset({
      'missingDayKeepsAlignedPlaceholdersInBothLayouts'),
     ('com.meteocompare.app.ui.citydetail.TimelineThermalRenderTest',
      'largeFontAndExtremeValuesKeepBothReadingsVisible'),
+    ('com.meteocompare.app.ui.citydetail.TimelineThermalRenderTest',
+     'constrainedThermalReadingStillReportsRealTruncation'),
     ('com.meteocompare.app.ui.citydetail.CityDetailContentTest',
      'dailyTimelineReceivesClimateNormalsAfterLoading'),
 })

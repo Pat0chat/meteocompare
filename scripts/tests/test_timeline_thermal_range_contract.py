@@ -48,8 +48,9 @@ class ThermalRangeContractTest(unittest.TestCase):
         self.assertNotIn('TimelineThermalExplanation', columns + cell)
         stacked = range_label.split('if (stacked) {', 1)[1].split('if (singleLine)', 1)[0]
         self.assertIn('Column(', stacked)
-        self.assertLess(stacked.index('Text(value'), stacked.index('Text(range'))
-        self.assertLess(range_label.index('if (range.isNullOrBlank())'), range_label.index('if (stacked)'))
+        self.assertLess(stacked.index('AnnotatedString(value)'), stacked.index('AnnotatedString(range)'))
+        self.assertLess(range_label.index('if (stacked)'), range_label.index('if (range.isNullOrBlank())'))
+        self.assertIn('if (!range.isNullOrBlank())', stacked)
         heading = chrono.split('if (showThermal) ChronoRowLabel(', 1)[1].split('ChronoRowLabel(', 1)[0]
         self.assertNotIn('compact = true', heading)
         self.assertNotIn('tight =', heading)
@@ -67,6 +68,21 @@ class ThermalRangeContractTest(unittest.TestCase):
         self.assertIn('timelineMetricReadingStart + timelineMetricReadingEnd else 6.dp', cell)
         self.assertIn('widest.toDp() } + readingInset + 2.dp', cell)
         self.assertIn('stacked = true, horizontalAlignment = horizontalAlignment', cell)
+
+    def test_thermal_measurement_and_render_use_the_same_text_layout(self):
+        cell = (UI / 'citydetail/TimelineThermalCell.kt').read_text(encoding='utf-8')
+        label = (UI / 'citydetail/DailyRangeLabel.kt').read_text(encoding='utf-8')
+        stacked = label.split('if (stacked) {', 1)[1].split('if (range.isNullOrBlank())', 1)[0]
+        self.assertIn('AnnotatedString(value)', stacked)
+        self.assertIn('AnnotatedString(range)', stacked)
+        self.assertEqual(stacked.count('softWrap = false'), 2)
+        self.assertEqual(cell.count('softWrap = false, overflow = TextOverflow.Ellipsis, maxLines = 1'), 2)
+        render = (UI.parents[5] / 'androidTest/java/com/meteocompare/app/ui/citydetail/TimelineThermalRenderTest.kt').read_text(encoding='utf-8')
+        self.assertIn('!result.hasVisualOverflow', render)
+        self.assertIn('!result.isLineEllipsized(0)', render)
+        self.assertIn('fun constrainedThermalReadingStillReportsRealTruncation()', render)
+        gate = (UI.parents[7] / 'scripts/summarize_android_test_results.py').read_text(encoding='utf-8')
+        self.assertIn("'constrainedThermalReadingStillReportsRealTruncation'", gate)
 
     def test_jvm_benchmark_uses_current_thread_allocation_counter(self):
         benchmark = (UI.parents[5] / 'test/java/com/meteocompare/app/performance/WeatherPerformanceTest.kt')

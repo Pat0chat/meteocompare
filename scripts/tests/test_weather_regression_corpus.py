@@ -5,17 +5,10 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
+from scripts.corpus_support import canonical_fixture_bytes
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / 'app/src/test/resources/weather_regression/v1'
-
-
-def canonical_fixture_bytes(content: bytes) -> bytes:
-    """Allow Windows git CRLF checkout without weakening golden SHA-256 checks."""
-    normalized = content.replace(b'\r\n', b'\n')
-    if b'\r' in normalized:
-        raise ValueError('Unexpected bare carriage return in fixture')
-    return normalized
 
 
 class WeatherRegressionCorpusIntegrityTest(unittest.TestCase):
@@ -116,8 +109,9 @@ class WeatherRegressionCorpusIntegrityTest(unittest.TestCase):
             self.assertIn('--require-corpus both', code)
 
     def test_generator_is_deterministic_and_committed_fixtures_are_current(self):
-        subprocess.run([sys.executable, 'scripts/generate_weather_regression_corpus.py', '--check'],
-                       cwd=ROOT, check=True, capture_output=True, text=True)
+        result = subprocess.run([sys.executable, 'scripts/generate_weather_regression_corpus.py', '--check'],
+                       cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
 if __name__ == '__main__':
