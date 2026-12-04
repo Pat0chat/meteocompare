@@ -236,7 +236,10 @@ private fun ChronoGridBackdrop(
     val scheme = MaterialTheme.colorScheme
     val rowDivider = scheme.outlineVariant.copy(alpha = 0.12f)
     val highlight = scheme.primaryContainer.copy(alpha = 0.16f)
-    val rowHeights = chronoRowHeights(mode, showDailyRanges, LocalDensity.current.fontScale, showRainPeak, showCape)
+    val fontScale = LocalDensity.current.fontScale
+    val rowHeights = remember(mode, showDailyRanges, fontScale, showRainPeak, showCape) {
+        chronoRowHeights(mode, showDailyRanges, fontScale, showRainPeak, showCape)
+    }
 
     Canvas(modifier = modifier) {
         if (pointCount <= 0) return@Canvas
@@ -255,8 +258,8 @@ private fun ChronoGridBackdrop(
         }
 
         var y = 0f
-        rowHeights.dropLast(1).forEach { height ->
-            y += height.toPx()
+        for (i in 0 until rowHeights.lastIndex) {
+            y += rowHeights[i].toPx()
             drawLine(
                 color = rowDivider,
                 start = Offset(8.dp.toPx(), y),
@@ -414,12 +417,15 @@ private fun ChronoLabelGrid(mode: DisplayMode, showDailyRanges: Boolean, showRai
     showCape: Boolean, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     val divider = scheme.outlineVariant.copy(alpha = 0.10f)
-    val rowHeights = chronoRowHeights(mode, showDailyRanges, LocalDensity.current.fontScale, showRainPeak, showCape)
+    val fontScale = LocalDensity.current.fontScale
+    val rowHeights = remember(mode, showDailyRanges, fontScale, showRainPeak, showCape) {
+        chronoRowHeights(mode, showDailyRanges, fontScale, showRainPeak, showCape)
+    }
 
     Canvas(modifier = modifier) {
         var y = 0f
-        rowHeights.dropLast(1).forEach { height ->
-            y += height.toPx()
+        for (i in 0 until rowHeights.lastIndex) {
+            y += rowHeights[i].toPx()
             drawLine(
                 color = divider,
                 start = Offset(12.dp.toPx(), y),

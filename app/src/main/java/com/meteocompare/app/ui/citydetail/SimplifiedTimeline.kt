@@ -63,6 +63,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -137,6 +138,9 @@ internal fun SimplifiedTimelineCard(
     val dayFormatter = remember(locale) { DateTimeFormatter.ofPattern("EEE d", locale) }
     val precipitationAccent = precipitationMetricAccent()
     val windAccent = windMetricAccent()
+    val eventSlots = remember(points, events, layout) {
+        if (layout == TimelineLayout.COLUMNS) assignTimelineEvents(points, events) else emptyList()
+    }
     val showRainPeak = remember(points) { points.any { it.precipitationPeak != null } }
     val showCape = remember(points) { points.any { it.convectivePotential != null } }
     val listState = rememberLazyListState()
@@ -257,11 +261,11 @@ internal fun SimplifiedTimelineCard(
                                 today = today,
                                 currentHour = currentHour
                             )
-                            val slotEvents = eventsAssignedToPoint(
-                                point = point,
-                                displayPoints = points,
-                                events = events
-                            )
+                            val slotEvents = eventSlots[index]
+                            val pointKey = timelinePointKey(point)
+                            val focused by remember(pointKey) {
+                                derivedStateOf { highlightedKey == pointKey }
+                            }
                             TimelinePointColumn(
                                 point = point,
                                 mode = mode,
@@ -272,7 +276,7 @@ internal fun SimplifiedTimelineCard(
                                 windAccent = windAccent,
                                 isFirst = index == 0,
                                 isLast = index == points.lastIndex,
-                                isFocused = highlightedKey == timelinePointKey(point),
+                                isFocused = focused,
                                 showDailyRanges = showDailyRanges,
                                 zone = zone,
                                 showRainPeak = showRainPeak,
@@ -602,17 +606,6 @@ private fun eventMarkerIcon(event: ForecastEvent) = when (event.kind) {
     ForecastEventKind.STABLE -> Icons.Outlined.CheckCircle
 }
 
-private fun eventsAssignedToPoint(
-    point: SimplifiedTimelinePoint,
-    displayPoints: List<SimplifiedTimelinePoint>,
-    events: List<ForecastEvent>
-): List<ForecastEvent> = events.filter { event ->
-    val nearest = displayPoints.minByOrNull { candidate ->
-        timelineDistance(candidate, event.peakPoint)
-    }
-    nearest != null && sameTimelinePoint(nearest, point) && event.kind != ForecastEventKind.STABLE
-}
-
 internal fun nearestTimelineDisplayIndex(
     points: List<SimplifiedTimelinePoint>,
     target: SimplifiedTimelinePoint
@@ -621,17 +614,6 @@ internal fun nearestTimelineDisplayIndex(
 /** Conserve une échéance de contexte avant le point ciblé dans la vue frise. */
 internal fun chronoFocusScrollOffset(index: Int, pointWidthPx: Int): Int =
     (index - 1).coerceAtLeast(0) * pointWidthPx.coerceAtLeast(0)
-
-private fun timelineDistance(
-    first: SimplifiedTimelinePoint,
-    second: SimplifiedTimelinePoint
-): Long = when {
-    first.instant != null && second.instant != null ->
-        kotlin.math.abs(first.instant.toEpochMilli() - second.instant.toEpochMilli())
-    first.date != null && second.date != null ->
-        kotlin.math.abs(first.date.toEpochDay() - second.date.toEpochDay()) * 86_400_000L
-    else -> Long.MAX_VALUE
-}
 
 private data class TimelineLabels(
     val timeLabel: String,
@@ -651,32 +633,39 @@ private fun timelineLabels(
     today: java.time.LocalDate,
     currentHour: Instant
 ): TimelineLabels {
-    if (mode == DisplayMode.DAILY) {
-        val date = point.date
-        val label = when {
-            date == null -> "—"
-            date == today -> stringResource(R.string.timeline_today)
-            date == today.plusDays(1) -> stringResource(R.string.timeline_tomorrow)
-            else -> date.format(dayFormatter).replaceFirstChar { it.uppercase() }
+    val todayLabel = stringResource(R.string.timeline_today)
+    val tomorrowLabel = stringResource(R.string.timeline_tomorrow)
+    val nowLabel = stringResource(R.string.timeline_now)
+    val previousInstant = points.getOrNull(index - 1)?.instant
+    return remember(point.instant, point.date, previousInstant, mode, zone, hourFormatter, dayFormatter,
+        today, currentHour, todayLabel, tomorrowLabel, nowLabel) {
+        if (mode == DisplayMode.DAILY) {
+            val date = point.date
+            val label = when {
+                date == null -> "—"
+                date == today -> todayLabel
+                date == today.plusDays(1) -> tomorrowLabel
+                else -> date.format(dayFormatter).replaceFirstChar { it.uppercase() }
+            }
+            return@remember TimelineLabels(label, null)
         }
-        return TimelineLabels(label, null)
-    }
 
-    val zoned = point.instant?.atZone(zone)
-    val currentDate = zoned?.toLocalDate()
-    val previousDate = points.getOrNull(index - 1)?.instant?.atZone(zone)?.toLocalDate()
-    val dayLabel = when {
-        currentDate == null || currentDate == previousDate || currentDate == today -> null
-        currentDate == today.plusDays(1) -> stringResource(R.string.timeline_tomorrow)
-        else -> currentDate.format(dayFormatter).replaceFirstChar { it.uppercase() }
+        val zoned = point.instant?.atZone(zone)
+        val currentDate = zoned?.toLocalDate()
+        val previousDate = previousInstant?.atZone(zone)?.toLocalDate()
+        val dayLabel = when {
+            currentDate == null || currentDate == previousDate || currentDate == today -> null
+            currentDate == today.plusDays(1) -> tomorrowLabel
+            else -> currentDate.format(dayFormatter).replaceFirstChar { it.uppercase() }
+        }
+        val contextLabel = dayLabel
+        val timeLabel = when {
+            point.instant == currentHour -> nowLabel
+            zoned != null -> zoned.format(hourFormatter)
+            else -> "—"
+        }
+        TimelineLabels(timeLabel, contextLabel)
     }
-    val contextLabel = dayLabel
-    val timeLabel = when {
-        point.instant == currentHour -> stringResource(R.string.timeline_now)
-        zoned != null -> zoned.format(hourFormatter)
-        else -> "—"
-    }
-    return TimelineLabels(timeLabel, contextLabel)
 }
 
 @Composable

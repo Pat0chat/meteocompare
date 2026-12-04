@@ -14,7 +14,9 @@ import xml.etree.ElementTree as ET
 CLASS = 'com.meteocompare.benchmark.AppMacrobenchmark'
 METHODS = ('startupAndHomeScroll_withBaselineProfile', 'startupAndHomeScroll_withoutCompilation')
 FIXTURE_CLASS = 'com.meteocompare.benchmark.FixtureMacrobenchmark'
-FIXTURE_METHODS = ('populatedHomeScroll', 'openCityDetail', 'switchHourlyDaily', 'navigateTenDays')
+FIXTURE_METHODS = ('populatedHomeScroll', 'openCityDetail', 'switchHourlyDaily', 'navigateTenDays',
+                   'heterogeneousHome25', 'heterogeneousHome50', 'switchHourlyDailyWithEvents',
+                   'navigateTenDaysWithEvents', 'switchChronoAndRanges', 'realDetailSwitchRange')
 ITERATIONS = 8
 DETAIL_METHOD = 'openCityDetail'
 DETAIL_DURATION = 'mcDetailOpenToDrawSumMs'
@@ -144,7 +146,7 @@ def main(argv=None):
             errors.append(f'Baseline comparison: {exc}')
     lines = ['## Android Macrobenchmark — émulateur', '',
              'Mesures indicatives, sans seuil de latence bloquant.',
-             'Les deux démarrages réels ne garantissent pas une liste remplie ; les quatre parcours dédiés utilisent une fixture hors ligne de 25 villes et 10 jours.',
+             'Les six parcours historiques sont conservés. Les nouveaux scénarios couvrent les cartes hétérogènes (25/50), les événements, les deux dispositions et le vrai détail sur fixture hors ligne.',
              'Ouverture du détail : durée du clic traité par l’application au premier dessin Compose (pas une durée de frame ni une présentation GPU).', '',
              f'Validation de l’exécution : **{"ÉCHEC" if errors else "OK"}**', '',
              '| Scénario | Métrique | Statistiques (unité dans le nom) |', '|---|---|---|']
@@ -152,6 +154,10 @@ def main(argv=None):
     if comparison:
         lines.extend(['', '### Comparaison indicative avec un run précédent (même environnement recommandé)', '', '| Métrique | Avant | Après | Delta |', '|---|---:|---:|---:|'])
         lines.extend(f'| {cell(key)} | {old:.3f} | {new:.3f} | {delta:+.3f} |' for key, old, new, delta in comparison)
+    if args.baseline and not errors:
+        new_methods = sorted({key.split('/')[0] for key in snapshot['metrics'] if key not in baseline['metrics']})
+        if new_methods:
+            lines.extend(['', 'Scénarios avec des métriques sans référence antérieure : ' + ', '.join(new_methods)])
     if errors:
         lines.extend(['', '### Anomalies de validation', ''] + [f'- {cell(error)}' for error in errors])
     lines.extend(['', 'Les JSON bruts, traces Perfetto et rapports JUnit sont conservés dans l’artefact.', ''])

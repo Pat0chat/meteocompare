@@ -194,6 +194,17 @@ class GitHubTestSummaryTest(unittest.TestCase):
         self.assertEqual([report.ADDITIONAL_CORPUS_METHODS[0]],
                          report.unverified_additional_corpora(report.scan_junit(self.root)))
 
+    def test_v1251_equivalence_proofs_are_required_and_exact(self):
+        keys = {'solar_v1251': 600, 'archive_v1251': 150, 'timeline_v1251': 128, 'events_v1251': 300}
+        for key, count in keys.items():
+            clazz, method, expected = report.CONSOLIDATION_CONSUMERS[key]
+            self.assertEqual(count, expected)
+            receipt = f'METEOCOMPARE_CONSOLIDATION_V1 corpus={key} cases={count}'
+            for state, proof, verified in (('passed', receipt, count), ('skipped', receipt, 0),
+                                           ('passed', None, 0), ('passed', receipt + '\n' + receipt, 0)):
+                junit(self.root, method, clazz, state=state, receipt=proof)
+                self.assertEqual(verified, report.consolidation_status(report.scan_junit(self.root))[key]['validated'])
+
     def test_instrumented_test_counts_are_read_from_xml(self):
         rows = ('<testcase classname="x.TodaySummaryCardTest" name="cloudTest" />'
                 '<testcase classname="x.TodaySummaryCardTest" name="failedTest">'

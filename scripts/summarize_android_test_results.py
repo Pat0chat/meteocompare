@@ -110,16 +110,45 @@ def annotation_escape(value):
     return _sanitize(value, 350).replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
 
 
+V1251_REQUIRED_TESTS = frozenset({
+    ('com.meteocompare.app.ui.citydetail.SimplifiedTimelineCardTest',
+     'eventAssignmentsRefreshAfterDataAndLayoutChanges'),
+    ('com.meteocompare.app.ui.citylist.CityCardTest',
+     'accessibilityDescriptionRefreshesWithForecastAndUnits'),
+})
+
+
+def required_test_errors(reports):
+    """Require both optimisation regressions to run exactly once and succeed."""
+    found = {name: [] for name in V1251_REQUIRED_TESTS}
+    for path in reports:
+        for case in ET.parse(path).getroot().iter():
+            if _local(case.tag) != 'testcase':
+                continue
+            key = (case.get('classname'), case.get('name'))
+            if key in found:
+                found[key].append(not any(_local(child.tag) in {'skipped', 'failure', 'error'}
+                                          for child in case))
+    return [f'{cls}.{method}: expected exactly one successful test, found {found[(cls, method)]}'
+            for cls, method in sorted(found) if found[(cls, method)] != [True]]
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--results', type=Path, default=Path('app/build/outputs/androidTest-results/connected'))
     parser.add_argument('--summary', type=Path, help='GitHub job summary Markdown output')
     parser.add_argument('--api-level', type=int)
     parser.add_argument('--require-execution', action='store_true')
+    parser.add_argument('--require-v1251', action='store_true', help='Require both v1.25.1 UI regression tests')
     args = parser.parse_args(argv)
 
     result = read_results(args.results)
     summary = format_summary(args.results, result, api_level=args.api_level)
+    required_errors = required_test_errors(result[3]) if args.require_v1251 else []
+    if args.require_v1251:
+        summary += '\n### Régressions UI v1.25.1 obligatoires\n\n'
+        summary += ('\n'.join(f'- {error}' for error in required_errors) if required_errors
+                    else 'Les deux tests ciblés ont réussi exactement une fois.') + '\n'
     print(summary)
     if args.summary:
         args.summary.parent.mkdir(parents=True, exist_ok=True)
@@ -127,7 +156,7 @@ def main(argv=None):
             dest.write(summary + '\n')
     for classname, name, message, _ in result[1][:30]:
         print(f'::error title=AndroidTest {annotation_escape(name)}::{annotation_escape(classname + "." + name + ": " + message)}')
-    if args.require_execution and (result[0] <= result[2] or result[1] or result[4]):
+    if required_errors or (args.require_execution and (result[0] <= result[2] or result[1] or result[4])):
         return 1
     return 0
 

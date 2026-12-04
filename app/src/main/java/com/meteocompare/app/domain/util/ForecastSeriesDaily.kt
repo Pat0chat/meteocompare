@@ -105,6 +105,11 @@ internal fun ForecastSeries.resolveDailyCondition(
     nextSolarWindow: ForecastSolarWindow? = null
 ): DailyConditionResolution? {
     val result = ConditionDecisionEngine.period(this, date, zone, period, solarWindow, nextSolarWindow)
+    return result.toDailyConditionResolution()
+}
+
+internal fun ConditionDecision.toDailyConditionResolution(): DailyConditionResolution? {
+    val result = this
     val condition = result.condition ?: return null
     val provenance = when (result.origin) {
         ConditionOrigin.HOURLY_WMO, ConditionOrigin.HOURLY_DOMINANT -> DailyConditionProvenance.HOURLY_WMO

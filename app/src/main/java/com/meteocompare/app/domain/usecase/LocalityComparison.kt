@@ -179,7 +179,8 @@ fun estimatedSunshineDetails(forecast: CityForecast, date: LocalDate): SunshineE
                 rise, set, series.hourly.timestamps, series.hourly.cloudCover,
                 series.hourly.cloudCoverLow, series.hourly.cloudCoverMid,
                 series.hourly.cloudCoverHigh, series.hourly.sunshineDuration,
-                series.hourly.directNormalIrradiance
+                series.hourly.directNormalIrradiance,
+                orderedRandomAccess = series.hourly.orderedRandomAccess
             )
         )
     }
@@ -300,25 +301,55 @@ internal fun estimateCloudAdjustedDaylightDetails(
     cloudCoverMid: List<Int?> = emptyList(),
     cloudCoverHigh: List<Int?> = emptyList(),
     sunshineDuration: List<Double?> = emptyList(),
-    directNormalIrradiance: List<Double?> = emptyList()
+    directNormalIrradiance: List<Double?> = emptyList(),
+    orderedRandomAccess: Boolean = timestamps is java.util.RandomAccess &&
+        (1 until timestamps.size).all { timestamps[it - 1] <= timestamps[it] }
 ): SunshineEstimate? {
     if (sunset <= sunrise) return null
     val daylightSeconds = (sunset.epochSecond - sunrise.epochSecond).toDouble()
     if (daylightSeconds <= 0.0 || daylightSeconds > 24.0 * 3600.0) return null
-    val indices = timestamps.withIndex().associate { it.value to it.index }
+    // Keep epoch-second clipping and first cloud / last exact H+1 semantics.
+    val ordered = orderedRandomAccess &&
+        (timestamps.isEmpty() || timestamps.last() <= Instant.MAX.minusSeconds(3600))
+    fun firstAtSecond(second: Long): Int {
+        var low = 0
+        var high = timestamps.size
+        while (low < high) {
+            val mid = low + (high - low) / 2
+            if (timestamps[mid].epochSecond < second) low = mid + 1 else high = mid
+        }
+        return low
+    }
+    fun lastExact(target: Instant): Int? {
+        var low = 0
+        var high = timestamps.size
+        while (low < high) {
+            val mid = low + (high - low) / 2
+            if (timestamps[mid] <= target) low = mid + 1 else high = mid
+        }
+        return (low - 1).takeIf { it >= 0 && timestamps[it] == target }
+    }
+    val needsNext = sunshineDuration.isNotEmpty() || directNormalIrradiance.isNotEmpty()
+    val indices = if (!ordered && needsNext) timestamps.withIndex().associate { it.value to it.index } else null
+    val range = if (ordered) firstAtSecond(sunrise.epochSecond - 3599) until firstAtSecond(sunset.epochSecond)
+        else timestamps.indices
     var coveredSeconds = 0.0
     var sunnySeconds = 0.0
     val sources = linkedSetOf<SunshineSource>()
     var unknownOvercastSeconds = 0.0
-    val seen = hashSetOf<Instant>()
-    for (i in timestamps.indices) {
+    val seen = if (ordered) null else hashSetOf<Instant>()
+    var previous: Instant? = null
+    for (i in range) {
         val start = timestamps[i]
-        if (!seen.add(start)) continue
+        if (ordered) {
+            if (previous == start) continue
+            previous = start
+        } else if (seen?.add(start) == false) continue
         val end = start.plusSeconds(3600)
         val overlap = max(0L, minOf(end.epochSecond, sunset.epochSecond) -
             maxOf(start.epochSecond, sunrise.epochSecond)).toDouble()
         if (overlap <= 0.0) continue
-        val next = indices[start.plusSeconds(3600)]
+        val next = if (!needsNext) null else if (ordered) lastExact(end) else indices?.get(end)
         val fraction = sunshineFractionWithSource(
             cloudCover.getOrNull(i), cloudCoverLow.getOrNull(i),
             cloudCoverMid.getOrNull(i), cloudCoverHigh.getOrNull(i),

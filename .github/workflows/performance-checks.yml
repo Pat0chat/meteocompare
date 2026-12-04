@@ -4,8 +4,12 @@ name: Performance checks (Android Macrobenchmark)
 on:
   workflow_dispatch:
     inputs:
+      quality_run_id:
+        description: 'Successful Quality checks run ID (optional: find exact validated commit)'
+        required: false
+        type: string
       baseline_run_id:
-        description: 'Optional previous performance workflow run ID (JVM and Android comparison)'
+        description: 'Optional previous run ID (default: archived v1.25.0 reference)'
         required: false
         type: string
 
@@ -18,10 +22,28 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  quality-gate:
+    name: Require successful Quality checks for this commit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check completed quality run and both Android API jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          QUALITY_RUN_ID: ${{ inputs.quality_run_id }}
+        run: |
+          set -euo pipefail
+          run_id="$(python3 scripts/require_successful_quality.py --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF" --sha "$GITHUB_SHA" --quality-run-id "$QUALITY_RUN_ID")"
+          printf 'Quality run [%s](%s/%s/actions/runs/%s) validated commit `%s`.\n' "$run_id" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$run_id" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+
   macrobenchmark:
+    needs: quality-gate
     name: Macrobenchmark (API 35, emulator)
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v7
         with:
@@ -70,7 +92,8 @@ jobs:
         run: |
           set -euo pipefail
           args=()
-          if [[ -n "$BASELINE_RUN_ID" ]]; then args+=(--baseline baseline-weather-performance.json); fi
+          if [[ -n "$BASELINE_RUN_ID" ]]; then args+=(--baseline baseline-weather-performance.json)
+          else args+=(--baseline scripts/performance-baselines/v1.25.0/weather-performance.json); fi
           python3 scripts/report_weather_performance.py --summary "$GITHUB_STEP_SUMMARY" "${args[@]}"
       - name: Enable KVM access
         run: |
@@ -93,7 +116,8 @@ jobs:
         run: |
           set -euo pipefail
           args=()
-          if [[ -n "$BASELINE_RUN_ID" ]]; then args+=(--baseline baseline-macro-performance.json); fi
+          if [[ -n "$BASELINE_RUN_ID" ]]; then args+=(--baseline baseline-macro-performance.json)
+          else args+=(--baseline scripts/performance-baselines/v1.25.0/macro-performance.json); fi
           python3 scripts/report_performance_results.py --summary "$GITHUB_STEP_SUMMARY" --output performance-report.md --json-output macro-performance.json "${args[@]}"
       - name: Preserve performance results and diagnostics
         if: always()

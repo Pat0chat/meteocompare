@@ -49,10 +49,56 @@ internal object ClimateArchiveAggregation {
     /** Validate and aggregate in a single traversal; outside-request rows cannot affect means. */
     fun completeNormals(response: ArchiveResponseDto, start: LocalDate, end: LocalDate): List<DayNormals>? {
         if (end < start) return null
-        val required = ceil((ChronoUnit.DAYS.between(start, end) + 1L) * MIN_COVERAGE).toLong()
+        val days = ChronoUnit.DAYS.between(start, end) + 1L
+        if (days <= 4000L) return completeBoundedNormals(response, start, days.toInt())
+        val required = ceil(days * MIN_COVERAGE).toLong()
         val result = scan(response, start, end)
         if (result.years.size < YEARS_OF_HISTORY || result.dates.size.toLong() < required ||
             result.pairedDates.size.toLong() < required) return null
         return result.normals()
     }
+
+    /** Bounded history: primitive arrays avoid per-date hash nodes and boxed sums.
+     * Dates and valid pairs are counted independently; additions stay in response order. */
+    private fun completeBoundedNormals(response: ArchiveResponseDto, start: LocalDate, days: Int): List<DayNormals>? {
+        val first = start.toEpochDay()
+        val dates = BooleanArray(days)
+        val paired = BooleanArray(days)
+        val years = HashSet<Int>()
+        val maxSum = DoubleArray(1300)
+        val minSum = DoubleArray(1300)
+        val counts = IntArray(1300)
+        var dateCount = 0
+        var pairCount = 0
+        val daily = response.daily
+        daily.time.forEachIndexed { index, raw ->
+            val date = runCatching { LocalDate.parse(raw) }.getOrNull() ?: return@forEachIndexed
+            val offset = date.toEpochDay() - first
+            if (offset < 0 || offset >= days) return@forEachIndexed
+            val pos = offset.toInt()
+            if (!dates[pos]) {
+                dates[pos] = true
+                dateCount++
+                years.add(date.year)
+            }
+            val max = ForecastPhysicalLimits.temperature(daily.tempMax.getOrNull(index)) ?: return@forEachIndexed
+            val min = ForecastPhysicalLimits.temperature(daily.tempMin?.getOrNull(index)) ?: return@forEachIndexed
+            if (max < min || paired[pos]) return@forEachIndexed
+            paired[pos] = true
+            pairCount++
+            val key = DayNormals.key(date.monthValue, date.dayOfMonth)
+            maxSum[key] += max
+            minSum[key] += min
+            counts[key]++
+        }
+        val required = ceil(days * MIN_COVERAGE).toLong()
+        if (years.size < YEARS_OF_HISTORY || dateCount < required || pairCount < required) return null
+        return buildList {
+            for (key in counts.indices) {
+                val count = counts[key]
+                if (count != 0) add(DayNormals(key / 100, key % 100, maxSum[key] / count, minSum[key] / count, null, null))
+            }
+        }
+    }
+
 }

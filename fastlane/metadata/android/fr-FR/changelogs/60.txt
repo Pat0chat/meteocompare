@@ -1,0 +1,1 @@
+Optimisation de la chronologie, des calculs d'ensoleillement et des historiques climatiques ERA5. Réduction des allocations temporaires et amélioration du rendu des cartes météo. Tests de non-régression renforcés sur les quatre moteurs de prévision.

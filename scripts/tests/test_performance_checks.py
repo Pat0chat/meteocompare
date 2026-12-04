@@ -47,8 +47,9 @@ class PerformanceChecksTest(unittest.TestCase):
         self.write_reports()
         rows, errors = report.collect(self.results, self.outputs)
         self.assertFalse(errors)
-        self.assertEqual(12, len(rows))
+        self.assertEqual(2 * len(report.ALL_METHODS), len(rows))
         self.assertIn('P95: 14.500', str(rows))
+        self.assertEqual(12, len(report.ALL_METHODS))
         self.assertEqual(0, report.main(['--results', str(self.results), '--outputs', str(self.outputs),
                                          '--output', str(self.root / 'report.md')]))
         self.assertTrue((self.root / 'report.md').is_file())
@@ -88,6 +89,17 @@ class PerformanceChecksTest(unittest.TestCase):
         self.assertIn('Comparaison indicative', output.read_text(encoding='utf-8'))
         baseline.write_text('{"schema":"invalid"}', encoding='utf-8')
         self.assertEqual(1, report.main(args + ['--baseline', str(baseline)]))
+
+    def test_archived_v1250_baseline_compares_only_historical_metrics(self):
+        self.write_reports()
+        baseline = ROOT / 'scripts/performance-baselines/v1.25.0/macro-performance.json'
+        output = self.root / 'report.md'
+        self.assertEqual(0, report.main(['--results', str(self.results), '--outputs', str(self.outputs),
+                                        '--output', str(output), '--baseline', str(baseline)]))
+        text = output.read_text(encoding='utf-8')
+        comparison = text.split('### Comparaison indicative', 1)[1].split('Scénarios avec des métriques', 1)[0]
+        self.assertNotIn('heterogeneousHome50/', comparison)
+        self.assertIn('startupAndHomeScroll_withBaselineProfile/', comparison)
 
     def test_fixture_controls_and_trace_capture_are_explicit(self):
         activity = (ROOT / 'app/src/benchmark/java/com/meteocompare/app/performance/PerformanceActivity.kt').read_text(encoding='utf-8')
@@ -215,8 +227,11 @@ printf '%s\\n' "$*" >> signatures.log
         self.assertIn('set -euo pipefail', script)
         self.assertNotIn('dryRunMode.enable=true', script)
         self.assertNotIn('skipOnEmulator=true', script)
-        for name in ('quality-checks.yml', 'release-fdroid.yml'):
-            self.assertNotIn('performance-checks.yml', (workflows / name).read_text(encoding='utf-8'))
+        self.assertNotIn('performance-checks.yml', (workflows / 'release-fdroid.yml').read_text(encoding='utf-8'))
+        quality = (workflows / 'quality-checks.yml').read_text(encoding='utf-8')
+        self.assertIn('/actions/workflows/performance-checks.yml', quality)
+        self.assertNotIn('gh workflow run', quality)
+        self.assertNotIn('uses: ./.github/workflows/performance-checks.yml', quality)
 
 
 if __name__ == '__main__':

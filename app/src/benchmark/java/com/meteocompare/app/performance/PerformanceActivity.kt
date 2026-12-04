@@ -6,6 +6,8 @@ import android.os.Trace
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -74,16 +76,23 @@ class PerformanceActivity : ComponentActivity() {
                 var focus by remember { mutableIntStateOf(0) }
                 var collapsed by remember { mutableStateOf(emptySet<CityDetailSection>()) }
                 var expandedCity by remember { mutableStateOf("perf0") }
+                var layout by remember { mutableStateOf(TimelineLayout.COLUMNS) }
+                var showRanges by remember { mutableStateOf(false) }
+                val extendedHome = remember(initialScreen) {
+                    if (initialScreen == "home_mixed25" || initialScreen == "home_mixed50")
+                        mixedHome(home, if (initialScreen == "home_mixed50") 50 else 25, now)
+                    else home
+                }
                 Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
                     when (screen) {
-                        "home" -> CityListContent(home, onCityClick = {
+                        "home", "home_mixed25", "home_mixed50" -> CityListContent(extendedHome, onCityClick = {
                             detailDrawn = false
                             detailTrace.begin()
                             screen = "detail"
                         },
                             onAddClick = {}, onDonateClick = {}, onSettingsClick = {}, onRemoveCity = {}, onRetry = {}, onRefresh = {},
                             homeExpandedCityId = expandedCity, onHomeCityExpanded = { expandedCity = it })
-                        "detail" -> Box(Modifier.fillMaxSize()
+                        "detail", "detail_extended" -> Box(Modifier.fillMaxSize()
                             .testTag(if (detailDrawn) "perf_detail_drawn" else "perf_detail_pending")
                             .drawWithContent {
                                 drawContent()
@@ -93,9 +102,34 @@ class PerformanceActivity : ComponentActivity() {
                             }) {
                             CityDetailContent(detail, isRefreshing = false, isOnline = false,
                                 biasState = BiasScreenState.EMPTY, onBack = { screen = "home" }, onRefresh = {},
-                                collapsedSections = collapsed, onSectionExpandedChange = { section, expanded ->
+                                showDailyRanges = if (screen == "detail_extended") showRanges else false,
+                                onShowDailyRangesChange = { showRanges = it },
+                                collapsedSections = if (screen == "detail_extended") {
+                                    CityDetailSection.entries.toSet() - CityDetailSection.TIMELINE
+                                } else collapsed, onSectionExpandedChange = { section, expanded ->
                                     collapsed = if (expanded) collapsed - section else collapsed + section
                                 })
+                        }
+                        "timeline_events" -> Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+                            Button(onClick = { focus++ }, modifier = Modifier.semantics {
+                                contentDescription = "perf_day10:${dates.last()}"
+                            }) { Text("Go to day 10: ${dates.last()}") }
+                            val points = if (mode == DisplayMode.DAILY) daily else hourly
+                            val events = remember(points) {
+                                // Explicit deterministic event near each end: no reliance on a network or heuristic.
+                                listOf(points.first(), points.last()).map { point ->
+                                    ForecastEvent(ForecastEventKind.PRECIPITATION, ForecastInsightLevel.WATCH, 80, point)
+                                }
+                            }
+                            // No key(mode): keep the real composition's state when switching range/layout.
+                            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                                SimplifiedTimelineCard(points, mode, "UTC", now = now, events = events,
+                                    focusPoint = points.last(), focusRequestId = focus,
+                                    range = TimelineRange.defaultFor(mode), availableRanges = TimelineRange.entries.toSet(),
+                                    onRangeChange = { mode = it.displayMode; focus = 0 }, layout = layout,
+                                    onLayoutChange = { layout = it }, showDailyRanges = showRanges,
+                                    onShowDailyRangesChange = { showRanges = it })
+                            }
                         }
                         else -> Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                             // API 35 enforces edge-to-edge for targetSdk 36. Keep the
@@ -122,6 +156,39 @@ class PerformanceActivity : ComponentActivity() {
             }
         }
     }
+}
+
+/** Separate workload; leave the historical 25 homogeneous cards unchanged. */
+private fun mixedHome(base: CityListUiState, count: Int, now: Instant): CityListUiState {
+    val source = base.items.first()
+    val loaded = source.forecast as ForecastState.Loaded
+    val items = List(count) { index ->
+        val city = source.city.copy(id = "perf$index",
+            name = if (index % 5 == 0) "Benchmark Long City Name $index" else "City $index",
+            country = if (index % 4 == 0) "France" else "Test",
+            countryCode = if (index % 4 == 0) "FR" else null,
+            admin1 = if (index % 3 == 0) "Example Region" else null,
+            marineEnabled = index % 4 == 0)
+        val day = loaded.today.copy(precipitation = when (index % 3) {
+            0 -> PrecipitationConfidence.NoRain(90, 3, 0.0)
+            1 -> PrecipitationConfidence.Rain(70, 3, 1.0, 9.0, 5.0)
+            else -> PrecipitationConfidence.Divided(45, 3, 2, 1, 0.2, 4.0, 2.0)
+        }, windMax = ConfidenceScore(70, 10.0, 40.0 + index, 25.0, 5.0, 3))
+        val state = when (index % 8) {
+            6 -> ForecastState.Loading
+            7 -> ForecastState.Error(message = "Offline fixture")
+            else -> loaded.copy(today = day, currentTemp = -5.0 + index,
+                currentCondition = WeatherCondition.entries[index % (WeatherCondition.entries.size - 1)],
+                currentCloudCover = index * 7 % 101, next24hTemps = List(24) { -5.0 + index + it % 8 })
+        }
+        val vigilance = if (city.isFrenchLocation) VigilanceForecast("fixture", "75", true,
+            now, now, now, listOf(VigilancePeriod("J", now, now.plusSeconds(86400), VigilanceColor.ORANGE,
+                VigilanceColor.ORANGE, null, listOf(VigilancePhenomenonAlert(VigilancePhenomenon.WIND,
+                    VigilanceColor.ORANGE, listOf(VigilanceInterval(now, now.plusSeconds(86400),
+                        VigilanceColor.ORANGE, VigilanceScope.DEPARTMENT)))))), now) else null
+        CityCardState(city, state, vigilance = vigilance, uvForecast = UvForecast(mapOf(now to (index % 11).toDouble()), emptyMap()))
+    }
+    return base.copy(items = items)
 }
 
 /** Main-thread, one-shot marker for the benchmark-only home-to-detail transition. */

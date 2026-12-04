@@ -399,6 +399,36 @@ class SimplifiedTimelineCardTest {
     }
 
     @Test
+    fun eventAssignmentsRefreshAfterDataAndLayoutChanges() {
+        val start = Instant.parse("2026-07-26T12:00:00Z")
+        val points = listOf(0L, 3L, 6L).map { offset ->
+            SimplifiedTimelinePoint(instant = start.plusSeconds(offset * 3600), temperatureC = 20.0)
+        }
+        val events = androidx.compose.runtime.mutableStateOf(listOf(
+            ForecastEvent(ForecastEventKind.PRECIPITATION, ForecastInsightLevel.WATCH, 80, points[1])
+        ))
+        val layout = androidx.compose.runtime.mutableStateOf(TimelineLayout.COLUMNS)
+        setContentWith24HourClock {
+            MeteoCompareTheme {
+                Surface {
+                    SimplifiedTimelineCard(points = points, events = events.value, mode = DisplayMode.HOURLY,
+                        timezone = "UTC", now = start, layout = layout.value)
+                }
+            }
+        }
+        composeRule.onAllNodesWithTag(TAG_TIMELINE_EVENT_MARKER).assertCountEquals(1)
+        composeRule.runOnIdle { events.value = emptyList() }
+        composeRule.onAllNodesWithTag(TAG_TIMELINE_EVENT_MARKER).assertCountEquals(0)
+        composeRule.runOnIdle { layout.value = TimelineLayout.CHRONO }
+        composeRule.onNodeWithTag(TAG_TIMELINE_CHRONO_VIEW).assertExists()
+        composeRule.runOnIdle {
+            events.value = listOf(ForecastEvent(ForecastEventKind.WIND, ForecastInsightLevel.WATCH, 80, points[0]))
+            layout.value = TimelineLayout.COLUMNS
+        }
+        composeRule.onAllNodesWithTag(TAG_TIMELINE_EVENT_MARKER).assertCountEquals(1)
+    }
+
+    @Test
     fun timeline_uses_temperature_heatmap_and_precipitation_intensity_marker() {
         val point = SimplifiedTimelinePoint(
             instant = Instant.parse("2026-07-26T16:00:00Z"),
