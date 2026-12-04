@@ -994,10 +994,10 @@ private fun CompactCityCardContent(
     val precipitation = precipitationMetricPresentation(loaded?.today?.precipitation, units)
     val windScore = loaded?.today?.windMax ?: loaded?.today?.windGustMax
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
-    val locale = java.util.Locale.getDefault()
+    val locale = LocalLocale.current.platformLocale
     val wind = remember(windScore, units, locale, configuration) {
         if (windScore == null) MetricPresentation(value = "—")
-        else MetricPresentation(value = windValue(windScore, units), unit = units.windUnit)
+        else MetricPresentation(value = windValue(windScore, units, locale), unit = units.windUnit)
     }
     val conditionLabel = when (val forecast = state.forecast) {
         ForecastState.Loading -> stringResource(R.string.widget_error_loading)
@@ -1801,12 +1801,12 @@ private fun temperatureMetricPresentation(score: ConfidenceScore?, units: Weathe
     return MetricPresentation(value = value, unit = units.temperatureSuffix)
 }
 
-private fun windValue(score: ConfidenceScore?, units: WeatherUnits): String {
+private fun windValue(score: ConfidenceScore?, units: WeatherUnits, locale: java.util.Locale): String {
     if (score == null) return "—"
     return if (score.spread <= 2.0) {
-        units.value(score.meanValue, WeatherUnit.WIND_SPEED)
+        units.value(score.meanValue, WeatherUnit.WIND_SPEED, locale = locale)
     } else {
-        "${units.value(score.minValue, WeatherUnit.WIND_SPEED)}–${units.value(score.maxValue, WeatherUnit.WIND_SPEED)}"
+        "${units.value(score.minValue, WeatherUnit.WIND_SPEED, locale = locale)}–${units.value(score.maxValue, WeatherUnit.WIND_SPEED, locale = locale)}"
     }
 }
 
@@ -1817,13 +1817,14 @@ private fun windMetricPresentation(
     units: WeatherUnits = LocalWeatherUnits.current
 ): MetricPresentation {
     if (score == null) return MetricPresentation(value = "—")
+    val locale = LocalLocale.current.platformLocale
     return MetricPresentation(
-        value = windValue(score, units = units),
+        value = windValue(score, units = units, locale = locale),
         unit = units.windUnit,
         supporting = gust?.let {
             stringResource(
                 R.string.metric_gust_supporting,
-                units.value(it.maxValue, WeatherUnit.WIND_SPEED)
+                units.value(it.maxValue, WeatherUnit.WIND_SPEED, locale = locale)
             )
         }
     )
@@ -1839,25 +1840,25 @@ private fun precipitationMetricPresentation(
         R.string.metric_precip_models_short, precip.modelsForRain, precip.modelCount
     ) else null
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
-    val locale = java.util.Locale.getDefault()
+    val locale = LocalLocale.current.platformLocale
     return remember(precip, units, locale, configuration, dry, supporting) {
         when (precip) {
             null -> MetricPresentation(value = "—")
             is PrecipitationConfidence.NoRain ->
                 MetricPresentation(value = requireNotNull(dry))
             is PrecipitationConfidence.Rain -> {
-                val value = if (units.sameDisplayedValue(precip.minMm, precip.maxMm, WeatherUnit.PRECIPITATION, 1)) {
-                    units.value((precip.meta.centralAmountMm ?: precip.meanMm), WeatherUnit.PRECIPITATION, if (units.precipitationInInches) 2 else 0)
+                val value = if (units.sameDisplayedValue(precip.minMm, precip.maxMm, WeatherUnit.PRECIPITATION, 1, locale)) {
+                    units.value((precip.meta.centralAmountMm ?: precip.meanMm), WeatherUnit.PRECIPITATION, if (units.precipitationInInches) 2 else 0, locale)
                 } else {
-                    "${units.value(precip.minMm, WeatherUnit.PRECIPITATION, if (units.precipitationInInches) 2 else 0)}–${units.value(precip.maxMm, WeatherUnit.PRECIPITATION, if (units.precipitationInInches) 2 else 0)}"
+                    "${units.value(precip.minMm, WeatherUnit.PRECIPITATION, if (units.precipitationInInches) 2 else 0, locale)}–${units.value(precip.maxMm, WeatherUnit.PRECIPITATION, if (units.precipitationInInches) 2 else 0, locale)}"
                 }
                 MetricPresentation(value = value, unit = units.precipitationUnit)
             }
             is PrecipitationConfidence.Divided -> {
-                val value = if (units.sameDisplayedValue(precip.rainMinMm, precip.rainMaxMm, WeatherUnit.PRECIPITATION, 1)) {
-                    units.value((precip.meta.centralAmountMm ?: precip.rainMeanMm), WeatherUnit.PRECIPITATION, if (units.precipitationInInches) 2 else 0)
+                val value = if (units.sameDisplayedValue(precip.rainMinMm, precip.rainMaxMm, WeatherUnit.PRECIPITATION, 1, locale)) {
+                    units.value((precip.meta.centralAmountMm ?: precip.rainMeanMm), WeatherUnit.PRECIPITATION, if (units.precipitationInInches) 2 else 0, locale)
                 } else {
-                    "${units.value(precip.rainMinMm, WeatherUnit.PRECIPITATION, if (units.precipitationInInches) 2 else 0)}–${units.value(precip.rainMaxMm, WeatherUnit.PRECIPITATION, if (units.precipitationInInches) 2 else 0)}"
+                    "${units.value(precip.rainMinMm, WeatherUnit.PRECIPITATION, if (units.precipitationInInches) 2 else 0, locale)}–${units.value(precip.rainMaxMm, WeatherUnit.PRECIPITATION, if (units.precipitationInInches) 2 else 0, locale)}"
                 }
                 MetricPresentation(
                     value = value,

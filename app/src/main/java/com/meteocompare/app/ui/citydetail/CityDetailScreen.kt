@@ -723,6 +723,9 @@ private fun LoadedView(
     val timelineThermalAnomalies = remember(enrichedDailyTimeline, forecast, normals) {
         dailyTimelineThermalAnomalies(enrichedDailyTimeline.mapNotNull { it.date }, forecast, normals)
     }
+    val timelineThermalRanges = remember(forecast, timelineThermalAnomalies) {
+        dailyTimelineThermalRanges(forecast, timelineThermalAnomalies)
+    }
     val overviewTimeline = remember(baseHourlyTimeline, baseDailyTimeline, forecast.city.timezone) {
         overviewFromTimelines(baseHourlyTimeline, baseDailyTimeline, forecast.city.timezone)
     }
@@ -946,6 +949,7 @@ private fun LoadedView(
                 SimplifiedTimelineCard(
                     points = timelineDisplayPoints,
                     thermalAnomalies = timelineThermalAnomalies,
+                    thermalRanges = timelineThermalRanges,
                     events = timelineEvents,
                     mode = timelineMode,
                     timezone = forecast.city.timezone,

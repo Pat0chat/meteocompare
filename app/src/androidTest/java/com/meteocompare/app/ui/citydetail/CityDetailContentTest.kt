@@ -97,9 +97,11 @@ class CityDetailContentTest {
         composeRule.onNodeWithTag(TAG_DETAIL_LOADED).performScrollToNode(timeline)
         val locale = context.resources.configuration.locales[0]
         composeRule.onNodeWithTag("columns_daily_thermal_max", useUnmergedTree = true)
-            .assertTextEquals(WeatherUnits().signedDelta(5.0, WeatherUnit.TEMPERATURE, 1, locale))
+            .assertTextEquals("Δ ${context.getString(R.string.today_summary_temp_max_short)} " +
+                WeatherUnits().signedDelta(5.0, WeatherUnit.TEMPERATURE, 1, locale, compact = true))
         composeRule.onNodeWithTag("columns_daily_thermal_min", useUnmergedTree = true)
-            .assertTextEquals(WeatherUnits().signedDelta(-2.0, WeatherUnit.TEMPERATURE, 1, locale))
+            .assertTextEquals("Δ ${context.getString(R.string.today_summary_temp_min_short)} " +
+                WeatherUnits().signedDelta(-2.0, WeatherUnit.TEMPERATURE, 1, locale, compact = true))
     }
 
     @Test

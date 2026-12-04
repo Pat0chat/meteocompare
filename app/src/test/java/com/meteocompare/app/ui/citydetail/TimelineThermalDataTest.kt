@@ -74,6 +74,31 @@ class TimelineThermalDataTest {
         assertEquals(20.0, dailyTimelineThermalAnomalies(dates, newer, normals).getValue(date).max!!.deltaC, 0.0)
     }
 
+    @Test fun modelRangesUseOnlyTheSameValidSamplesAndReferenceAsMedian() {
+        val f = forecast()
+        val anomalies = dailyTimelineThermalAnomalies(dates, f, normals)
+        val ranges = dailyTimelineThermalRanges(f, anomalies)
+        assertEquals(DailyThermalRanges(ThermalDeltaRange(4.0, 6.0), ThermalDeltaRange(-3.0, -1.0)), ranges[date])
+        assertEquals(DailyThermalRanges(ThermalDeltaRange(0.0, 0.0), ThermalDeltaRange(0.0, 0.0)), ranges[leap])
+        assertEquals(DailyThermalRanges(null, null), ranges[march])
+        assertTrue(dailyTimelineThermalRanges(f, emptyMap()).isEmpty())
+        val changed = normals + (228 to DayNormals(2, 28, 27.0, 7.0))
+        assertEquals(DailyThermalRanges(ThermalDeltaRange(-3.0, -1.0), ThermalDeltaRange(0.0, 2.0)),
+            dailyTimelineThermalRanges(f, dailyTimelineThermalAnomalies(dates, f, changed))[date])
+    }
+
+    @Test fun rangesFormatSignedDeltasWithoutFahrenheitOffset() {
+        val metric = WeatherUnits()
+        val imperial = WeatherUnits(UnitSystem.IMPERIAL)
+        val crossing = ThermalDeltaRange(-2.0, 3.0)
+        assertEquals("(−2,0–+3,0)", timelineThermalRangeLabel(crossing, metric, Locale.FRANCE))
+        assertEquals("(−3.6–+5.4)", timelineThermalRangeLabel(crossing, imperial, Locale.US))
+        assertEquals("(0.0–0.0)", timelineThermalRangeLabel(ThermalDeltaRange(-0.01, 0.01), imperial, Locale.US))
+        assertNull(timelineThermalRangeLabel(null, metric, Locale.US))
+        assertNull(timelineThermalRangeLabel(ThermalDeltaRange(Double.NaN, 0.0), metric, Locale.US))
+        assertNull(timelineThermalRangeLabel(ThermalDeltaRange(3.0, -2.0), metric, Locale.US))
+    }
+
     @Test fun labelsUseSignedDifferencesAndLocalizedUnits() {
         val metric = WeatherUnits()
         val imperial = WeatherUnits(UnitSystem.IMPERIAL)

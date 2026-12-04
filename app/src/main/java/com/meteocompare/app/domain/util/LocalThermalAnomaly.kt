@@ -43,12 +43,7 @@ internal fun CityForecast.dailyThermalAnomalies(date: LocalDate, normals: Map<In
     val normal = validDayNormal(date, normals) ?: return null
     val max = ArrayList<Double>(seriesByModel.size)
     val min = ArrayList<Double>(seriesByModel.size)
-    for (series in seriesByModel.values) {
-        val i = series.daily.indexOfDate(date)
-        if (i < 0) continue
-        val (high, low) = ForecastPhysicalLimits.dailyTemperaturePair(
-            series.daily.tempMax.getOrNull(i), series.daily.tempMin.getOrNull(i)
-        )
+    forEachDailyThermalPair(date) { high, low ->
         if (high != null) max.add(high)
         if (low != null) min.add(low)
     }
@@ -56,6 +51,18 @@ internal fun CityForecast.dailyThermalAnomalies(date: LocalDate, normals: Map<In
         finiteMedian(max)?.let { ThermalAnomaly(it, normal.tempMaxNormal, max.size) },
         finiteMedian(min)?.let { ThermalAnomaly(it, normal.tempMinNormal, min.size) }
     ).takeIf { it.max != null || it.min != null }
+}
+
+/** Shared model selection for the historical median and its display-only spread. */
+internal inline fun CityForecast.forEachDailyThermalPair(date: LocalDate, action: (Double?, Double?) -> Unit) {
+    for (series in seriesByModel.values) {
+        val i = series.daily.indexOfDate(date)
+        if (i < 0) continue
+        val (high, low) = ForecastPhysicalLimits.dailyTemperaturePair(
+            series.daily.tempMax.getOrNull(i), series.daily.tempMin.getOrNull(i)
+        )
+        action(high, low)
+    }
 }
 
 /** An instantaneous temperature exceeding the local typical daily maximum is

@@ -110,6 +110,7 @@ internal fun ChronoTimelineView(
     highlightedKey: String? = null,
     showDailyRanges: Boolean = false,
     thermalAnomalies: Map<LocalDate, DailyThermalAnomalies> = emptyMap(),
+    thermalRanges: Map<LocalDate, DailyThermalRanges> = emptyMap(),
     onConvergenceClick: (() -> Unit)? = null
 ) {
     if (points.isEmpty()) return
@@ -122,8 +123,6 @@ internal fun ChronoTimelineView(
     val clockPreference = LocalClockFormatPreference.current
     val hourFormatter = remember(locale, clockPreference) { WeatherTimeFormat.hourPadded(locale, clockPreference) }
     val dayFormatter = remember(locale) { DateTimeFormatter.ofPattern("EEE d", locale) }
-    val pointWidth = chronoPointWidth(mode, showDailyRanges)
-    val contentWidth = pointWidth * points.size.toFloat()
     val availableWidthDp = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp().value }
     val labelWidth = chronoLabelColumnWidth(
         availableWidthDp.toInt(), compact = showDailyRanges
@@ -139,6 +138,9 @@ internal fun ChronoTimelineView(
     val showThermal = remember(points, mode, thermalAnomalies) {
         mode == DisplayMode.DAILY && points.any { it.date?.let(thermalAnomalies::get) != null }
     }
+
+    val pointWidth = chronoPointWidth(mode, showDailyRanges, showThermal, LocalDensity.current.fontScale)
+    val contentWidth = pointWidth * points.size.toFloat()
 
     Surface(
         modifier = modifier
@@ -213,12 +215,12 @@ internal fun ChronoTimelineView(
                             }
                         }
                         if (showThermal) {
-                            Row(Modifier.fillMaxWidth().height(timelineThermalHeight(LocalDensity.current.fontScale))
+                            Row(Modifier.fillMaxWidth().height(timelineThermalHeight(LocalDensity.current.fontScale, showDailyRanges))
                                 .testTag("timeline_chrono_thermal_lane")) {
                                 points.forEach { point ->
                                     ChronoCell {
                                         TimelineThermalCell(point.date?.let(thermalAnomalies::get), LocalWeatherUnits.current,
-                                            "timeline_daily_thermal")
+                                            "timeline_daily_thermal", showDailyRanges, point.date?.let(thermalRanges::get))
                                     }
                                 }
                             }
@@ -343,7 +345,7 @@ private fun ChronoLabelsColumn(
                 icon = Icons.Outlined.Thermostat,
                 title = stringResource(R.string.timeline_thermal_short),
                 support = "Δ ${units.temperatureUnit}",
-                height = timelineThermalHeight(LocalDensity.current.fontScale),
+                height = timelineThermalHeight(LocalDensity.current.fontScale, showDailyRanges),
                 tint = temperatureMetricAccent(),
                 interactionTag = "timeline_chrono_thermal_title",
                 compact = true
@@ -1537,7 +1539,7 @@ internal fun chronoRowHeights(mode: DisplayMode, showDailyRanges: Boolean, fontS
     CHRONO_DATE_HEIGHT,
     chronoTemperatureRowHeight(mode, showDailyRanges, fontScale)
 ) + (if (mode == DisplayMode.DAILY) listOf(chronoDailyApparentHeight(showDailyRanges, fontScale)) else emptyList()) +
-    (if (mode == DisplayMode.DAILY && showThermal) listOf(timelineThermalHeight(fontScale)) else emptyList()) + listOf(
+    (if (mode == DisplayMode.DAILY && showThermal) listOf(timelineThermalHeight(fontScale, showDailyRanges)) else emptyList()) + listOf(
     CHRONO_CONDITIONS_HEIGHT,
     chronoRainRowHeight(mode, showDailyRanges, fontScale)
 ) + (if (showRainPeak) listOf(adaptationLaneHeight(showDailyRanges, fontScale)) else emptyList()) + listOf(
@@ -1551,9 +1553,10 @@ internal fun chronoRowHeights(mode: DisplayMode, showDailyRanges: Boolean, fontS
     CHRONO_AGREEMENT_HEIGHT
 )
 
-internal fun chronoPointWidth(mode: DisplayMode, showDailyRanges: Boolean = false): Dp = when (mode) {
+internal fun chronoPointWidth(mode: DisplayMode, showDailyRanges: Boolean = false,
+    showThermal: Boolean = false, fontScale: Float = 1f): Dp = when (mode) {
     DisplayMode.HOURLY -> if (showDailyRanges) 128.dp else 96.dp
-    DisplayMode.DAILY -> 148.dp
+    DisplayMode.DAILY -> 148.dp * if (showThermal) fontScale.coerceAtLeast(1f) else 1f
 }
 
 internal fun chronoLabelColumnWidth(screenWidthDp: Int, compact: Boolean = false): Dp =

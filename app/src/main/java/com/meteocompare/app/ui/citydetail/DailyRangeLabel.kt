@@ -40,7 +40,8 @@ internal fun DailyRangeLabel(
     rangeColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     valueWeight: FontWeight? = FontWeight.SemiBold,
     singleLine: Boolean = false,
-    horizontalAlignment: Alignment.Horizontal = Alignment.CenterHorizontally
+    horizontalAlignment: Alignment.Horizontal = Alignment.CenterHorizontally,
+    valueModifier: Modifier = Modifier
 ) {
     // Fast path for either time scale when a range is unavailable or hidden.
     // No text measurement or layout negotiation is needed.
@@ -50,7 +51,7 @@ internal fun DailyRangeLabel(
             verticalAlignment = Alignment.CenterVertically) {
             Text(value, style = valueStyle, color = valueColor, fontWeight = valueWeight,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = if (valueTag != null) Modifier.testTag(valueTag) else Modifier)
+                modifier = if (valueTag != null) valueModifier.testTag(valueTag) else valueModifier)
         }
         return
     }
@@ -65,7 +66,7 @@ internal fun DailyRangeLabel(
         ) {
             Text(value, style = valueStyle, color = valueColor, fontWeight = valueWeight,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = if (valueTag != null) Modifier.testTag(valueTag) else Modifier)
+                modifier = if (valueTag != null) valueModifier.testTag(valueTag) else valueModifier)
             Text(range, style = rangeStyle, color = rangeColor,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = 3.dp).weight(1f, fill = false).testTag(rangeTag))
@@ -90,7 +91,7 @@ internal fun DailyRangeLabel(
             ) {
                 Text(value, style = valueStyle, color = valueColor, fontWeight = valueWeight,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = if (valueTag != null) Modifier.testTag(valueTag) else Modifier)
+                    modifier = if (valueTag != null) valueModifier.testTag(valueTag) else valueModifier)
                 Text(range, style = rangeStyle, color = rangeColor,
                     maxLines = 1, modifier = Modifier.padding(start = 5.dp).testTag(rangeTag))
             }
@@ -102,7 +103,7 @@ internal fun DailyRangeLabel(
             ) {
                 Text(value, style = valueStyle, color = valueColor, fontWeight = valueWeight,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = if (valueTag != null) Modifier.testTag(valueTag) else Modifier)
+                    modifier = if (valueTag != null) valueModifier.testTag(valueTag) else valueModifier)
                 if (!range.isNullOrBlank()) {
                     Text(range, style = rangeStyle, color = rangeColor,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,

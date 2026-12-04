@@ -14,7 +14,7 @@ class ChronoTimelineTemperatureTest {
         for (ranges in listOf(false, true)) for (scale in listOf(1f, 1.5f, 2f)) {
             val base = chronoRowHeights(DisplayMode.DAILY, ranges, scale, true, true)
             val withThermal = chronoRowHeights(DisplayMode.DAILY, ranges, scale, true, true, showThermal = true)
-            assertEquals(base.take(3) + listOf(timelineThermalHeight(scale)) + base.drop(3), withThermal)
+            assertEquals(base.take(3) + listOf(timelineThermalHeight(scale, ranges)) + base.drop(3), withThermal)
             assertEquals(chronoRowHeights(DisplayMode.HOURLY, ranges, scale, true, true),
                 chronoRowHeights(DisplayMode.HOURLY, ranges, scale, true, true, showThermal = true))
         }
@@ -39,6 +39,12 @@ class ChronoTimelineTemperatureTest {
 
     @Test
     fun daily_ranges_fit_into_compact_columns_and_do_not_widen_the_chrono_grid() {
+        assertEquals(224.dp, timelineColumnWidth(DisplayMode.DAILY, false, true, 2f))
+        assertEquals(272.dp, timelineColumnWidth(DisplayMode.DAILY, true, true, 2f))
+        assertEquals(296.dp, chronoPointWidth(DisplayMode.DAILY, true, true, 2f))
+        assertEquals(128.dp, chronoPointWidth(DisplayMode.HOURLY, true, true, 2f))
+        assertEquals(136.dp, timelineColumnWidth(DisplayMode.HOURLY, true, true, 2f))
+        assertTrue(timelineThermalHeight(2f, true) > timelineThermalHeight(2f, false))
         assertEquals(148.dp, chronoPointWidth(DisplayMode.DAILY))
         assertEquals(148.dp, chronoPointWidth(DisplayMode.DAILY, true))
         assertEquals(96.dp, chronoPointWidth(DisplayMode.HOURLY, false))

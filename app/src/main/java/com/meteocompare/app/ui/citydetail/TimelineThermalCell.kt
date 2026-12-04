@@ -27,8 +27,6 @@ import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.meteocompare.app.R
 import com.meteocompare.app.core.units.WeatherUnits
@@ -38,31 +36,40 @@ import com.meteocompare.app.domain.util.ThermalAnomaly
 import com.meteocompare.app.ui.theme.precipitationMetricAccent
 import com.meteocompare.app.ui.theme.temperatureMetricAccent
 
-// Identical height for the fixed Chrono labels, its backdrop and every date cell.
-internal fun timelineThermalHeight(fontScale: Float = 1f) =
-    (if (fontScale > 1.3f) 112.dp else 80.dp) * fontScale.coerceAtLeast(1f)
+// Same height for fixed labels, backdrop and cells, including missing ranges.
+internal fun timelineThermalHeight(fontScale: Float = 1f, showRanges: Boolean = false) =
+    (if (showRanges) 80.dp else 56.dp) * fontScale.coerceAtLeast(1f)
 
 @Composable
-internal fun TimelineThermalCell(anomalies: DailyThermalAnomalies?, units: WeatherUnits, tag: String) {
+internal fun TimelineThermalCell(anomalies: DailyThermalAnomalies?, units: WeatherUnits, tag: String,
+    showRanges: Boolean = false, ranges: DailyThermalRanges? = null) {
     Column(
-        Modifier.fillMaxWidth().height(timelineThermalHeight(LocalDensity.current.fontScale))
+        Modifier.fillMaxWidth().height(timelineThermalHeight(LocalDensity.current.fontScale, showRanges))
             .padding(horizontal = 3.dp).testTag(tag),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        TimelineThermalReading(anomalies?.max, units, true, "${tag}_max", Modifier.weight(1f))
-        TimelineThermalReading(anomalies?.min, units, false, "${tag}_min", Modifier.weight(1f))
+        TimelineThermalReading(anomalies?.max, units, true, "${tag}_max", Modifier.weight(1f),
+            if (showRanges) ranges?.max else null)
+        TimelineThermalReading(anomalies?.min, units, false, "${tag}_min", Modifier.weight(1f),
+            if (showRanges) ranges?.min else null)
     }
 }
 
 @Composable
 private fun TimelineThermalReading(
-    anomaly: ThermalAnomaly?, units: WeatherUnits, maximum: Boolean, tag: String, modifier: Modifier
+    anomaly: ThermalAnomaly?, units: WeatherUnits, maximum: Boolean, tag: String, modifier: Modifier,
+    range: ThermalDeltaRange?
 ) {
     val locale = LocalLocale.current.platformLocale
     val value = remember(anomaly, units, locale) { timelineThermalDeltaLabel(anomaly, units, locale) }
+    val rangeLabel = remember(anomaly, range, units, locale) {
+        if (anomaly == null || value == "—" || anomaly.modelCount < 2) null
+        else timelineThermalRangeLabel(range, units, locale)
+    }
     val title = stringResource(R.string.local_thermal_title)
     val extreme = stringResource(if (maximum) R.string.local_thermal_max else R.string.local_thermal_min)
+    val shortLabel = stringResource(if (maximum) R.string.today_summary_temp_max_short else R.string.today_summary_temp_min_short)
     val band = if (anomaly == null || value == "—") stringResource(R.string.local_thermal_unavailable)
         else stringResource(thermalAnomalyBandLabel(anomaly.band))
     val description = "$title · $extreme · $value · $band"
@@ -71,13 +78,14 @@ private fun TimelineThermalReading(
         anomaly.deltaC < 0.0 -> precipitationMetricAccent()
         else -> temperatureMetricAccent()
     }
+    // Keep the delta label and its value together, exactly like the other extrema.
+    val compactValue = value.replace(" ${units.temperatureUnit}", units.temperatureUnit)
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center) {
-        Text("Δ " + stringResource(if (maximum) R.string.today_summary_temp_max_short else R.string.today_summary_temp_min_short),
-            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, modifier = Modifier.testTag(tag).semantics { contentDescription = description },
-            style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
-            color = color, textAlign = TextAlign.Center)
+        DailyRangeLabel(value = "Δ $shortLabel $compactValue", range = rangeLabel,
+            rangeTag = "${tag}_range", valueTag = tag, modifier = Modifier.fillMaxWidth(),
+            valueStyle = MaterialTheme.typography.labelSmall, valueColor = color,
+            valueModifier = Modifier.semantics { contentDescription = description })
     }
 }
 

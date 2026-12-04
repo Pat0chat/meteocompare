@@ -128,6 +128,7 @@ internal fun SimplifiedTimelineCard(
     now: Instant = Instant.now(),
     expanded: Boolean = true,
     thermalAnomalies: Map<LocalDate, DailyThermalAnomalies> = emptyMap(),
+    thermalRanges: Map<LocalDate, DailyThermalRanges> = emptyMap(),
     onExpandedChange: (Boolean) -> Unit = {}
 ) {
     if (points.isEmpty()) return
@@ -156,7 +157,7 @@ internal fun SimplifiedTimelineCard(
     var highlightedKey by remember { mutableStateOf<String?>(null) }
     var showConvergenceInfo by remember { mutableStateOf(false) }
 
-    LaunchedEffect(focusRequestId, focusPoint, points, layout, mode, showDailyRanges, expanded) {
+    LaunchedEffect(focusRequestId, focusPoint, points, layout, mode, showDailyRanges, expanded, showThermal, density.fontScale) {
         if (!expanded || focusRequestId <= 0 || focusPoint == null) return@LaunchedEffect
         val index = nearestTimelineDisplayIndex(points, focusPoint)
         if (index < 0) return@LaunchedEffect
@@ -167,7 +168,7 @@ internal fun SimplifiedTimelineCard(
                 val target = with(density) {
                     chronoFocusScrollOffset(
                         index = index,
-                        pointWidthPx = chronoPointWidth(mode, showDailyRanges).roundToPx()
+                        pointWidthPx = chronoPointWidth(mode, showDailyRanges, showThermal, density.fontScale).roundToPx()
                     )
                 }
                 chronoScrollState.animateScrollTo(target)
@@ -293,6 +294,7 @@ internal fun SimplifiedTimelineCard(
                                 showCape = showCape,
                                 showThermal = showThermal,
                                 thermalAnomalies = point.date?.let(thermalAnomalies::get),
+                                thermalRanges = point.date?.let(thermalRanges::get),
                                 onConvergenceClick = { showConvergenceInfo = true }
                             )
                         }
@@ -307,6 +309,7 @@ internal fun SimplifiedTimelineCard(
                         highlightedKey = highlightedKey,
                         showDailyRanges = showDailyRanges,
                         thermalAnomalies = thermalAnomalies,
+                        thermalRanges = thermalRanges,
                         onConvergenceClick = { showConvergenceInfo = true }
                     )
                 }
@@ -699,6 +702,7 @@ private fun TimelinePointColumn(
     showCape: Boolean,
     showThermal: Boolean,
     thermalAnomalies: DailyThermalAnomalies?,
+    thermalRanges: DailyThermalRanges?,
     onConvergenceClick: (() -> Unit)? = null,
     units: WeatherUnits = LocalWeatherUnits.current
 ) {
@@ -729,7 +733,7 @@ private fun TimelinePointColumn(
 
     Column(
         modifier = Modifier
-            .width(timelineColumnWidth(mode, showDailyRanges))
+            .width(timelineColumnWidth(mode, showDailyRanges, showThermal, LocalDensity.current.fontScale))
             .then(focusModifier)
             .drawBehind {
                 if (!isLast) {
@@ -867,7 +871,7 @@ private fun TimelinePointColumn(
         }
 
         if (showThermal) {
-            TimelineThermalCell(thermalAnomalies, units, "columns_daily_thermal")
+            TimelineThermalCell(thermalAnomalies, units, "columns_daily_thermal", showDailyRanges, thermalRanges)
         }
 
         PrecipitationHeatIndicator(
@@ -1430,8 +1434,10 @@ internal const val TAG_TIMELINE_COLUMNS_APPARENT = "timeline_columns_apparent"
 internal const val TAG_TIMELINE_HEATMAP_BAND = "timeline_heatmap_band"
 internal const val TAG_TIMELINE_PRECIP_HEAT_DOT = "timeline_precip_heat_dot"
 private const val TAG_TIMELINE_POINT_PREFIX = "timeline_point_"
-internal fun timelineColumnWidth(mode: DisplayMode, showDailyRanges: Boolean): androidx.compose.ui.unit.Dp =
-    if (showDailyRanges) 136.dp else 112.dp
+internal fun timelineColumnWidth(mode: DisplayMode, showDailyRanges: Boolean,
+    showThermal: Boolean = false, fontScale: Float = 1f): androidx.compose.ui.unit.Dp =
+    (if (showDailyRanges) 136.dp else 112.dp) *
+        if (mode == DisplayMode.DAILY && showThermal) fontScale.coerceAtLeast(1f) else 1f
 private val EVENT_RULER_HEIGHT = 24.dp
 private val TIMELINE_RULER_EDGE_INSET = 56.dp
 private const val MAX_MARKERS_PER_SLOT = 4
