@@ -52,6 +52,14 @@ class AndroidComposeSemanticsCompilationContract(unittest.TestCase):
         self.assertRegex(broken, UNSUPPORTED_SPLIT_SEMANTICS_INDEX)
         self.assertNotRegex(fixed, UNSUPPORTED_SPLIT_SEMANTICS_INDEX)
 
+    def test_thermal_render_bounds_use_dp_rect_edges(self):
+        source = (ANDROID_TEST / "java/com/meteocompare/app/ui/citydetail/TimelineThermalRenderTest.kt").read_text(
+            encoding="utf-8"
+        )
+        self.assertNotRegex(source, r"\.height\s*\.value\b")
+        self.assertIn("private fun DpRect.heightDp(): Float = (bottom - top).value", source)
+        self.assertEqual(source.count(".heightDp()"), 5)  # Helper and four assertions.
+
     def test_assert_exists_is_not_imported_as_a_top_level_extension(self):
         sources = list(ANDROID_TEST.rglob("*.kt"))
         self.assertTrue(sources, "Instrumented Kotlin tests must exist")

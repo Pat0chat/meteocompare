@@ -60,6 +60,9 @@ class TimelineThermalRenderTest {
         return "Δ $label ${reading(value, units).replace(" ${units.temperatureUnit}", units.temperatureUnit)}"
     }
 
+    // Compose UI test bounds are DpRect: derive the height from its edges.
+    private fun DpRect.heightDp(): Float = (bottom - top).value
+
     private fun assertStacked(value: DpRect, range: DpRect, alignStart: Boolean = false) {
         assertTrue("Range must be on the next line", range.top >= value.bottom)
         if (alignStart) {
@@ -103,7 +106,7 @@ class TimelineThermalRenderTest {
                 .performScrollTo().assertIsDisplayed().assertTextEquals(displayed(min, false, units.value))
             val cell = composeRule.onNodeWithTag(prefix, useUnmergedTree = true).getUnclippedBoundsInRoot()
             val expectedHeight = if (ranges.value) 64f else 40f
-            assertTrue("Secondary lines must only reserve space when enabled", abs(cell.height.value - expectedHeight) <= 1f)
+            assertTrue("Secondary lines must only reserve space when enabled", abs(cell.heightDp() - expectedHeight) <= 1f)
             val high = composeRule.onNodeWithTag("${prefix}_max", useUnmergedTree = true).getUnclippedBoundsInRoot()
             val low = composeRule.onNodeWithTag("${prefix}_min", useUnmergedTree = true).getUnclippedBoundsInRoot()
             assertTrue("No excess space between the extrema", abs(low.top.value - high.top.value - expectedHeight / 2f) <= 1f)
@@ -156,11 +159,11 @@ class TimelineThermalRenderTest {
             hasAnyAncestor(hasTestTag(TAG_TIMELINE_CHRONO_VIEW)), useUnmergedTree = true)
         assertEquals(textLayout(standardHeading).layoutInput.style.fontSize, textLayout(heading).layoutInput.style.fontSize)
         assertTrue("Thermal heading must not be clipped", !textLayout(heading).hasVisualOverflow)
-        assertTrue(abs(lane.getUnclippedBoundsInRoot().height.value - 64f) <= 1f)
+        assertTrue(abs(lane.getUnclippedBoundsInRoot().heightDp() - 64f) <= 1f)
         composeRule.runOnIdle { ranges.value = false }
         assertValues("timeline_daily_thermal", warm, cold)
         assertRanges("timeline_daily_thermal", false)
-        assertTrue(abs(lane.getUnclippedBoundsInRoot().height.value - 56f) <= 1f)
+        assertTrue(abs(lane.getUnclippedBoundsInRoot().heightDp() - 56f) <= 1f)
         assertEquals(title.getUnclippedBoundsInRoot().top, lane.getUnclippedBoundsInRoot().top)
         assertEquals(title.getUnclippedBoundsInRoot().bottom, lane.getUnclippedBoundsInRoot().bottom)
         assertEquals(textLayout(standardHeading).layoutInput.style.fontSize, textLayout(heading).layoutInput.style.fontSize)
@@ -242,7 +245,7 @@ class TimelineThermalRenderTest {
         for (enabled in listOf(false, true)) {
             composeRule.runOnIdle { showRanges.value = enabled }
             val cell = composeRule.onNodeWithTag("large_thermal", useUnmergedTree = true).getUnclippedBoundsInRoot()
-            assertTrue(abs(cell.height.value - (if (enabled) 128f else 80f)) <= 1f)
+            assertTrue(abs(cell.heightDp() - (if (enabled) 128f else 80f)) <= 1f)
             for ((key, anomaly) in listOf("max" to max, "min" to min)) {
                 val value = composeRule.onNodeWithTag("large_thermal_$key", useUnmergedTree = true)
                     .performScrollTo().assertIsDisplayed().assertTextEquals(displayed(anomaly, key == "max", units))
