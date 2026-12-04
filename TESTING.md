@@ -595,3 +595,26 @@ Les tests instrumentés existants (API 35/36) sont conservés et complétés par
 vérification des changements d'événements et de disposition. Les nouveaux
 macrobenchmarks restent manuels et non bloquants pour la publication ; les
 mesures de rendu doivent être confirmées sur appareil physique.
+
+### Anomalies thermiques locales dans la chronologie journalière
+
+Les dispositions Colonnes et Timeline (Chrono) utilisent la même carte de dates
+civiles → `DailyThermalAnomalies`. Elle est recalculée lorsque les prévisions ou
+les références climatiques changent. Elle est indépendante du moteur de
+consensus, des points de chronologie, des événements et de la sélection de plages.
+Les écarts Tmax/Tmin sont signés, à une décimale, convertis comme **différences**
+(°F = °C × 1,8, sans +32). La couleur reprend la convention du résumé climatique
+(chaud/froid/neutre), sans constituer un niveau de vigilance. Si aucune référence
+n'est disponible, la voie n'est pas affichée ; si une date ou une extrême manque,
+les tirets préservent l'alignement. Le mode horaire reste inchangé.
+
+Vérifications : `TimelineThermalDataTest` (dates, 29 février, données invalides,
+unités et actualisation), `Issue60GeographicRegressionTest` (1 300 cas, comparaison
+exacte avec le calcul existant et libellés français/anglais),
+`ChronoTimelineTemperatureTest` (géométrie de la voie), `TimelineThermalRenderTest`
+(changement d'unités et disposition, données absentes, alignement, grande police
+et thème sombre) et `CityDetailContentTest.dailyTimelineReceivesClimateNormalsAfterLoading`
+(chemin de données réel de l'écran). Les cinq nouveaux tests instrumentés sont
+obligatoires sur API 35 et 36 via `--require-v1251` dans Quality checks et Release.
+Les benchmarks historiques restent inchangés : ils n'injectent pas de référence
+climatique dans leurs fixtures, afin de préserver la comparabilité.

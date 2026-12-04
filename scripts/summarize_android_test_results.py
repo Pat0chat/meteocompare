@@ -115,11 +115,21 @@ V1251_REQUIRED_TESTS = frozenset({
      'eventAssignmentsRefreshAfterDataAndLayoutChanges'),
     ('com.meteocompare.app.ui.citylist.CityCardTest',
      'accessibilityDescriptionRefreshesWithForecastAndUnits'),
+    ('com.meteocompare.app.ui.citydetail.TimelineThermalRenderTest',
+     'dailyAnomaliesRefreshInBothLayoutsWithUnitsAndRanges'),
+    ('com.meteocompare.app.ui.citydetail.TimelineThermalRenderTest',
+     'absentReferencesAndHourlyModeNeverDisplayThermalAnomalies'),
+    ('com.meteocompare.app.ui.citydetail.TimelineThermalRenderTest',
+     'missingDayKeepsAlignedPlaceholdersInBothLayouts'),
+    ('com.meteocompare.app.ui.citydetail.TimelineThermalRenderTest',
+     'largeFontAndExtremeValuesKeepBothReadingsVisible'),
+    ('com.meteocompare.app.ui.citydetail.CityDetailContentTest',
+     'dailyTimelineReceivesClimateNormalsAfterLoading'),
 })
 
 
 def required_test_errors(reports):
-    """Require both optimisation regressions to run exactly once and succeed."""
+    """Require all v1.25.1 UI regressions to run exactly once and succeed."""
     found = {name: [] for name in V1251_REQUIRED_TESTS}
     for path in reports:
         for case in ET.parse(path).getroot().iter():
@@ -139,7 +149,7 @@ def main(argv=None):
     parser.add_argument('--summary', type=Path, help='GitHub job summary Markdown output')
     parser.add_argument('--api-level', type=int)
     parser.add_argument('--require-execution', action='store_true')
-    parser.add_argument('--require-v1251', action='store_true', help='Require both v1.25.1 UI regression tests')
+    parser.add_argument('--require-v1251', action='store_true', help='Require all v1.25.1 UI regression tests')
     args = parser.parse_args(argv)
 
     result = read_results(args.results)

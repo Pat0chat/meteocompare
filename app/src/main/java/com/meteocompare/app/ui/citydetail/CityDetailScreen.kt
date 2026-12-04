@@ -719,6 +719,10 @@ private fun LoadedView(
     val dailyTimelinePoints = remember(enrichedDailyTimeline, uvForecast) {
         enrichedDailyTimeline.withUvIndex(uvForecast)
     }
+    // Display-only climate readings: independent of consensus, UV and event selection.
+    val timelineThermalAnomalies = remember(enrichedDailyTimeline, forecast, normals) {
+        dailyTimelineThermalAnomalies(enrichedDailyTimeline.mapNotNull { it.date }, forecast, normals)
+    }
     val overviewTimeline = remember(baseHourlyTimeline, baseDailyTimeline, forecast.city.timezone) {
         overviewFromTimelines(baseHourlyTimeline, baseDailyTimeline, forecast.city.timezone)
     }
@@ -941,6 +945,7 @@ private fun LoadedView(
             item("simplified_timeline_overview") {
                 SimplifiedTimelineCard(
                     points = timelineDisplayPoints,
+                    thermalAnomalies = timelineThermalAnomalies,
                     events = timelineEvents,
                     mode = timelineMode,
                     timezone = forecast.city.timezone,

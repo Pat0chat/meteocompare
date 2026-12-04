@@ -95,6 +95,8 @@ import com.meteocompare.app.ui.components.temperatureHeatmapColor
 import com.meteocompare.app.ui.theme.confidenceColor
 import com.meteocompare.app.ui.theme.precipitationMetricAccent
 import com.meteocompare.app.ui.theme.windMetricAccent
+import com.meteocompare.app.domain.util.DailyThermalAnomalies
+import java.time.LocalDate
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -125,6 +127,7 @@ internal fun SimplifiedTimelineCard(
     onShowDailyRangesChange: ((Boolean) -> Unit)? = null,
     now: Instant = Instant.now(),
     expanded: Boolean = true,
+    thermalAnomalies: Map<LocalDate, DailyThermalAnomalies> = emptyMap(),
     onExpandedChange: (Boolean) -> Unit = {}
 ) {
     if (points.isEmpty()) return
@@ -143,6 +146,9 @@ internal fun SimplifiedTimelineCard(
     }
     val showRainPeak = remember(points) { points.any { it.precipitationPeak != null } }
     val showCape = remember(points) { points.any { it.convectivePotential != null } }
+    val showThermal = remember(points, mode, thermalAnomalies) {
+        mode == DisplayMode.DAILY && points.any { it.date?.let(thermalAnomalies::get) != null }
+    }
     val listState = rememberLazyListState()
     val chronoScrollState = rememberScrollState()
     val snapFlingBehavior = rememberSnapFlingBehavior(listState)
@@ -238,6 +244,10 @@ internal fun SimplifiedTimelineCard(
                     Spacer(Modifier.height(8.dp))
                 }
 
+                if (showThermal) {
+                    TimelineThermalExplanation(Modifier.padding(horizontal = 16.dp))
+                }
+
                 when (layout) {
                     TimelineLayout.COLUMNS -> LazyRow(
                         state = listState,
@@ -281,6 +291,8 @@ internal fun SimplifiedTimelineCard(
                                 zone = zone,
                                 showRainPeak = showRainPeak,
                                 showCape = showCape,
+                                showThermal = showThermal,
+                                thermalAnomalies = point.date?.let(thermalAnomalies::get),
                                 onConvergenceClick = { showConvergenceInfo = true }
                             )
                         }
@@ -294,6 +306,7 @@ internal fun SimplifiedTimelineCard(
                         scrollState = chronoScrollState,
                         highlightedKey = highlightedKey,
                         showDailyRanges = showDailyRanges,
+                        thermalAnomalies = thermalAnomalies,
                         onConvergenceClick = { showConvergenceInfo = true }
                     )
                 }
@@ -684,6 +697,8 @@ private fun TimelinePointColumn(
     zone: ZoneId,
     showRainPeak: Boolean,
     showCape: Boolean,
+    showThermal: Boolean,
+    thermalAnomalies: DailyThermalAnomalies?,
     onConvergenceClick: (() -> Unit)? = null,
     units: WeatherUnits = LocalWeatherUnits.current
 ) {
@@ -849,6 +864,10 @@ private fun TimelinePointColumn(
                     }
                 }
             }
+        }
+
+        if (showThermal) {
+            TimelineThermalCell(thermalAnomalies, units, "columns_daily_thermal")
         }
 
         PrecipitationHeatIndicator(

@@ -1,1 +1,1 @@
-Ottimizzazione della cronologia, delle stime di soleggiamento e dell'aggregazione dello storico climatico ERA5. Meno allocazioni temporanee e rendering più efficiente delle schede meteo. Test di regressione estesi ai quattro motori previsionali.
+Ottimizzazione della cronologia, delle stime di soleggiamento e dell'aggregazione dello storico climatico ERA5. Meno allocazioni temporanee e rendering più efficiente delle schede meteo. Test di regressione estesi ai quattro motori previsionali. Anomalie termiche min/max in entrambe le viste giornaliere.

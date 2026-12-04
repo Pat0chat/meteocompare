@@ -1189,6 +1189,7 @@
     <string name="model_discontinued_lot1">Источник отключён в Open-Meteo (BOM ACCESS)</string>
 
     <!-- Issue #60, lot 2: climate and convection -->
+    <string name="timeline_thermal_short">Местн. аномалия</string>
     <string name="local_thermal_title">Местные температурные аномалии</string>
     <string name="local_thermal_unavailable">Климатический ориентир или суточный прогноз недоступен.</string>
     <string name="local_thermal_max">Максимум</string>

@@ -1,1 +1,1 @@
-Optimierter Aufbau der Wetterzeitleiste, der Sonnenscheinberechnung und der ERA5-Klimahistorie. Weniger temporäre Speicherzuweisungen und effizientere Darstellung der Wetterkarten. Erweiterte Regressionstests für alle vier Vorhersageverfahren.
+Optimierter Aufbau der Wetterzeitleiste, der Sonnenscheinberechnung und der ERA5-Klimahistorie. Weniger temporäre Speicherzuweisungen und effizientere Darstellung der Wetterkarten. Erweiterte Regressionstests für alle vier Vorhersageverfahren. Lokale Min-/Max-Temperaturabweichungen in beiden Tagesansichten.

@@ -1,0 +1,183 @@
+package com.meteocompare.app.ui.citydetail
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.platform.app.InstrumentationRegistry
+import com.meteocompare.app.R
+import com.meteocompare.app.core.units.LocalWeatherUnits
+import com.meteocompare.app.core.units.WeatherUnit
+import com.meteocompare.app.core.units.WeatherUnits
+import com.meteocompare.app.domain.model.UnitSystem
+import com.meteocompare.app.domain.model.ThemePreference
+import com.meteocompare.app.domain.util.DailyThermalAnomalies
+import com.meteocompare.app.domain.util.ThermalAnomaly
+import com.meteocompare.app.ui.theme.MeteoCompareTheme
+import java.time.Instant
+import java.time.LocalDate
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class TimelineThermalRenderTest {
+    @get:Rule val composeRule = createComposeRule()
+    private val date = LocalDate.of(2028, 2, 29)
+    private val now = Instant.parse("2028-02-29T10:00:00Z")
+    private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+    private val locale get() = context.resources.configuration.locales[0]
+    private val warm = ThermalAnomaly(25.0, 20.0, 2)
+    private val cold = ThermalAnomaly(8.0, 10.0, 2)
+    private fun reading(value: ThermalAnomaly?, units: WeatherUnits = WeatherUnits()) =
+        units.signedDelta(value?.deltaC, WeatherUnit.TEMPERATURE, 1, locale)
+
+    @Test
+    fun dailyAnomaliesRefreshInBothLayoutsWithUnitsAndRanges() {
+        val layout = mutableStateOf(TimelineLayout.COLUMNS)
+        val units = mutableStateOf(WeatherUnits())
+        val ranges = mutableStateOf(false)
+        val anomalies = mutableStateOf(mapOf(date to DailyThermalAnomalies(warm, cold)))
+        val point = SimplifiedTimelinePoint(date = date, tempMaxC = 28.0, tempMinC = 9.0)
+        composeRule.setContent {
+            CompositionLocalProvider(LocalWeatherUnits provides units.value) {
+                MeteoCompareTheme {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        SimplifiedTimelineCard(points = listOf(point), mode = DisplayMode.DAILY,
+                            timezone = "Pacific/Kiritimati", now = now, layout = layout.value,
+                            showDailyRanges = ranges.value, thermalAnomalies = anomalies.value)
+                    }
+                }
+            }
+        }
+        fun assertValues(prefix: String, max: ThermalAnomaly?, min: ThermalAnomaly?) {
+            composeRule.onNodeWithTag("${prefix}_max", useUnmergedTree = true)
+                .performScrollTo().assertIsDisplayed().assertTextEquals(reading(max, units.value))
+            composeRule.onNodeWithTag("${prefix}_min", useUnmergedTree = true)
+                .performScrollTo().assertIsDisplayed().assertTextEquals(reading(min, units.value))
+        }
+        assertValues("columns_daily_thermal", warm, cold)
+        val description = "${context.getString(R.string.local_thermal_title)} · ${context.getString(R.string.local_thermal_max)} · ${reading(warm)} · ${context.getString(R.string.local_thermal_much_warmer)}"
+        composeRule.onNodeWithTag("columns_daily_thermal_max", useUnmergedTree = true)
+            .assertContentDescriptionEquals(description)
+        composeRule.runOnIdle { units.value = WeatherUnits(UnitSystem.IMPERIAL); ranges.value = true }
+        assertValues("columns_daily_thermal", warm, cold)
+        composeRule.runOnIdle { layout.value = TimelineLayout.CHRONO }
+        assertValues("timeline_daily_thermal", warm, cold)
+        val lane = composeRule.onNodeWithTag("timeline_chrono_thermal_lane", useUnmergedTree = true)
+        val title = composeRule.onNodeWithTag("timeline_chrono_thermal_title", useUnmergedTree = true)
+        assertEquals(title.getUnclippedBoundsInRoot().top, lane.getUnclippedBoundsInRoot().top)
+        assertEquals(title.getUnclippedBoundsInRoot().bottom, lane.getUnclippedBoundsInRoot().bottom)
+        val zero = ThermalAnomaly(10.0, 10.0, 1)
+        composeRule.runOnIdle { anomalies.value = mapOf(date to DailyThermalAnomalies(null, zero)); ranges.value = false }
+        assertValues("timeline_daily_thermal", null, zero)
+        composeRule.runOnIdle { layout.value = TimelineLayout.COLUMNS }
+        assertValues("columns_daily_thermal", null, zero)
+        composeRule.onNodeWithTag("timeline_thermal_explanation").performScrollTo().performClick()
+        composeRule.onNodeWithTag("timeline_thermal_explanation_dialog").assertExists()
+        composeRule.onNodeWithTag("timeline_thermal_explanation_close").performClick()
+    }
+
+    @Test
+    fun absentReferencesAndHourlyModeNeverDisplayThermalAnomalies() {
+        val layout = mutableStateOf(TimelineLayout.COLUMNS)
+        val mode = mutableStateOf(DisplayMode.DAILY)
+        val anomalies = mutableStateOf(emptyMap<LocalDate, DailyThermalAnomalies>())
+        composeRule.setContent { MeteoCompareTheme {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                // The date on this synthetic hourly point is deliberate: the mode guard
+                // must still prevent a daily anomaly from appearing in an hourly view.
+                SimplifiedTimelineCard(points = listOf(SimplifiedTimelinePoint(date = date, instant = now)),
+                    mode = mode.value, timezone = "UTC", now = now, layout = layout.value,
+                    thermalAnomalies = anomalies.value)
+            }
+        } }
+        fun noAnomalies() {
+            composeRule.onNodeWithTag("columns_daily_thermal", useUnmergedTree = true).assertDoesNotExist()
+            composeRule.onNodeWithTag("timeline_chrono_thermal_lane", useUnmergedTree = true).assertDoesNotExist()
+            composeRule.onNodeWithTag("timeline_thermal_explanation").assertDoesNotExist()
+        }
+        noAnomalies()
+        composeRule.runOnIdle { anomalies.value = mapOf(date to DailyThermalAnomalies(warm, cold)) }
+        composeRule.onNodeWithTag("columns_daily_thermal_max", useUnmergedTree = true).assertTextEquals(reading(warm))
+        composeRule.runOnIdle { mode.value = DisplayMode.HOURLY }
+        noAnomalies()
+        composeRule.runOnIdle { layout.value = TimelineLayout.CHRONO }
+        noAnomalies()
+        composeRule.runOnIdle { mode.value = DisplayMode.DAILY }
+        composeRule.onNodeWithTag("timeline_daily_thermal_max", useUnmergedTree = true).assertTextEquals(reading(warm))
+        composeRule.runOnIdle { anomalies.value = emptyMap() }
+        noAnomalies()
+    }
+
+    @Test
+    fun largeFontAndExtremeValuesKeepBothReadingsVisible() {
+        val units = WeatherUnits(UnitSystem.IMPERIAL)
+        val max = ThermalAnomaly(70.0, -100.0, 1)
+        val min = ThermalAnomaly(-100.0, 70.0, 1)
+        composeRule.setContent {
+            val density = LocalDensity.current.density
+            CompositionLocalProvider(LocalDensity provides Density(density, 2f)) {
+                MeteoCompareTheme(themePreference = ThemePreference.DARK, dynamicColor = false) {
+                    Box(Modifier.width(112.dp)) {
+                        TimelineThermalCell(DailyThermalAnomalies(max, min), units, "large_thermal")
+                    }
+                }
+            }
+        }
+        val cell = composeRule.onNodeWithTag("large_thermal", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        for ((key, anomaly) in listOf("max" to max, "min" to min)) {
+            val value = composeRule.onNodeWithTag("large_thermal_$key", useUnmergedTree = true)
+                .assertIsDisplayed().assertTextEquals(reading(anomaly, units))
+            val bounds = value.getUnclippedBoundsInRoot()
+            assertTrue(bounds.top >= cell.top && bounds.bottom <= cell.bottom)
+            val layouts = mutableListOf<TextLayoutResult>()
+            val action = value.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action
+            assertTrue(action?.invoke(layouts) == true)
+            assertTrue("Thermal reading must not be clipped", !layouts.single().hasVisualOverflow)
+        }
+    }
+
+    @Test
+    fun missingDayKeepsAlignedPlaceholdersInBothLayouts() {
+        val layout = mutableStateOf(TimelineLayout.COLUMNS)
+        val points = listOf(SimplifiedTimelinePoint(date = date), SimplifiedTimelinePoint(date = date.plusDays(1)))
+        composeRule.setContent { MeteoCompareTheme {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                SimplifiedTimelineCard(points, DisplayMode.DAILY, "UTC", now = now, layout = layout.value,
+                    thermalAnomalies = mapOf(date to DailyThermalAnomalies(warm, cold)))
+            }
+        } }
+        fun assertMissing(prefix: String) {
+            val min = composeRule.onNode(hasTestTag("${prefix}_min") and hasText("—"), useUnmergedTree = true)
+            val max = composeRule.onNode(hasTestTag("${prefix}_max") and hasText("—"), useUnmergedTree = true)
+            // Horizontal content may be clipped by the viewport, but all cells
+            // must retain the same vertical geometry even without a reading.
+            assertTrue(max.getUnclippedBoundsInRoot().top < min.getUnclippedBoundsInRoot().top)
+            val valid = composeRule.onNode(hasTestTag("${prefix}_max") and hasText(reading(warm)), useUnmergedTree = true)
+            assertEquals(valid.getUnclippedBoundsInRoot().top, max.getUnclippedBoundsInRoot().top)
+        }
+        assertMissing("columns_daily_thermal")
+        composeRule.runOnIdle { layout.value = TimelineLayout.CHRONO }
+        assertMissing("timeline_daily_thermal")
+    }
+}

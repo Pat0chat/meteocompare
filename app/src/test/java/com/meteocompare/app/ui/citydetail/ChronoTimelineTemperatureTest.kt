@@ -10,6 +10,17 @@ import org.junit.Test
 class ChronoTimelineTemperatureTest {
 
     @Test
+    fun thermalLaneKeepsDailyGridAlignedAndNeverChangesHourlyGeometry() {
+        for (ranges in listOf(false, true)) for (scale in listOf(1f, 1.5f, 2f)) {
+            val base = chronoRowHeights(DisplayMode.DAILY, ranges, scale, true, true)
+            val withThermal = chronoRowHeights(DisplayMode.DAILY, ranges, scale, true, true, showThermal = true)
+            assertEquals(base.take(3) + listOf(timelineThermalHeight(scale)) + base.drop(3), withThermal)
+            assertEquals(chronoRowHeights(DisplayMode.HOURLY, ranges, scale, true, true),
+                chronoRowHeights(DisplayMode.HOURLY, ranges, scale, true, true, showThermal = true))
+        }
+    }
+
+    @Test
     fun daily_temperature_labels_stay_on_opposite_sides_of_their_curves() {
         val domainMin = 8.0
         val domainMax = 20.0

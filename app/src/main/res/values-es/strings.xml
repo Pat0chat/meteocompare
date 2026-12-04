@@ -1289,6 +1289,7 @@ datos</string>
     <string name="model_discontinued_lot1">Fuente discontinuada en Open-Meteo (BOM ACCESS)</string>
 
     <!-- Issue #60, lot 2: climate and convection -->
+    <string name="timeline_thermal_short">Anomalía local</string>
     <string name="local_thermal_title">Anomalías térmicas locales</string>
     <string name="local_thermal_unavailable">Referencia climática o previsión diaria no disponible.</string>
     <string name="local_thermal_max">Máxima</string>
