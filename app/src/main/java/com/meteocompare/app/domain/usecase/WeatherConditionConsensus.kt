@@ -179,13 +179,26 @@ object WeatherConditionConsensus {
                 else -> null
             }
         }
-        val strongAgreement = aggregate.vote.percent?.let { it >= 75 } == true &&
-            entries.all { it.value == central } && availableFamilies >= 2 && coverage == 1.0 && !special
+        // Reliability means strong evidence for the selected leaf, not
+        // unanimity or a calibrated probability. Count each lineage once,
+        // include eligible missing families as possible dissent, and require
+        // a native majority plus at least 75% exact support overall. A derived
+        // vote confirming the native majority must not invalidate it.
+        val strongAgreement = if (central == null || special || availableFamilies < 2 || coverage < 0.75) false else {
+            val rawWeights = ForecastConsensus.familyBalancedWeights(available)
+            val matching = entries.filter { it.value == central }
+            val nativeMatching = nativeEntries.filter { it.value == central }.distinctBy { it.model }
+            val nativeFamilies = nativeMatching.map { ForecastConsensus.groupFor(it.model) }.distinct().size
+            val supportMass = matching.sumOf { rawWeights[it.model] ?: 0.0 }
+            val nativeMass = nativeMatching.sumOf { rawWeights[it.model] ?: 0.0 }
+            nativeFamilies >= 2 && supportMass + 1e-12 >= 0.75 * possibleFamilies &&
+                nativeMass > 0.5 * possibleFamilies + 1e-12
+        }
         val status = when {
             central == null && (choices.isNotEmpty() || occurrence != PrecipitationEvidence.UNKNOWN) -> ConditionStatus.AMBIGUOUS
             central == null -> ConditionStatus.UNAVAILABLE
             coverage <= 0.5 -> ConditionStatus.INCOMPLETE
-            strongAgreement && aggregate.source == AggregateSource.NATIVE_WMO_CONSENSUS -> ConditionStatus.RELIABLE
+            strongAgreement -> ConditionStatus.RELIABLE
             else -> ConditionStatus.ESTIMATED
         }
         return ConditionDecision(
@@ -199,7 +212,7 @@ object WeatherConditionConsensus {
                 .filter { !it.isSky }.maxByOrNull { it.severityRank },
             reasons = buildSet {
                 if (status == ConditionStatus.AMBIGUOUS || entries.any { it.value != central }) add(ConditionReason.MODEL_DISAGREEMENT)
-                if (status == ConditionStatus.UNAVAILABLE) add(ConditionReason.MISSING_DATA)
+                if (status == ConditionStatus.UNAVAILABLE || coverage < 1.0) add(ConditionReason.MISSING_DATA)
                 decisions.values.forEach { decision -> decision.reasons.forEach { reason ->
                     if (reason == ConditionReason.PRECIPITATION_PHASE_UNCERTAIN || reason == ConditionReason.WMO_PRECIPITATION_DISAGREEMENT ||
                         reason == ConditionReason.POSSIBLE_PRECIPITATION || reason == ConditionReason.POSSIBLE_FOG) add(reason)

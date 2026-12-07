@@ -97,6 +97,55 @@ class WeatherResidualBiasTest {
         assertEquals(PrecipitationEvidence.WET,phase.precipitationEvidence)
     }
 
+    @Test fun nativeMajorityIsNotDowngradedByConfirmingDerivedFamilyOrMinorityDisagreement() {
+        val dry = rows(temp=10.0, amount=0.0, code=3, probability=0)
+        val derived = dry.copy(weatherCode=emptyList())
+        val rain = rows(temp=10.0, amount=2.0, code=61, probability=90)
+        val cases = listOf(
+            forecast(WeatherModel.GFS to dry, WeatherModel.ECMWF to dry, WeatherModel.ICON_GLOBAL to derived),
+            forecast(WeatherModel.GFS to dry, WeatherModel.ECMWF to dry, WeatherModel.ICON_GLOBAL to dry, WeatherModel.UKMO_GLOBAL to rain),
+            forecast(WeatherModel.GFS to dry, WeatherModel.ECMWF to dry, WeatherModel.ICON_GLOBAL to dry)
+                .copy(errors=mapOf(WeatherModel.UKMO_GLOBAL to "failed"))
+        )
+        for (f in cases) for (engine in ForecastEngine.entries) {
+            val context = ForecastEngineContext(engine)
+            val decision = ForecastAggregates.currentConditionDecision(f,h,context)
+            val timeline = buildSimplifiedTimeline(f,DisplayMode.HOURLY,h,context).first().conditionDiagnostic!!
+            assertEquals(WeatherCondition.OVERCAST, decision.condition)
+            assertEquals(ConditionStatus.RELIABLE, decision.status)
+            assertEquals(decision.status, timeline.status)
+            assertEquals(decision.coverage, timeline.coverage, 0.0)
+        }
+        assertTrue(WeatherCondition.RAIN in slot(cases[1]).alternatives)
+        assertEquals(0.75,slot(cases[2]).coverage,1e-9)
+        val contradiction = dry.copy(weatherCode=List(25){51},precipitationProbability=List(25){5})
+        val uncertain = forecast(WeatherModel.GFS to dry,WeatherModel.ECMWF to dry,
+            WeatherModel.ICON_GLOBAL to dry,WeatherModel.UKMO_GLOBAL to contradiction)
+        assertEquals(ConditionStatus.ESTIMATED,slot(uncertain).status)
+    }
+
+    @Test fun coverageExcludesOnlyUnavailableOutsideOrExpiredModelsAndKeepsRealFailures() {
+        val dry=rows(temp=10.0,amount=0.0,code=3,probability=0)
+        val f=forecast(WeatherModel.GFS to dry,WeatherModel.ECMWF to dry)
+            .copy(errors=mapOf(WeatherModel.HRRR_CONUS to "outside", WeatherModel.BOM_ACCESS to "retired"))
+        assertEquals(1.0,slot(f).coverage,0.0)
+        assertEquals(ConditionStatus.RELIABLE,slot(f).status)
+        assertEquals(2.0/3,slot(f.copy(errors=f.errors + (WeatherModel.ICON_GLOBAL to "failed"))).coverage,1e-9)
+        // Real data overrides the coarse geographic estimate.
+        val outsideWithData=forecast(WeatherModel.GFS to dry,WeatherModel.ECMWF to dry,WeatherModel.HRRR_CONUS to dry)
+        assertTrue(WeatherModel.HRRR_CONUS in ConditionModelScope(outsideWithData).at(h))
+        // A short-horizon request is no longer an expected source after its
+        // documented API request limit, but missing rows before it still count.
+        val issued=f.copy(fetchedAt=h,errors=f.errors + (WeatherModel.AROME_FRANCE_HD to "missing"))
+        val scope=ConditionModelScope(issued)
+        assertTrue(WeatherModel.AROME_FRANCE_HD in scope.at(h))
+        val expired=date.plusDays(WeatherModel.AROME_FRANCE_HD.maxForecastDays.toLong()).atStartOfDay(ZoneOffset.UTC).toInstant()
+        assertFalse(WeatherModel.AROME_FRANCE_HD in scope.at(expired))
+        assertTrue(WeatherModel.GFS in scope.at(expired))
+        // Without fetch metadata, do not invent an expiry.
+        assertTrue(WeatherModel.AROME_FRANCE_HD in ConditionModelScope(issued.copy(fetchedAt=null)).at(expired))
+    }
+
     @Test fun fogFallbackNeedsSaturationWindAndPersistenceAndDoesNotClaimVisibility() {
         val dry=rows(temp=4.0,amount=0.0,code=null,probability=0).copy(
             dewPoint2m=List(25){3.7},relativeHumidity2m=List(25){98})

@@ -1209,9 +1209,9 @@
     <string name="condition_status_unavailable">Kullanılamıyor —</string>
     <string name="condition_status_not_specified">Kaynak belirtilmedi</string>
     <string name="condition_status_reliable_desc">Hava durumu, özgün hava kodlarıyla veya tüm dönem boyunca tutarlı biçimde baskın olan koşulla desteklenir. Tahminin gerçekleşeceği garanti değildir.</string>
-    <string name="condition_status_estimated_desc">Koşul, aynı modelin değişkenlerinden veya tahmin içeren bir model uzlaşısından çıkarılır. ≈ işareti çıkarımı belirtir.</string>
+    <string name="condition_status_estimated_desc">Hava durumu, meteorolojik değişkenlerden çıkarılır veya model aileleri tarafından yeterince doğrulanmaz. ≈, kesinleşmiş bir tahmin hatasını değil, tahmini veya sınırlı uyumu gösterir.</string>
     <string name="condition_status_ambiguous_desc">Birden fazla koşul olasıdır; kesin bir baskın koşul yoktur. Küçük simgeler alternatifleri, ≠ ise görüş ayrılığını gösterir.</string>
-    <string name="condition_status_incomplete_desc">Dönemin bazı saatleri veya bölümleri eksik. Çoğunluk kanıtlanabiliyorsa veya eldeki örnekler yeterince temsil ediciyse simge gösterilebilir. ◔ kısmi kapsamı belirtir.</string>
+    <string name="condition_status_incomplete_desc">Bazı saatler, dönem bölümleri veya beklenen model aileleri eksiktir. Mevcut veriler destekliyorsa hava durumu yine de gösterilebilir. ◔ kısmi kapsamı belirtir.</string>
     <string name="condition_status_unavailable_desc">Hava koşulunu belirlemek için yeterli veri yok. — kullanılabilir tahmin olmadığını gösterir.</string>
     <string name="condition_explanation_model_coverage">Temsil edilen model aileleri: %1$d %%</string>
     <string name="condition_explanation_time_coverage">Kapsanan dönem: %1$d %%</string>

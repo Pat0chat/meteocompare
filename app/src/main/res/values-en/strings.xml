@@ -1212,9 +1212,9 @@
     <string name="condition_status_unavailable">Unavailable forecast —</string>
     <string name="condition_status_not_specified">Source not specified</string>
     <string name="condition_status_reliable_desc">Condition supported by native weather codes or a consistent dominant condition across the full period. This does not guarantee the forecast will occur.</string>
-    <string name="condition_status_estimated_desc">Condition inferred from variables belonging to one model, or from a consensus using estimates. ≈ indicates an inference.</string>
+    <string name="condition_status_estimated_desc">Condition inferred from weather variables or insufficiently corroborated by model families. ≈ marks an estimate or limited agreement, not a confirmed forecast error.</string>
     <string name="condition_status_ambiguous_desc">Several conditions are plausible; there is no certain dominant condition. Small icons show alternatives and ≠ indicates disagreement.</string>
-    <string name="condition_status_incomplete_desc">Some hours or parts of the period are missing. An icon may appear if a majority is proven or the available samples are sufficiently representative. ◔ marks partial coverage.</string>
+    <string name="condition_status_incomplete_desc">Some hours, parts of the period or expected model families are missing. A condition may still be displayed if the available evidence supports it. ◔ marks partial coverage.</string>
     <string name="condition_status_unavailable_desc">Insufficient data to identify a weather condition. — means no usable forecast is available.</string>
     <string name="condition_explanation_model_coverage">Model families represented: %1$d %%</string>
     <string name="condition_explanation_time_coverage">Period covered: %1$d %%</string>

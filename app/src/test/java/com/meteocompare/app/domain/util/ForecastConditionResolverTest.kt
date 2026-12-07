@@ -60,6 +60,23 @@ class ForecastConditionResolverTest {
         assertTrue(ConditionReason.IRREVERSIBLE_MAJORITY in result.reasons)
     }
 
+    @Test fun `one partial family does not downgrade two complete native families`() {
+        val result = ForecastConditionResolver.periodConsensus(cityForecast(
+            WeatherModel.GFS to List(hours.size) { 0 },
+            WeatherModel.ECMWF to List(hours.size) { 0 },
+            WeatherModel.ICON_GLOBAL to List(hours.size) { if (it < 15) 0 else null }
+        ),date,zone)
+        assertEquals(WeatherCondition.CLEAR,result.condition)
+        assertEquals(ConditionStatus.RELIABLE,result.status)
+        assertTrue(ConditionReason.PARTIAL_PERIOD in result.reasons)
+        val mostlyPartial = ForecastConditionResolver.periodConsensus(cityForecast(
+            WeatherModel.GFS to List(hours.size) { 0 },
+            WeatherModel.ECMWF to List(hours.size) { if (it < 15) 0 else null },
+            WeatherModel.ICON_GLOBAL to List(hours.size) { if (it < 15) 0 else null }
+        ),date,zone)
+        assertEquals(ConditionStatus.INCOMPLETE,mostlyPartial.status)
+    }
+
     @Test fun `opposed native model families keep alternatives rather than inventing an icon`() {
         val result = ForecastConditionResolver.periodConsensus(
             cityForecast(

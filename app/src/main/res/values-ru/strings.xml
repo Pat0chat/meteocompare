@@ -1103,9 +1103,9 @@
     <string name="condition_status_unavailable">Прогноз недоступен —</string>
     <string name="condition_status_not_specified">Источник не указан</string>
     <string name="condition_status_reliable_desc">Условия подтверждаются собственными кодами погоды или устойчивым преобладанием условия за весь период. Это не гарантирует осуществления прогноза.</string>
-    <string name="condition_status_estimated_desc">Условия выведены из переменных одной модели или консенсуса с оценками. ≈ обозначает вывод по косвенным данным.</string>
+    <string name="condition_status_estimated_desc">Условия выведены из метеорологических переменных или недостаточно подтверждены семействами моделей. ≈ обозначает оценку или ограниченное согласие, а не доказанную ошибку прогноза.</string>
     <string name="condition_status_ambiguous_desc">Возможны несколько условий; определённого преобладающего условия нет. Малые значки показывают альтернативы, ≠ — расхождение.</string>
-    <string name="condition_status_incomplete_desc">Некоторые часы или части периода отсутствуют. Значок может отображаться, если подтверждено преобладание или доступные выборки достаточно представительны. ◔ отмечает частичное покрытие.</string>
+    <string name="condition_status_incomplete_desc">Некоторые часы, части периода или ожидаемые семейства моделей отсутствуют. Условия всё же могут отображаться, если их подтверждают имеющиеся данные. ◔ отмечает частичное покрытие.</string>
     <string name="condition_status_unavailable_desc">Недостаточно данных для определения погодных условий. — означает отсутствие пригодного прогноза.</string>
     <string name="condition_explanation_model_coverage">Представленные семейства моделей: %1$d %%</string>
     <string name="condition_explanation_time_coverage">Покрытие периода: %1$d %%</string>

@@ -11,6 +11,10 @@ import com.meteocompare.app.domain.model.HourlyForecast
 import com.meteocompare.app.domain.model.PrecipitationConfidence
 import com.meteocompare.app.domain.model.WeatherModel
 import com.meteocompare.app.domain.model.WeatherCondition
+import com.meteocompare.app.domain.usecase.SunshineSource
+import com.meteocompare.app.domain.usecase.estimatedHourlySunshineDetailsFromModels
+import com.meteocompare.app.domain.util.forecastSolarWindow
+import com.meteocompare.app.domain.util.ConditionStatus
 import java.time.Instant
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -208,9 +212,9 @@ class WidgetForecastSelectionTest {
         // At H, GFS probability is for the preceding hour. The slot H–H+1
         // instead takes the GFS value stamped H+1, halved by the dry AROME vote.
         assertEquals(listOf(5, 10, 15, 20, 25), items.map { it.precipProbabilityPct })
-        // Estimation solaire de la timeline réelle : ciel dégagé équivalent,
-        // disponible seulement quand le soleil et les nuages sont connus.
-        assertTrue(items.all { item -> item.estimatedSunHours?.let { it in 0.0..1.0 } == true })
+        // One of two eligible independent families lacks any solar/cloud
+        // input. Do not publish a consensus with exactly half the coverage.
+        assertTrue(items.all { it.estimatedSunHours == null })
     }
 
     @Test
@@ -240,7 +244,7 @@ class WidgetForecastSelectionTest {
     }
 
     @Test
-    fun `near total cloud cover does not invent widget sunshine without solar evidence`() {
+    fun `near total cloud cover permits bounded indirect sunshine but does not invent a veil`() {
         val start = Instant.parse("2026-07-17T12:00:00Z")
         val timestamps = listOf(start, start.plusSeconds(3600))
         fun forecast(nextHourSunshineSeconds: Double?): CityForecast {
@@ -267,9 +271,17 @@ class WidgetForecastSelectionTest {
         val unknownSun = firstItem(null)
         assertEquals(95, unknownSun.cloudCoverPct)
         assertEquals(WeatherCondition.OVERCAST, unknownSun.condition)
-        assertEquals(null, unknownSun.estimatedSunHours)
+        val noNative = forecast(null)
+        val zone = java.time.ZoneId.of(city.timezone!!)
+        val estimate = requireNotNull(estimatedHourlySunshineDetailsFromModels(noNative, start,
+            forecastSolarWindow(noNative, start.atZone(zone).toLocalDate())))
+        assertEquals(setOf(SunshineSource.CLOUD_LAYERS), estimate.sources)
+        assertEquals(0.0, estimate.lowerHours, 1e-9)
+        assertEquals(1.0, estimate.upperHours, 1e-9)
+        assertTrue(estimate.hours in estimate.lowerHours..estimate.upperHours)
+        assertEquals(estimate.hours, unknownSun.estimatedSunHours!!, 1e-9)
 
-        // Only the same model's following-timestamp sunshine observation
+        // Only the same model's following-timestamp sunshine forecast
         // supports both the veil and the stated 44-minute duration.
         val realSun = firstItem(2640.0)
         assertEquals(95, realSun.cloudCoverPct)
@@ -441,7 +453,8 @@ class WidgetForecastSelectionTest {
             )), ForecastMode.HOURLY, "UTC", h
         ).first()
         assertEquals(90, unified.precipProbabilityPct)
-        assertEquals(WeatherCondition.RAIN_SHOWERS, unified.condition)
+        assertEquals(WeatherCondition.RAIN, unified.condition)
+        assertEquals(ConditionStatus.ESTIMATED, unified.conditionDecision?.status)
     }
 
     @Test

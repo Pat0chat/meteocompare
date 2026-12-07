@@ -7,6 +7,11 @@ import com.meteocompare.app.domain.model.ForecastSeries
 import com.meteocompare.app.domain.model.HourlyForecast
 import com.meteocompare.app.domain.model.WeatherCondition
 import com.meteocompare.app.domain.model.WeatherModel
+import com.meteocompare.app.domain.usecase.SunshineSource
+import com.meteocompare.app.domain.usecase.estimatedHourlySunshineDetailsFromModels
+import com.meteocompare.app.domain.util.forecastSolarWindow
+import com.meteocompare.app.domain.util.ConditionStatus
+import com.meteocompare.app.domain.util.ForecastAggregates
 import java.time.Instant
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -342,7 +347,17 @@ class SimplifiedTimelineTest {
         assertEquals(95, points.first().cloudCoverPercent)
         assertEquals(44.0 / 60, points.first().estimatedSunHours!!, 0.001)
         assertEquals(WeatherCondition.OVERCAST, points[1].condition)
-        assertEquals(null, points[1].estimatedSunHours)
+        // Missing native sunshine does not forbid an explicitly indirect estimate.
+        val next = now.plusSeconds(3600)
+        val solar = forecastSolarWindow(forecast, next.atZone(java.time.ZoneOffset.UTC).toLocalDate())
+        val estimate = requireNotNull(estimatedHourlySunshineDetailsFromModels(forecast, next, solar))
+        assertEquals(setOf(SunshineSource.CLOUD_LAYERS), estimate.sources)
+        assertEquals(0.0, estimate.lowerHours, 1e-9)
+        assertEquals(1.0, estimate.upperHours, 1e-9)
+        assertTrue(estimate.hours in estimate.lowerHours..estimate.upperHours)
+        assertEquals(estimate.hours, points[1].estimatedSunHours!!, 1e-9)
+        assertEquals(points.first().condition, ForecastAggregates.currentConditionDecision(forecast, now).condition)
+        assertEquals(points[1].condition, ForecastAggregates.currentConditionDecision(forecast, next).condition)
     }
 
     @Test
@@ -570,7 +585,9 @@ class SimplifiedTimelineTest {
                 DailyForecast(emptyList(), emptyList(), emptyList(), emptyList(), emptyList()))
         ))
         val point = buildSimplifiedTimeline(forecast, DisplayMode.HOURLY, now).first()
-        assertEquals(WeatherCondition.RAIN_SHOWERS, point.condition)
+        // An hourly amount identifies wet occurrence, not convective showers.
+        assertEquals(WeatherCondition.RAIN, point.condition)
+        assertEquals(ConditionStatus.ESTIMATED, point.conditionDiagnostic?.status)
         assertEquals(2.0, point.precipitationMm!!, 0.001)
         assertEquals(90, point.precipitationPercent)
         assertEquals(now, point.conditionDiagnostic?.timeWindow?.start)
@@ -696,9 +713,12 @@ class SimplifiedTimelineTest {
         assertEquals(3, point.precipitationModelCount)
         // Le consensus hiérarchique consolide d'abord NON_PRECIPITATION :
         // CLEAR + MAINLY_CLEAR (2 familles) l'emportent sur RAIN (1 famille).
-        // Sans cloud_cover journalier, la branche SKY redescend ensuite vers
-        // les feuilles et l'égalité CLEAR / MAINLY_CLEAR est tranchée prudemment.
-        assertEquals(WeatherCondition.MAINLY_CLEAR, point.condition)
+        // Without independent cloud evidence, the CLEAR / MAINLY_CLEAR tie
+        // must not be decided by severity. Keep both genuine alternatives.
+        assertEquals(null, point.condition)
+        assertEquals(ConditionStatus.AMBIGUOUS, point.conditionDiagnostic?.status)
+        assertTrue(WeatherCondition.CLEAR in point.conditionDiagnostic!!.alternatives)
+        assertTrue(WeatherCondition.MAINLY_CLEAR in point.conditionDiagnostic!!.alternatives)
         assertEquals(3, point.modelCount)
         assertTrue(point.isDivergent)
         assertEquals(3, point.consensusFor(ForecastMetric.TEMPERATURE)?.modelCount)
@@ -778,17 +798,17 @@ class SimplifiedTimelineTest {
     }
 
     @Test
-    fun `hourly timeline does not let inferred conditions overturn native WMO families`() {
+    fun `hourly timeline includes independent inferred families without hiding native wet alternatives`() {
         fun hourly(model: WeatherModel, code: Int?, precip: Double, cloud: Int) = ForecastSeries(
             model = model,
             hourly = HourlyForecast(
-                timestamps = listOf(now),
-                temperature2m = listOf(18.0),
-                precipitation = listOf(precip),
-                windSpeed10m = listOf(10.0),
-                weatherCode = listOf(code),
-                precipitationProbability = listOf(if (precip > 0.1) 80 else 0),
-                cloudCover = listOf(cloud)
+                timestamps = listOf(now, now.plusSeconds(3600)),
+                temperature2m = listOf(18.0, 18.0),
+                precipitation = listOf(0.0, precip),
+                windSpeed10m = listOf(10.0, 10.0),
+                weatherCode = listOf(if (code == null) null else 3, code),
+                precipitationProbability = listOf(0, if (precip > 0.1) 80 else 0),
+                cloudCover = listOf(cloud, cloud)
             ),
             daily = DailyForecast(emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
         )
@@ -803,10 +823,14 @@ class SimplifiedTimelineTest {
             )
         )
 
-        val point = buildSimplifiedTimeline(forecast, DisplayMode.HOURLY, now).single()
+        val point = buildSimplifiedTimeline(forecast, DisplayMode.HOURLY, now).first()
 
-        assertEquals(WeatherCondition.RAIN, point.condition)
-        assertEquals(2, point.conditionModelCount)
+        // Two native wet families cannot exclude three independent dry ones.
+        assertEquals(WeatherCondition.CLEAR, point.condition)
+        assertEquals(5, point.conditionModelCount)
+        assertEquals(ConditionStatus.ESTIMATED, point.conditionDiagnostic?.status)
+        assertTrue(WeatherCondition.RAIN in point.conditionDiagnostic!!.alternatives)
+        assertEquals(point.condition, ForecastAggregates.currentConditionDecision(forecast, now).condition)
     }
 
     @Test

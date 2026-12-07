@@ -1,6 +1,7 @@
 package com.meteocompare.app.domain.util
 
 import com.meteocompare.app.domain.model.CityForecast
+import com.meteocompare.app.domain.model.ConditionModelScope
 import com.meteocompare.app.domain.model.WeatherModel
 import com.meteocompare.app.domain.model.WeatherCondition
 import com.meteocompare.app.domain.usecase.ForecastConsensus
@@ -22,10 +23,11 @@ internal object ForecastConditionResolver {
         cloudCoverPercent: Double? = null,
         cloudCoverFamilyCount: Int = 0
     ): ConditionDecision {
-        val byModel = forecast.seriesByModel.map { (model, series) ->
+        val eligible = ConditionModelScope(forecast).on(date)
+        val byModel = forecast.seriesByModel.filterKeys { it in eligible }.map { (model, series) ->
             model to ConditionDecisionEngine.period(series, date, zone, period, solar, nextSolar)
         }
-        return consensusFromDecisions(byModel, zone, cloudCoverPercent, cloudCoverFamilyCount, forecast.errors.keys)
+        return consensusFromDecisions(byModel, zone, cloudCoverPercent, cloudCoverFamilyCount, eligible - forecast.seriesByModel.keys)
     }
 
     /** Preserve every model decision, including null conditions and diagnostics. */
@@ -54,10 +56,18 @@ internal object ForecastConditionResolver {
             supportModels = byModel.map { it.first } + unavailableModels,
             modelDecisions = byModel
         )
-        val winners = byModel.map { it.second }.filter { it.condition != null && it.condition == result.condition }
+        val winningModels = byModel.filter { (_, decision) -> decision.condition != null && decision.condition == result.condition }
+        val winners = winningModels.map { it.second }
         val allAlternatives = byModel.flatMap { (_, d) -> listOfNotNull(d.condition) + d.alternatives }
             .filterNot { it == WeatherCondition.UNKNOWN }.distinct()
-        val partial = winners.any { it.status == ConditionStatus.INCOMPLETE }
+        // One incomplete sibling must not downgrade a robust, fully covered
+        // majority. Compare family-balanced support, not number of model variants.
+        val partial = if (result.status == ConditionStatus.RELIABLE || winningModels.isEmpty()) false else {
+            val weights = ForecastConsensus.familyBalancedWeights(winningModels.map { it.first })
+            val incompleteMass = winningModels.filter { it.second.status == ConditionStatus.INCOMPLETE }
+                .sumOf { weights[it.first] ?: 0.0 }
+            incompleteMass > 0.0 && 2 * incompleteMass >= weights.values.sum() - 1e-12
+        }
         val noneUsable = result.condition == null
         val status = when {
             noneUsable && (allAlternatives.isNotEmpty() || result.precipitationEvidence != PrecipitationEvidence.UNKNOWN) -> ConditionStatus.AMBIGUOUS

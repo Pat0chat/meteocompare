@@ -1,6 +1,7 @@
 package com.meteocompare.app.domain.util
 
 import com.meteocompare.app.domain.model.CityForecast
+import com.meteocompare.app.domain.model.ConditionModelScope
 import com.meteocompare.app.domain.model.ForecastEngineContext
 import com.meteocompare.app.domain.model.ForecastEngineVariable
 import com.meteocompare.app.domain.model.PrecipitationThresholds
@@ -104,7 +105,7 @@ internal object ForecastAggregates {
 
         val occurrenceWeights = engineContext.localWeights(ForecastEngineVariable.PRECIPITATION)
         val skyWeights = engineContext.localWeights(ForecastEngineVariable.CLOUD)
-        val supportModels = if (includeConditions) forecast.seriesByModel.keys + forecast.errors.keys else emptySet()
+        val conditionScope = if (includeConditions) ConditionModelScope(forecast) else null
         repeat(hourCount) { hourOffset ->
             val target = startInstant.plusSeconds(hourOffset * 3_600L)
             val tempRows = mutableListOf<ForecastConsensus.Entry<Double>>()
@@ -165,7 +166,7 @@ internal object ForecastAggregates {
                     derivedEntries = derivedConditionRows,
                     cloudCoverPercent = cloudCentral,
                     cloudCoverFamilyCount = cloudRows.map { ForecastConsensus.groupFor(it.model) }.distinct().size,
-                    supportModels = supportModels,
+                    supportModels = conditionScope?.at(target).orEmpty(),
                     localWeights = occurrenceWeights,
                     skyLocalWeights = skyWeights,
                     modelDecisions = modelDecisions

@@ -75,10 +75,14 @@ import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.meteocompare.app.BuildConfig
 import com.meteocompare.app.R
 import com.meteocompare.app.core.locale.applyPersistedLocale
 import com.meteocompare.app.domain.model.City
+import com.meteocompare.app.domain.model.ThemePreference
+import com.meteocompare.app.domain.repository.UserPreferencesRepository
+import javax.inject.Inject
 import com.meteocompare.app.ui.theme.MeteoCompareTheme
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.EntryPointAccessors
@@ -113,6 +117,7 @@ import kotlin.math.roundToInt
  */
 @AndroidEntryPoint
 class MeteoWidgetConfigActivity : ComponentActivity() {
+    @Inject lateinit var userPreferences: UserPreferencesRepository
 
     /**
      * Applique la locale persistée AVANT que les ressources soient résolues.
@@ -154,8 +159,10 @@ class MeteoWidgetConfigActivity : ComponentActivity() {
             return
         }
 
+        val themePreferences = userPreferences.observeThemePreference()
         setContent {
-            MeteoCompareTheme {
+            val themePreference by themePreferences.collectAsStateWithLifecycle(initialValue = ThemePreference.SYSTEM)
+            MeteoCompareTheme(themePreference = themePreference) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background,

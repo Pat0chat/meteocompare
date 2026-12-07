@@ -1213,9 +1213,9 @@
     <string name="condition_status_unavailable">Prévision indisponible —</string>
     <string name="condition_status_not_specified">Provenance non précisée</string>
     <string name="condition_status_reliable_desc">Condition fondée sur des codes météo natifs ou une dominante cohérente et entièrement couverte. Cela ne garantit pas que la prévision se réalise.</string>
-    <string name="condition_status_estimated_desc">Condition déduite de variables du même modèle, ou d’un consensus comportant des estimations. Le symbole ≈ signale cette inférence.</string>
+    <string name="condition_status_estimated_desc">Condition déduite de variables météo ou insuffisamment corroborée par les familles de modèles. Le symbole ≈ signale une estimation ou un accord limité, et non une erreur certaine.</string>
     <string name="condition_status_ambiguous_desc">Plusieurs conditions restent crédibles : aucune dominante sûre. Les petites icônes montrent des alternatives et ≠ indique le désaccord.</string>
-    <string name="condition_status_incomplete_desc">Certaines heures ou parties de la période manquent. Une icône peut apparaître si une majorité est démontrée ou si les échantillons disponibles sont suffisamment représentatifs. ◔ indique une couverture partielle.</string>
+    <string name="condition_status_incomplete_desc">Des heures, des parties de la période ou des familles de modèles attendues manquent. Une condition peut néanmoins être affichée si les données disponibles permettent de la déterminer. ◔ indique une couverture partielle.</string>
     <string name="condition_status_unavailable_desc">Données insuffisantes pour choisir une condition météo. — indique une véritable absence de prévision exploitable.</string>
     <string name="condition_explanation_model_coverage">Familles de modèles représentées : %1$d %%</string>
     <string name="condition_explanation_time_coverage">Période couverte : %1$d %%</string>

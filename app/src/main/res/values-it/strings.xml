@@ -1201,9 +1201,9 @@ dato</string>
     <string name="condition_status_unavailable">Non disponibile —</string>
     <string name="condition_status_not_specified">Origine sconosciuta</string>
     <string name="condition_status_reliable_desc">Condizione supportata da codici meteo originali o da una dominante coerente per tutto il periodo. Non garantisce che la previsione si avveri.</string>
-    <string name="condition_status_estimated_desc">Condizione ricavata da variabili dello stesso modello o da un consenso con stime. ≈ indica una stima.</string>
+    <string name="condition_status_estimated_desc">Condizione ricavata da variabili meteorologiche o non sufficientemente confermata dalle famiglie di modelli. ≈ indica una stima o un accordo limitato, non un errore di previsione accertato.</string>
     <string name="condition_status_ambiguous_desc">Più condizioni sono plausibili, senza una dominante certa. Le piccole icone mostrano alternative e ≠ segnala il disaccordo.</string>
-    <string name="condition_status_incomplete_desc">Mancano alcune ore o parti del periodo. Un’icona può apparire se esiste una maggioranza dimostrabile o campioni sufficientemente rappresentativi. ◔ indica copertura parziale.</string>
+    <string name="condition_status_incomplete_desc">Mancano alcune ore, parti del periodo o famiglie di modelli attese. La condizione può comunque essere mostrata se i dati disponibili la supportano. ◔ indica copertura parziale.</string>
     <string name="condition_status_unavailable_desc">Dati insufficienti per identificare la condizione meteo. — significa che non ci sono previsioni utilizzabili.</string>
     <string name="condition_explanation_model_coverage">Famiglie di modelli rappresentate: %1$d %%</string>
     <string name="condition_explanation_time_coverage">Periodo coperto: %1$d %%</string>

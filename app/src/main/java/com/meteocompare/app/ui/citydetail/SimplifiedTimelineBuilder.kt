@@ -8,6 +8,7 @@ import com.meteocompare.app.domain.util.dailyAtmosphericMetrics
 import com.meteocompare.app.domain.util.dailyMoisture
 
 import com.meteocompare.app.domain.model.CityForecast
+import com.meteocompare.app.domain.model.ConditionModelScope
 import com.meteocompare.app.domain.model.UvForecast
 import com.meteocompare.app.domain.model.ForecastDisplayHorizon
 import com.meteocompare.app.domain.model.ForecastEngineContext
@@ -283,6 +284,7 @@ private fun buildHourlyTimeline(
     // visuelle applique ensuite une grille régulière indépendante des événements.
     val solarWindows = timestamps.map { it.atZone(zone).toLocalDate() }
         .distinct().associateWith { date -> forecastSolarWindow(forecast, date) }
+    val conditionScope = ConditionModelScope(forecast)
     return timestamps.mapNotNull { timestamp ->
         val snapshots = indexed.mapNotNull { it[timestamp] }
         val point = timelinePoint(
@@ -292,7 +294,7 @@ private fun buildHourlyTimeline(
             hourly = true,
             calibrationLeadDay = null,
             engineContext = engineContext,
-            eligibleConditionModels = forecast.seriesByModel.keys + forecast.errors.keys
+            eligibleConditionModels = conditionScope.at(timestamp)
         ) ?: return@mapNotNull null
         val solarWindow = requireNotNull(solarWindows[timestamp.atZone(zone).toLocalDate()])
         point.copy(
@@ -331,13 +333,16 @@ private fun buildDailyTimeline(
         .filterNot { it.isBefore(today) }
         .take(safeHorizonDays)
 
+    val conditionScope = ConditionModelScope(forecast)
     return dates.mapNotNull { date ->
+        val eligible = conditionScope.on(date)
         val snapshots = indexed.mapNotNull { it[date] }
         val solar = solarWindow(date)
         val nextSolar = solarWindow(date.plusDays(1))
         fun periodConsensus(period: DailyConditionPeriod): ConditionDecision =
             ForecastConditionResolver.consensusFromDecisions(
-                decisions.map { (model, cache) -> model to cache.period(date, period, solar, nextSolar) }, zone
+                decisions.filterKeys { it in eligible }.map { (model, cache) -> model to cache.period(date, period, solar, nextSolar) }, zone,
+                unavailableModels = eligible - decisions.keys
             )
         val dayDecision = periodConsensus(DailyConditionPeriod.DAY)
         val nightDecision = periodConsensus(DailyConditionPeriod.NIGHT)
@@ -357,12 +362,12 @@ private fun buildDailyTimeline(
         // Engine Comparison. Numeric clouds may depend on the selected engine;
         // they refine the sky vote but never invent precipitation.
         val fullDayDecision = ForecastConditionResolver.consensusFromDecisions(
-            byModel = decisions.map { (model, cache) -> model to cache.fullDay(date) },
+            byModel = decisions.filterKeys { it in eligible }.map { (model, cache) -> model to cache.fullDay(date) },
             zone = zone,
             cloudCoverPercent = base?.cloudCoverPercent?.toDouble(),
             cloudCoverFamilyCount = snapshots.filter { it.cloudCover != null }
                 .map { ForecastConsensus.groupFor(it.model) }.distinct().size,
-            unavailableModels = forecast.errors.keys
+            unavailableModels = eligible - decisions.keys
         )
         // A daily row with only a valid condition, day or night, remains useful
         // even when the daily numeric axis is absent or incomplete.

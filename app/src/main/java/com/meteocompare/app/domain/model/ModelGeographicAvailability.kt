@@ -35,3 +35,32 @@ internal fun CityForecast.modelAvailability(model: WeatherModel): ModelAvailabil
     model.isOutsideEstimatedCoverage(city) -> ModelAvailability.OUTSIDE_ESTIMATED_COVERAGE
     else -> ModelAvailability.NO_DATA
 }
+
+
+/** Scope of requested families for condition diagnostics, not a filter on the
+ * numerical engines or requests. A valid returned series always overrides the
+ * geographic estimate and the nominal API request horizon. Missing data inside
+ * the requested horizon stays missing; old caches without a fetch date are not
+ * assigned an invented expiry date. Compute bounds once per forecast build. */
+internal class ConditionModelScope(forecast: CityForecast) {
+    private val zone = com.meteocompare.app.core.util.resolveZoneOrUtc(forecast.city.timezone)
+    private val issueDate = forecast.fetchedAt?.atZone(zone)?.toLocalDate()
+    private val candidates = buildSet {
+        addAll(forecast.seriesByModel.keys)
+        addAll(forecast.errors.keys.filter { forecast.modelAvailability(it) == ModelAvailability.NO_DATA })
+    }
+    private val endByModel = candidates.associateWith { model ->
+        issueDate?.plusDays(model.maxForecastDays.toLong())?.atStartOfDay(zone)?.toInstant()?.let { nominal ->
+            val series = forecast.seriesByModel[model]
+            val hourly = series?.hourly
+            val lastHour = if (hourly?.orderedRandomAccess == true) hourly.timestamps.lastOrNull()
+                else hourly?.timestamps?.maxOrNull()
+            val lastDay = series?.daily?.dates?.maxOrNull()?.plusDays(1)?.atStartOfDay(zone)?.toInstant()
+            maxOf(nominal, lastHour?.plusSeconds(3600) ?: nominal, lastDay ?: nominal)
+        }
+    }
+    fun at(instant: java.time.Instant): Set<WeatherModel> = candidates.filterTo(linkedSetOf()) { model ->
+        endByModel[model]?.let { instant < it } ?: true
+    }
+    fun on(date: java.time.LocalDate): Set<WeatherModel> = at(date.atStartOfDay(zone).toInstant())
+}

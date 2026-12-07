@@ -9,6 +9,11 @@ import android.content.Intent
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.graphics.luminance
+import com.meteocompare.app.domain.model.ThemePreference
+import com.meteocompare.app.testutil.FakeUserPreferencesRepository
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -55,6 +60,7 @@ class MeteoWidgetConfigActivityTest {
     @get:Rule(order = 1) val composeRule = createEmptyComposeRule()
 
     @Inject lateinit var cities: FakeCityRepository
+    @Inject lateinit var preferences: FakeUserPreferencesRepository
     private lateinit var scenario: ActivityScenario<MeteoWidgetConfigActivity>
 
     private lateinit var context: Context
@@ -65,6 +71,7 @@ class MeteoWidgetConfigActivityTest {
     fun setUp() {
         hiltRule.inject()
         cities.reset()
+        preferences.reset()
         cities.setFavorites(listOf(TestFixtures.paris, TestFixtures.lyon))
         context = ApplicationProvider.getApplicationContext()
         host = AppWidgetHost(context, 116042)
@@ -104,6 +111,23 @@ class MeteoWidgetConfigActivityTest {
     @After fun tearDown() {
         if (::scenario.isInitialized) scenario.close()
         if (::host.isInitialized) host.deleteHost()
+    }
+
+    @Test
+    fun configuration_follows_app_theme_even_when_system_theme_differs() {
+        fun backgroundLuminance(): Float {
+            val image = composeRule.onNodeWithTag(TAG_WIDGET_CONFIG_ROOT).captureToImage()
+            return image.toPixelMap()[2, image.height / 2].luminance()
+        }
+        runBlocking { preferences.setThemePreference(ThemePreference.DARK) }
+        composeRule.waitForIdle()
+        assertTrue("forced app dark theme", backgroundLuminance() < 0.35f)
+        scenario.recreate()
+        waitForForm()
+        assertTrue("dark theme after recreation", backgroundLuminance() < 0.35f)
+        runBlocking { preferences.setThemePreference(ThemePreference.LIGHT) }
+        composeRule.waitForIdle()
+        assertTrue("forced app light theme", backgroundLuminance() > 0.65f)
     }
 
     @Test

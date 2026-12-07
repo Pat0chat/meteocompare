@@ -1195,9 +1195,9 @@ Daten</string>
     <string name="condition_status_unavailable">Nicht verfügbar —</string>
     <string name="condition_status_not_specified">Quelle unbekannt</string>
     <string name="condition_status_reliable_desc">Die Wetterlage wird durch originale Wettercodes oder eine eindeutige Dominanz über den gesamten Zeitraum gestützt. Das garantiert nicht, dass die Vorhersage eintritt.</string>
-    <string name="condition_status_estimated_desc">Die Wetterlage wird aus Variablen desselben Modells oder einem Konsens mit Schätzungen abgeleitet. ≈ kennzeichnet eine Schätzung.</string>
+    <string name="condition_status_estimated_desc">Die Wetterlage wird aus Wettervariablen abgeleitet oder von den Modellfamilien nicht ausreichend bestätigt. ≈ kennzeichnet eine Schätzung oder begrenzte Übereinstimmung, keinen nachgewiesenen Vorhersagefehler.</string>
     <string name="condition_status_ambiguous_desc">Mehrere Wetterlagen sind plausibel; es gibt keine eindeutig dominante Bedingung. Die Symbole zeigen Alternativen, ≠ einen Widerspruch.</string>
-    <string name="condition_status_incomplete_desc">Einige Stunden oder Teile des Zeitraums fehlen. Ein Symbol kann erscheinen, wenn eine Mehrheit nachgewiesen ist oder genügend repräsentative Daten vorliegen. ◔ kennzeichnet eine teilweise Abdeckung.</string>
+    <string name="condition_status_incomplete_desc">Einige Stunden, Teile des Zeitraums oder erwartete Modellfamilien fehlen. Eine Wetterlage kann dennoch angezeigt werden, wenn die verfügbaren Daten sie stützen. ◔ kennzeichnet eine teilweise Abdeckung.</string>
     <string name="condition_status_unavailable_desc">Die Daten reichen nicht aus, um die Wetterlage zu bestimmen. — bedeutet, dass keine nutzbare Vorhersage vorliegt.</string>
     <string name="condition_explanation_model_coverage">Vertretene Modellfamilien: %1$d %%</string>
     <string name="condition_explanation_time_coverage">Abgedeckter Zeitraum: %1$d %%</string>

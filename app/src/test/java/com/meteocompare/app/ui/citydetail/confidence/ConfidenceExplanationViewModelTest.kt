@@ -379,11 +379,13 @@ class ConfidenceExplanationViewModelTest {
             model to ForecastSeries(
                 model = model,
                 hourly = HourlyForecast(
-                    timestamps = listOf(Instant.parse("2026-07-15T12:00:00Z")),
-                    temperature2m = listOf(20.0 + index),
-                    precipitation = listOf(index.toDouble()),
-                    windSpeed10m = listOf(15.0 + index),
-                    weatherCode = listOf(61)
+                    // The current slot is [12:00,13:00); wet WMO and rainfall
+                    // at 13:00 describe that slot, not the previous hour.
+                    timestamps = listOf(Instant.parse("2026-07-15T12:00:00Z"), Instant.parse("2026-07-15T13:00:00Z")),
+                    temperature2m = listOf(20.0 + index, 20.0 + index),
+                    precipitation = listOf(0.0, 1.0 + index),
+                    windSpeed10m = listOf(15.0 + index, 15.0 + index),
+                    weatherCode = listOf(3, 61)
                 ),
                 daily = DailyForecast(
                     dates = listOf(date),
