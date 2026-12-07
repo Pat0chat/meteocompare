@@ -717,8 +717,9 @@ class SimplifiedTimelineTest {
         // must not be decided by severity. Keep both genuine alternatives.
         assertEquals(null, point.condition)
         assertEquals(ConditionStatus.AMBIGUOUS, point.conditionDiagnostic?.status)
-        assertTrue(WeatherCondition.CLEAR in point.conditionDiagnostic!!.alternatives)
-        assertTrue(WeatherCondition.MAINLY_CLEAR in point.conditionDiagnostic!!.alternatives)
+        val diagnostic = checkNotNull(point.conditionDiagnostic)
+        assertTrue(WeatherCondition.CLEAR in diagnostic.alternatives)
+        assertTrue(WeatherCondition.MAINLY_CLEAR in diagnostic.alternatives)
         assertEquals(3, point.modelCount)
         assertTrue(point.isDivergent)
         assertEquals(3, point.consensusFor(ForecastMetric.TEMPERATURE)?.modelCount)

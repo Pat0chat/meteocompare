@@ -1,6 +1,7 @@
 """CI summary tests must never treat missing/failed jobs as passing."""
 import importlib.util
 import json
+import re
 from pathlib import Path
 import tempfile
 import unittest
@@ -204,6 +205,103 @@ class GitHubTestSummaryTest(unittest.TestCase):
                                            ('passed', None, 0), ('passed', receipt + '\n' + receipt, 0)):
                 junit(self.root, method, clazz, state=state, receipt=proof)
                 self.assertEqual(verified, report.consolidation_status(report.scan_junit(self.root))[key]['validated'])
+
+    def test_consolidation_mapping_matches_kotlin_test_declarations(self):
+        # Do not generate method names from the report itself: a Kotlin rename
+        # must fail here before the Gradle XML reporting gate runs.
+        kotlin_root = Path(__file__).resolve().parents[2] / 'app/src/test/java'
+        for key, (clazz, method, _) in report.CONSOLIDATION_CONSUMERS.items():
+            with self.subTest(corpus=key):
+                paths = list(kotlin_root.rglob(f'{clazz}.kt'))
+                self.assertEqual(len(paths), 1)
+                source = paths[0].read_text(encoding='utf-8')
+                name = re.escape(method)
+                self.assertRegex(source, rf'@Test\s+fun\s+(?:`{name}`|{name})\s*\(')
+                self.assertIn(f'METEOCOMPARE_CONSOLIDATION_V1 corpus={key} cases=', source)
+
+    def test_renamed_weather_consumers_accept_only_actual_method_and_exact_proof(self):
+        # Fixed names from the Kotlin tests and the CI regression, deliberately
+        # independent of CONSOLIDATION_CONSUMERS.
+        consumers = (
+            ('solar_v1251', 'SolarWindowEquivalenceTest',
+             'sixHundredSolarWindowsMatchIndependentPhysicalReference',
+             'sixHundredSolarWindowsMatchV1250', 600),
+            ('timeline_v1251', 'TimelineV1250EquivalenceTest',
+             'allFourEnginesPreserveNumericForecastsFromV1251',
+             'allFourEnginesMatchFrozenV1250', 128),
+        )
+        for variant in ('debug', 'release'):
+            for key, clazz, method, old_method, count in consumers:
+                proof = f'METEOCOMPARE_CONSOLIDATION_V1 corpus={key} cases={count}'
+                for name, state, receipt, verified, warned in (
+                    (method, 'passed', proof, count, False),
+                    (old_method, 'passed', proof, 0, True),
+                    (method, 'failed', proof, 0, False),
+                    (method, 'skipped', proof, 0, False),
+                    (method, 'passed', None, 0, False),
+                    (method, 'passed', proof.replace(f'cases={count}', f'cases={count - 1}'), 0, False),
+                    (method, 'passed', proof + '\n' + proof, 0, False),
+                ):
+                    with self.subTest(variant=variant, corpus=key, name=name, state=state, receipt=receipt):
+                        directory = self.root / variant
+                        junit(directory, name, clazz, state=state, receipt=receipt)
+                        suite = report.scan_junit(directory)
+                        self.assertEqual(verified, report.consolidation_status(suite)[key]['validated'])
+                        self.assertEqual(warned, bool(suite.warnings))
+
+    def test_full_ci_gate_accepts_renamed_consumers_in_both_variants(self):
+        import subprocess
+        from collections import defaultdict
+        repo = Path(__file__).resolve().parents[2]
+        unit_counts = report.read_unit_corpus_manifest(
+            repo / 'app/src/test/resources/unit_conversion/v1/manifest.json')
+        methods, receipts = defaultdict(set), defaultdict(list)
+        for consumers, counts, prefix in (
+            (report.CORPUS_CONSUMERS, self.counts, 'METEOCOMPARE_CORPUS_V1'),
+            (report.UNIT_CORPUS_CONSUMERS, unit_counts, 'METEOCOMPARE_UNIT_CORPUS_V1'),
+        ):
+            for file, (clazz, method) in consumers.items():
+                methods[clazz].add(method)
+                receipts[clazz].append(f'{prefix} file={file} cases={counts[file]} elapsed_ms=1')
+        for qualified in report.ADDITIONAL_CORPUS_METHODS:
+            clazz, method = qualified.split('.')
+            methods[clazz].add(method)
+        actual_consumers = dict(report.CONSOLIDATION_CONSUMERS)
+        actual_consumers.update({
+            'solar_v1251': ('SolarWindowEquivalenceTest',
+                            'sixHundredSolarWindowsMatchIndependentPhysicalReference', 600),
+            'timeline_v1251': ('TimelineV1250EquivalenceTest',
+                               'allFourEnginesPreserveNumericForecastsFromV1251', 128),
+        })
+        for key, (clazz, method, count) in actual_consumers.items():
+            methods[clazz].add(method)
+            receipts[clazz].append(f'METEOCOMPARE_CONSOLIDATION_V1 corpus={key} cases={count}')
+        for variant in ('debug', 'release'):
+            directory = self.root / variant
+            directory.mkdir()
+            for clazz, names in methods.items():
+                cases = ''.join(f'<testcase classname="com.test.{clazz}" name="{name}" />'
+                                for name in sorted(names))
+                stdout = '\n'.join(receipts[clazz])
+                (directory / f'TEST-{clazz}.xml').write_text(
+                    f'<testsuite name="{clazz}">{cases}<system-out>{stdout}</system-out></testsuite>',
+                    encoding='utf-8')
+        summary = self.root / 'summary.md'
+        cmd = [sys.executable, str(SCRIPT), '--debug', str(self.root / 'debug'),
+               '--release', str(self.root / 'release'), '--android', str(self.root / 'missing'),
+               '--require-corpus', 'both', '--require-era5', '--summary', str(summary)]
+        result = subprocess.run(cmd, cwd=repo, text=True, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        text = summary.read_text(encoding='utf-8')
+        self.assertIn('| Ensoleillement v1.25.1 | 600 | 600 (verified) | 600 (verified) |', text)
+        self.assertIn('| Chronologies quatre moteurs | 128 | 128 (verified) | 128 (verified) |', text)
+        self.assertNotIn('XML illisibles', text)
+        path = self.root / 'release/TEST-TimelineV1250EquivalenceTest.xml'
+        path.write_text(path.read_text(encoding='utf-8').replace(
+            'METEOCOMPARE_CONSOLIDATION_V1 corpus=timeline_v1251 cases=128', ''), encoding='utf-8')
+        result = subprocess.run(cmd, cwd=repo, text=True, capture_output=True)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("CONSOLIDATION CORPUS EXECUTION NOT PROVEN: release: ['timeline_v1251']", result.stdout)
 
     def test_instrumented_test_counts_are_read_from_xml(self):
         rows = ('<testcase classname="x.TodaySummaryCardTest" name="cloudTest" />'
