@@ -41,7 +41,7 @@ class ConditionStatusCorpusTest {
                             if (it in 1..k && wmo == 61) 5.5 else null
                         },
                         windSpeed10m = emptyList(),
-                        weatherCode = if (native) List(n + 1) { if (it < k) wmo else null } else emptyList(),
+                        weatherCode = if (native) List(n + 1) { if (if (wmo == 61) it in 1..k else it < k) wmo else null } else emptyList(),
                         cloudCover = if (native) emptyList() else List(n + 1) {
                             if (it < k && wmo == 0) 0 else null
                         }

@@ -43,7 +43,7 @@ enum class WeatherCondition {
         }
 
     /**
-     * Rang conservateur utilisé seulement pour départager les votes à égalité.
+     * Rang de sévérité pour signaler les phénomènes notables, pas pour imposer un vainqueur.
      * Un phénomène plus gênant ne doit pas supplanter une majorité sèche.
      */
     val severityRank: Int
@@ -84,31 +84,13 @@ enum class WeatherCondition {
             else -> UNKNOWN
         }
 
-        /**
-         * Fallback empirique lorsqu'un code WMO manque dans une réponse partielle
-         * ou un ancien cache. Il n'utilise que les variables du MÊME modèle.
-         *
-         * Règles :
-         *   - Précip >= 5 mm → RAIN (SNOW si temp <= 0°C)
-         *   - Précip >= 1 mm → RAIN_SHOWERS (ou SNOW_SHOWERS)
-         *   - Précip >= 0.1 mm → DRIZZLE (ou SNOW_SHOWERS)
-         *   - Précip < 0.1 mm → null : pluie/température seules ne permettent
-         *     pas de distinguer honnêtement ciel clair et ciel couvert.
-         *
-         * @param precipMm cumul de précipitations sur la fenêtre (mm)
-         * @param tempMinC température représentative/minimale (°C), utilisée
-         *   uniquement pour distinguer pluie/neige.
+        /** A measurable warm precipitation amount can support generic rain only.
+         * Neither amount nor 2m temperature identifies drizzle, showers or the
+         * phase near freezing. Missing/invalid values do not produce a category.
          */
-        fun inferFromPrecipAndTemp(precipMm: Double?, tempMinC: Double?): WeatherCondition? {
-            if (precipMm == null) return null
-            val freezing = (tempMinC ?: 10.0) <= 0.0
-            return when {
-                precipMm >= 5.0 -> if (freezing) SNOW else RAIN
-                precipMm >= 1.0 -> if (freezing) SNOW_SHOWERS else RAIN_SHOWERS
-                precipMm > PrecipitationThresholds.HOURLY_OCCURRENCE_MM -> if (freezing) SNOW_SHOWERS else DRIZZLE
-                else -> null
-            }
-        }
+        fun inferFromPrecipAndTemp(precipMm: Double?, tempMinC: Double?): WeatherCondition? =
+            if (precipMm != null && precipMm.isFinite() && precipMm > PrecipitationThresholds.HOURLY_OCCURRENCE_MM &&
+                precipMm <= 1000.0 && tempMinC != null && tempMinC.isFinite() && tempMinC > 2.0) RAIN else null
 
         /**
          * Dérive une famille de ciel non pluvieux depuis une couverture

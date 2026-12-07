@@ -900,7 +900,7 @@ Daten</string>
     <string name="help_sunshine_irradiance_body">Fehlt die Dauer, liefert die stündliche direkte Normalstrahlung nur eine Näherung; der Stundenmittelwert verrät keine exakten Sonnenminuten.</string>
     <string name="help_sunshine_clouds_title">Bewölkung als letzte Möglichkeit</string>
     <string name="help_sunshine_clouds_body">Tiefe, mittlere, hohe und gesamte Bewölkung erlauben eine vorsichtige optische Schätzung. Fehlende Werte gelten nie als null.</string>
-    <string name="help_sunshine_note">Alle Stunden werden vor der Summe zeitlich korrekt zugeordnet. Bei weniger als der Hälfte nutzbarer Tageslichtdaten oder sehr starker Bewölkung ohne Solarbeleg wird keine Dauer erfunden. Es ist eine Prognose, keine Messung.</string>
+    <string name="help_sunshine_note">Die Stunden werden ihren tatsächlichen Intervallen zugeordnet. Eine Tagesschätzung erfordert Daten für alle Tageslichtstunden und eine Mehrheit der Modellfamilien. Strahlung und Wolken liefern nur Näherungen, auch bei bedecktem Himmel. Es ist keine Bodenmessung.</string>
     <string name="help_section_6_title">Status der Wettersymbole</string>
     <string name="help_section_6_body">Ein kleines Zeichen neben dem Wettersymbol zeigt die Herkunft des Ergebnisses und mögliche Lücken. Tippen Sie auf ein Wettersymbol, um Details zu sehen. Ein normales Symbol ist keine Garantie.</string>
     <string name="help_engines_compute_variables">Diese Motoren berechnen anschließend die Variablen</string>
@@ -1199,7 +1199,7 @@ Daten</string>
     <string name="condition_status_ambiguous_desc">Mehrere Wetterlagen sind plausibel; es gibt keine eindeutig dominante Bedingung. Die Symbole zeigen Alternativen, ≠ einen Widerspruch.</string>
     <string name="condition_status_incomplete_desc">Einige Stunden oder Teile des Zeitraums fehlen. Ein Symbol kann erscheinen, wenn eine Mehrheit nachgewiesen ist oder genügend repräsentative Daten vorliegen. ◔ kennzeichnet eine teilweise Abdeckung.</string>
     <string name="condition_status_unavailable_desc">Die Daten reichen nicht aus, um die Wetterlage zu bestimmen. — bedeutet, dass keine nutzbare Vorhersage vorliegt.</string>
-    <string name="condition_explanation_model_coverage">Modelle mit Wetterlage: %1$d %%</string>
+    <string name="condition_explanation_model_coverage">Vertretene Modellfamilien: %1$d %%</string>
     <string name="condition_explanation_time_coverage">Abgedeckter Zeitraum: %1$d %%</string>
     <string name="condition_explanation_agreement">Übereinstimmung der Modelle: %1$d %% (nicht kalibriert)</string>
     <string name="condition_explanation_notable">Auffälliges Phänomen: %1$s</string>
@@ -1229,7 +1229,7 @@ Daten</string>
     <string name="condition_detail_title">Vorhersagedetails</string>
     <string name="condition_explanation_no_condition">Wetterlage unbestimmt</string>
     <string name="condition_explanation_window_title">Prognosezeitpunkt oder Berechnungszeitraum</string>
-    <string name="condition_explanation_window_hourly_note">Wettercode und Bewölkung gelten für H. Niederschlag und Wahrscheinlichkeit mit Zeitstempel H+1 gelten für das angezeigte Intervall H–H+1.</string>
+    <string name="condition_explanation_window_hourly_note">Himmels- und Nebelcodes beschreiben H. Niederschlagscodes, -mengen und -wahrscheinlichkeiten bei H+1 beschreiben das Intervall H–H+1.</string>
     <string name="condition_explanation_window_hourly_precip_note">Die Bedingung nutzt den Niederschlag der vorherigen Stunde (H−1 bis H) und gegebenenfalls die Temperatur zum Zeitpunkt H.</string>
     <string name="condition_explanation_window_hourly_mixed_note">Dieser Konsens kombiniert Angaben zum Zeitpunkt H mit Niederschlag der vorherigen Stunde. Beide Zeitangaben werden angezeigt.</string>
     <string name="condition_explanation_window_precipitation_label">Niederschlagszeitraum</string>
@@ -1338,4 +1338,10 @@ Daten</string>
     <string name="home_scenario_unknown">Unbekannt</string>
     <string name="home_scenario_hourly_ranges">Stündliche Spannen</string>
     <string name="home_scenario_hourly_guide">Strich: Min–Max · Punkt: Median. —: fehlend. Verhältnis: verfügbare Modelle. Niederschlag und Böen: Intervall; Temperatur und Wolken: Beginn.</string>
+    <string name="condition_reason_wmo_precip_disagreement">Der momentane Wettercode und der Niederschlag im Zeitintervall können abweichen oder sich ändern. Die Wetterlage ist unsicher.</string>
+    <string name="condition_reason_possible_precip">Eine geringe Niederschlagsmenge oder -wahrscheinlichkeit belegt Regen nicht als vorherrschende Wetterlage.</string>
+    <string name="condition_reason_possible_fog">Nebel möglich (Sichtweite nicht verfügbar)</string>
+    <string name="condition_wet_unknown_type">Niederschlag erwartet, Art unklar</string>
+    <string name="home_scenario_precipitation_uncertain">Niederschlag möglich oder Art unklar</string>
+    <string name="sunshine_evidence_range">Bereich aus Daten und Annahmen: %1$d–%2$d min. Vertretene Familien: %3$d %%. Kein Konfidenzintervall.</string>
 </resources>

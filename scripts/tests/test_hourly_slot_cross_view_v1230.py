@@ -31,7 +31,7 @@ class HourlySlotCrossViewContract(unittest.TestCase):
                 self.assertIn('HourlySampling.gustForSlot(', code)
                 self.assertNotIn('windGusts10m.getOrNull(', code)
 
-    def test_rain_ends_at_h_plus_one_while_wmo_is_at_h(self):
+    def test_rain_and_wet_wmo_end_at_h_plus_one(self):
         sampler = source('domain/util/HourlySampling.kt')
         self.assertIn('fun precipitationForSlot(', sampler)
         self.assertIn('start.plusSeconds(3_600L)', sampler)
@@ -50,11 +50,11 @@ class HourlySlotCrossViewContract(unittest.TestCase):
 
     def test_solar_accumulations_use_forward_endpoint_and_keep_missing_unknown(self):
         solar = source('domain/usecase/LocalityComparison.kt')
-        self.assertIn('val nextIndex = hourly.indexOfTimestamp(instant.plusSeconds(3600))', solar)
+        self.assertIn('val next = hourly.indexOfTimestamp(instant.plusSeconds(3600))', solar)
         self.assertIn('sunshineDuration.getOrNull(it)', solar)
         self.assertIn('directNormalIrradiance.getOrNull(it)', solar)
-        self.assertIn('if (centralCloud != null && centralCloud >= 90)', solar)
-        self.assertIn('if (solarFamilies.isEmpty()', solar)
+        self.assertNotIn('centralCloud >= 90', solar)
+        self.assertIn('groups.size * 2 <= eligibleCount', solar)
         cloud_layers = source('ui/citydetail/CloudLayersTimeline.kt')
         self.assertIn('hour.plusSeconds(3600L)', cloud_layers)
         engine = source('domain/util/ConditionDecisionEngine.kt')

@@ -68,6 +68,20 @@ def wmo_rows():
     return [(f'wmo-{code}', code, reference.get(code, 'UNKNOWN')) for code in range(-3, 111)]
 
 
+def veil_reference(total, low, mid, high, sun, dni):
+    if any(v is None or not 0 <= v <= 100 for v in (total, low, mid, high)):
+        return False
+    def linear(v, a, b):
+        return max(0., min(1., (v-a)/(b-a)))
+    if sun is not None and 0 <= sun <= 3600:
+        solar = linear(sun, 300, 1500)
+    elif dni is not None and 0 <= dni <= 1500:
+        solar = linear(dni, 80, 240)
+    else:
+        return False
+    return (linear(total,75,95)*(1-linear(low,15,65))*(1-linear(mid,20,75))*linear(high,55,90)*solar >= .15)
+
+
 def cloud_rows():
     rows = []
     for total in range(101):
@@ -75,12 +89,9 @@ def cloud_rows():
             for mid in (None, 0, 35, 36, 90):
                 for high in (None, 79, 80, 100):
                     for sun, dni in ((None, None), (899, None), (900, None), (None, 160)):
-                        veil = (total >= 90 and low is not None and low <= 25
-                                and mid is not None and mid <= 35 and high is not None
-                                and high >= 80 and (sun is not None and sun >= 900
-                                or sun is None and dni is not None and dni >= 160))
+                        veil = veil_reference(total, low, mid, high, sun, dni)
                         basic = cloud_sky(total)
-                        refined = 'VEILED' if veil and basic == 'OVERCAST' else basic
+                        refined = 'VEILED' if veil and basic in ('OVERCAST','PARTLY_CLOUDY') else basic
                         key = '-'.join(map(text, (total, low, mid, high, sun, dni)))
                         rows.append((f'cloud-{key}', total, text(low), text(mid), text(high),
                                      text(sun), text(dni), basic, str(veil).lower(), refined))
@@ -92,10 +103,7 @@ def cloud_rows():
         (5, 10, 101, 1800, None), (25, 35, 80, 900, None),
         (26, 35, 80, 900, None), (25, 36, 80, 900, None)
     )):
-        valid_layers = all(n is not None and 0 <= n <= 100 for n in (low, mid, high))
-        veiled = (valid_layers and low <= 25 and mid <= 35 and high >= 80
-                  and ((sun is not None and 900 <= sun <= 3600)
-                       or (sun is None and dni is not None and dni >= 160)))
+        veiled = veil_reference(98, low, mid, high, sun, dni)
         rows.append((f'cloud-edge-{idx}', 98, text(low), text(mid), text(high),
                      text(sun), text(dni), 'OVERCAST', str(veiled).lower(),
                      'VEILED' if veiled else 'OVERCAST'))
@@ -105,6 +113,30 @@ def cloud_rows():
 def daily_rows():
     rows = []
     def add(name, zone, day, codes, daily, expected, provenance='HOURLY_WMO', mode='ALL', cloud=65):
+        # For full-day raw WMO cases the wet code at t applies to t-1; the
+        # dry WMO at t is instantaneous. Cloud fallback is available each row.
+        if mode == 'ALL' and any(c in WET for c in codes):
+            from collections import Counter
+            native = Counter()
+            counts = Counter()
+            for i, code in enumerate(codes):
+                nxt = codes[i+1] if i+1 < len(codes) else None
+                if nxt in WET:
+                    condition = WET[nxt]; native[condition] += 1
+                elif code in DRY:
+                    condition = DRY[code]; native[condition] += 1
+                else:
+                    condition = cloud_sky(cloud)
+                counts[condition] += 1
+            wet = sum(counts[c] for c in WET.values())
+            dry = len(codes) - wet
+            candidates = [(c,n) for c,n in counts.items() if (c in WET.values()) == (wet > dry)]
+            candidates.sort(key=lambda item: -item[1])
+            expected = (candidates[0][0] if wet != dry and candidates and
+                        (len(candidates)==1 or candidates[0][1] > candidates[1][1]) else None)
+            provenance = ('NONE' if expected is None else 'HOURLY_WMO' if
+                          native[expected] * 2 > len(codes) or sum(native.values()) == len(codes)
+                          else 'DERIVED_VARIABLES')
         rows.append((name, zone, day, mode, text(daily), ','.join(text(c) for c in codes),
                      text(cloud), text(expected), text(provenance)))
 
@@ -209,12 +241,12 @@ def solar_rows():
                 rows.append((f'solar-native-{hour}-{cloud}-{sec}', hour, cloud, '_', '_', '_',
                              sec, '_', f'{overlap * sec / 3600.0:.9f}'))
             # Uncertainty in overcast conditions is NOT a 0-minute measurement.
-            expected = None if cloud >= 90 else overlap * (100 - cloud) / 100.0
+            expected = overlap * (100 - cloud) / 100.0
             rows.append((f'solar-cloud-{hour}-{cloud}', hour, cloud, '_', '_', '_',
                          '_', '_', text(f'{expected:.9f}' if expected is not None else None)))
             # DNI is a smooth proxy, never a measured number of sun seconds under overcast.
             for dni in (0, 120, 160, 370, 500):
-                val = None if cloud >= 90 else overlap * max(0.0, min(1.0, (dni - 120) / 250))
+                val = overlap * min(min(1., dni / 120.), max(0., (dni - 120.) / 1380., (100 - cloud) / 100.))
                 rows.append((f'solar-dni-{hour}-{cloud}-{dni}', hour, cloud, '_', '_', '_',
                              '_', dni, text(f'{val:.9f}' if val is not None else None)))
     return rows
@@ -335,25 +367,11 @@ def sunshine_consensus_rows():
     for group in sets:
         for clouds in itertools.product((20, 95), repeat=len(group)):
             for seconds in itertools.product(values, repeat=len(group)):
-                cloud_families = set(map(family.__getitem__, group))
-                explicit = {}
+                from statistics import median
+                votes = {}
                 for model, cloud, value in zip(group, clouds, seconds):
-                    if cloud >= 90 and value is not None:
-                        explicit.setdefault(family[model], []).append(value / 3600)
-                if not explicit or (len(cloud_families) > 1
-                                    and 2 * len(explicit) <= len(cloud_families)):
-                    expected = None
-                else:
-                    medians = []
-                    for samples in explicit.values():
-                        samples = sorted(samples)
-                        midpoint = len(samples)//2
-                        medians.append(samples[midpoint] if len(samples)%2
-                                       else (samples[midpoint-1]+samples[midpoint])/2)
-                    medians.sort()
-                    midpoint = len(medians)//2
-                    expected = (medians[midpoint] if len(medians)%2
-                                else (medians[midpoint-1]+medians[midpoint])/2)
+                    votes.setdefault(family[model], []).append(value / 3600 if value is not None else (100 - cloud) / 100)
+                expected = median([median(samples) for samples in votes.values()])
                 key = '-'.join(group) + '/' + ','.join(map(str, clouds)) + '/' + ','.join(map(text, seconds))
                 rows.append((f'solar-consensus-{key}', ','.join(group),
                              ','.join(map(str, clouds)), ','.join(map(text, seconds)),

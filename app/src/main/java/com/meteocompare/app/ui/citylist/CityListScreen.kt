@@ -2187,6 +2187,7 @@ internal fun weatherScenarioTitle(scenario: WeatherScenario): String = when (sce
     WeatherScenarioKind.SNOW -> stringResource(R.string.home_scenario_snow)
     WeatherScenarioKind.FREEZING_RAIN -> stringResource(R.string.home_scenario_freezing_rain)
     WeatherScenarioKind.THUNDERSTORM -> stringResource(R.string.home_scenario_thunderstorm)
+    WeatherScenarioKind.PRECIPITATION_UNCERTAIN -> stringResource(R.string.home_scenario_precipitation_uncertain)
     WeatherScenarioKind.OTHER -> stringResource(R.string.home_scenario_other)
 }
 
@@ -2201,6 +2202,7 @@ private fun scenarioRepresentativeCondition(kind: WeatherScenarioKind): WeatherC
     WeatherScenarioKind.SNOW -> WeatherCondition.SNOW
     WeatherScenarioKind.FREEZING_RAIN -> WeatherCondition.FREEZING_RAIN
     WeatherScenarioKind.THUNDERSTORM -> WeatherCondition.THUNDERSTORM
+    WeatherScenarioKind.PRECIPITATION_UNCERTAIN -> null
     WeatherScenarioKind.OTHER -> null
 }
 

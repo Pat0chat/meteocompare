@@ -56,11 +56,11 @@ class ConditionWiringV4Contract(unittest.TestCase):
         self.assertIn("WeatherConditionConsensus.resolveDecision(", resolver)
         # The timeline now reuses full-day model decisions; both callers still
         # converge through the very same consensus and retain null diagnostics.
-        self.assertIn("return consensusFromDecisions(byModel, zone, cloudCoverPercent, cloudCoverFamilyCount)", resolver)
+        self.assertIn("return consensusFromDecisions(byModel, zone, cloudCoverPercent, cloudCoverFamilyCount, forecast.errors.keys)", resolver)
         self.assertGreaterEqual(timeline.count("ForecastConditionResolver.consensusFromDecisions("), 2)
         self.assertIn("decisions.map { (model, cache) -> model to cache.fullDay(date) }", timeline)
         self.assertIn("ConditionDecisionEngine.period(series, date, zone, hourlyDecision = ::hour)", timeline)
-        self.assertIn("decisions.fullDay(date).toDailyConditionResolution()", timeline)
+        self.assertIn("val fullDecision = decisions.fullDay(date)", timeline)
         self.assertIn("condition = fullDayDecision.condition", timeline)
         self.assertIn("conditionDiagnostic = fullDayDecision", timeline)
         self.assertIn("ForecastConditionResolver.periodConsensus(", comparison)

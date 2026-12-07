@@ -25,7 +25,7 @@ internal object ForecastConditionResolver {
         val byModel = forecast.seriesByModel.map { (model, series) ->
             model to ConditionDecisionEngine.period(series, date, zone, period, solar, nextSolar)
         }
-        return consensusFromDecisions(byModel, zone, cloudCoverPercent, cloudCoverFamilyCount)
+        return consensusFromDecisions(byModel, zone, cloudCoverPercent, cloudCoverFamilyCount, forecast.errors.keys)
     }
 
     /** Preserve every model decision, including null conditions and diagnostics. */
@@ -33,7 +33,8 @@ internal object ForecastConditionResolver {
         byModel: List<Pair<WeatherModel, ConditionDecision>>,
         zone: ZoneId,
         cloudCoverPercent: Double? = null,
-        cloudCoverFamilyCount: Int = 0
+        cloudCoverFamilyCount: Int = 0,
+        unavailableModels: Collection<WeatherModel> = emptyList()
     ): ConditionDecision {
         val native = byModel.mapNotNull { (model, decision) ->
             decision.condition?.takeIf {
@@ -50,7 +51,8 @@ internal object ForecastConditionResolver {
             derivedEntries = derived,
             cloudCoverPercent = cloudCoverPercent,
             cloudCoverFamilyCount = cloudCoverFamilyCount,
-            supportModels = byModel.map { it.first }
+            supportModels = byModel.map { it.first } + unavailableModels,
+            modelDecisions = byModel
         )
         val winners = byModel.map { it.second }.filter { it.condition != null && it.condition == result.condition }
         val allAlternatives = byModel.flatMap { (_, d) -> listOfNotNull(d.condition) + d.alternatives }
@@ -58,7 +60,7 @@ internal object ForecastConditionResolver {
         val partial = winners.any { it.status == ConditionStatus.INCOMPLETE }
         val noneUsable = result.condition == null
         val status = when {
-            noneUsable && allAlternatives.isNotEmpty() -> ConditionStatus.AMBIGUOUS
+            noneUsable && (allAlternatives.isNotEmpty() || result.precipitationEvidence != PrecipitationEvidence.UNKNOWN) -> ConditionStatus.AMBIGUOUS
             noneUsable && byModel.any { it.second.status == ConditionStatus.INCOMPLETE } -> ConditionStatus.INCOMPLETE
             noneUsable -> ConditionStatus.UNAVAILABLE
             partial -> ConditionStatus.INCOMPLETE
@@ -66,10 +68,10 @@ internal object ForecastConditionResolver {
         }
         return result.copy(
             status = status,
-            alternatives = if (noneUsable) allAlternatives else result.alternatives,
+            alternatives = allAlternatives.filter { it != result.condition },
             reasons = result.reasons + if (noneUsable) byModel.flatMap { it.second.reasons }
-                else winners.flatMap { it.reasons },
-            notablePhenomenon = winners.mapNotNull { it.notablePhenomenon }
+                else winners.flatMap { it.reasons } + byModel.flatMap { it.second.reasons }.filter { it == ConditionReason.PRECIPITATION_PHASE_UNCERTAIN || it == ConditionReason.POSSIBLE_FOG },
+            notablePhenomenon = (byModel.mapNotNull { it.second.notablePhenomenon } + listOfNotNull(result.notablePhenomenon))
                 .maxByOrNull { it.severityRank },
             // Only claim a common interval when every resolved model used the
             // same civil/solar bounds; differing solar windows are not merged.

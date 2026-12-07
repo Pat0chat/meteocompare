@@ -32,7 +32,7 @@ class SolarSkyInterpretationTest {
         assertFalse(veiled(sunshineSeconds = 0.0, dni = 450.0))
         assertTrue(veiled(sunshineSeconds = null, dni = 250.0))
         assertFalse(veiled(low = null))
-        assertFalse(veiled(cloud = 80))
+        assertTrue(veiled(cloud = 80))
     }
 
     @Test fun `cloud thresholds have explicit and stable boundaries`() {
@@ -52,16 +52,21 @@ class SolarSkyInterpretationTest {
         }
     }
 
-    @Test fun `veil requires all independent thresholds and cannot hide wet weather`() {
+    @Test fun `veil support varies smoothly and cannot hide wet weather`() {
         assertTrue(veiled(low = 25, mid = 35, high = 80, sunshineSeconds = 900.0))
-        assertFalse(veiled(low = 26))
-        assertFalse(veiled(mid = 36))
-        assertFalse(veiled(high = 79))
-        assertFalse(veiled(sunshineSeconds = 899.0, dni = 1000.0))
-        assertFalse(veiled(sunshineSeconds = null, dni = 159.0))
+        assertTrue(veiled(low = 26))
+        assertTrue(veiled(mid = 36))
+        assertTrue(veiled(high = 79))
+        assertTrue(veiled(sunshineSeconds = 899.0, dni = 1000.0))
+        assertTrue(veiled(sunshineSeconds = null, dni = 159.0))
         assertTrue(veiled(sunshineSeconds = null, dni = 160.0))
-        assertEquals(WeatherCondition.RAIN,
-            SolarSkyInterpretation.refine(WeatherCondition.RAIN, true))
+        assertFalse(veiled(sunshineSeconds = 0.0, dni = 1000.0))
+        for (total in 0..99) {
+            val a = SolarSkyInterpretation.veilSupport(total, 5, 12, 95, 1500.0, 280.0)
+            val b = SolarSkyInterpretation.veilSupport(total + 1, 5, 12, 95, 1500.0, 280.0)
+            assertTrue(b >= a && b-a <= 0.051)
+        }
+        assertEquals(WeatherCondition.RAIN, SolarSkyInterpretation.refine(WeatherCondition.RAIN, true))
     }
 
     @Test fun `fog precipitation and thunderstorms always retain their alert`() {

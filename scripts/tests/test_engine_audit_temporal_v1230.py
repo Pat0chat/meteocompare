@@ -69,7 +69,7 @@ class EngineAuditTemporalTest(unittest.TestCase):
         test = (ROOT / 'app/src/test/java/com/meteocompare/app/domain/util/ConditionStatusCorpusTest.kt').read_text(encoding="utf-8")
         self.assertIn('List(n + 1)', test)
         self.assertIn('it in 1..k', test)
-        self.assertIn('if (it < k) wmo else null', test)
+        self.assertIn('if (if (wmo == 61) it in 1..k else it < k) wmo else null', test)
         self.assertNotIn('if (it < k && wmo == 61)', test)
 
     def test_all_engine_variants_have_adversarial_jvm_suite(self):

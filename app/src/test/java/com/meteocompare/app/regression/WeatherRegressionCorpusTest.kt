@@ -92,7 +92,7 @@ class WeatherRegressionCorpusTest {
                 SolarSkyInterpretation.refine(base, veil)?.name)
             if (veil) {
                 // WeatherCondition.fromCloudCover retains its independent raw fraction classification.
-                assertEquals("$id raw fraction remains overcast", WeatherCondition.OVERCAST, base)
+                assertTrue("$id raw fraction remains a cloudy class", base == WeatherCondition.OVERCAST || base == WeatherCondition.PARTLY_CLOUDY)
                 for (warning in listOf(WeatherCondition.RAIN, WeatherCondition.DRIZZLE,
                     WeatherCondition.FOG, WeatherCondition.SNOW, WeatherCondition.THUNDERSTORM)) {
                     assertEquals("$id must not hide $warning", warning,

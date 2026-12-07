@@ -916,7 +916,7 @@
     <string name="help_sunshine_irradiance_body">When duration is unavailable, hourly direct normal irradiance provides only an approximation; an hourly mean cannot reveal exact sunny minutes.</string>
     <string name="help_sunshine_clouds_title">Cloud cover as a last resort</string>
     <string name="help_sunshine_clouds_body">Low, middle, high and total clouds support a cautious optical estimate. Missing cloud data is never treated as zero.</string>
-    <string name="help_sunshine_note">Hours are aligned to the same real interval before aggregation. If less than half of daylight is usable, or very overcast conditions lack enough solar evidence, no duration is invented. This is a forecast, not a ground measurement.</string>
+    <string name="help_sunshine_note">Hours are aligned to their real intervals. A daily estimate requires data for all daylight hours and a majority of model families. Radiation and clouds are only proxies, even under overcast skies. This is not a ground measurement.</string>
     <string name="help_section_6_title">Understanding weather icon statuses</string>
     <string name="help_section_6_body">A small marker beside the weather condition explains where the result comes from and what may be missing. Tap a weather icon in the app to inspect the details. A plain icon is never a guarantee.</string>
     <string name="help_engines_compute_variables">These engines then compute the variables</string>
@@ -1216,7 +1216,7 @@
     <string name="condition_status_ambiguous_desc">Several conditions are plausible; there is no certain dominant condition. Small icons show alternatives and ≠ indicates disagreement.</string>
     <string name="condition_status_incomplete_desc">Some hours or parts of the period are missing. An icon may appear if a majority is proven or the available samples are sufficiently representative. ◔ marks partial coverage.</string>
     <string name="condition_status_unavailable_desc">Insufficient data to identify a weather condition. — means no usable forecast is available.</string>
-    <string name="condition_explanation_model_coverage">Models with a condition: %1$d %%</string>
+    <string name="condition_explanation_model_coverage">Model families represented: %1$d %%</string>
     <string name="condition_explanation_time_coverage">Period covered: %1$d %%</string>
     <string name="condition_explanation_agreement">Model agreement: %1$d %% (not calibrated)</string>
     <string name="condition_explanation_notable">Notable phenomenon: %1$s</string>
@@ -1246,7 +1246,7 @@
     <string name="condition_detail_title">Forecast details</string>
     <string name="condition_explanation_no_condition">Undetermined condition</string>
     <string name="condition_explanation_window_title">Forecast time or calculation period</string>
-    <string name="condition_explanation_window_hourly_note">Weather code and cloud cover describe H. The precipitation amount and probability stamped H+1 describe the displayed interval H–H+1.</string>
+    <string name="condition_explanation_window_hourly_note">Sky and fog codes describe H. Precipitation codes, amounts and probabilities at H+1 describe the displayed interval H–H+1.</string>
     <string name="condition_explanation_window_hourly_precip_note">The condition uses precipitation accumulated in the preceding hour (H−1 to H), with temperature at H when available.</string>
     <string name="condition_explanation_window_hourly_mixed_note">This consensus combines evidence valid at H with precipitation from the preceding hour. Both times are shown.</string>
     <string name="condition_explanation_window_precipitation_label">Precipitation period</string>
@@ -1355,4 +1355,10 @@
     <string name="home_scenario_unknown">Unknown</string>
     <string name="home_scenario_hourly_ranges">Hourly ranges</string>
     <string name="home_scenario_hourly_guide">Line: min–max · dot: median. —: missing. Ratio: available models. Rain and gusts: interval; temperature and clouds: start.</string>
+    <string name="condition_reason_wmo_precip_disagreement">The instantaneous weather code and slot precipitation may disagree or change. The condition is uncertain.</string>
+    <string name="condition_reason_possible_precip">A small precipitation amount or low probability cannot establish rain as the dominant condition.</string>
+    <string name="condition_reason_possible_fog">Possible fog (visibility not available)</string>
+    <string name="condition_wet_unknown_type">Precipitation forecast, type uncertain</string>
+    <string name="home_scenario_precipitation_uncertain">Possible precipitation or uncertain type</string>
+    <string name="sunshine_evidence_range">Range from data and assumptions: %1$d–%2$d min. Families represented: %3$d %%. This is not a confidence interval.</string>
 </resources>

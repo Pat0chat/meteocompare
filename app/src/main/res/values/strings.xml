@@ -916,7 +916,7 @@
     <string name="help_sunshine_irradiance_body">À défaut, le rayonnement direct normal horaire permet seulement une approximation ; une moyenne horaire ne révèle pas les minutes exactes de soleil.</string>
     <string name="help_sunshine_clouds_title">Nébulosité en dernier recours</string>
     <string name="help_sunshine_clouds_body">Les nuages bas, moyens, hauts et totaux fournissent une estimation optique prudente. Une nébulosité manquante ne vaut pas zéro.</string>
-    <string name="help_sunshine_note">Les heures sont alignées sur la même période réelle avant addition. Si moins de la moitié des heures de jour sont exploitables, ou si le ciel est très couvert sans mesure solaire suffisante, aucune durée n’est inventée. Il s’agit d’une prévision, pas d’une mesure au sol.</string>
+    <string name="help_sunshine_note">Les heures sont alignées sur leurs intervalles réels. Une estimation journalière exige des données pour toutes les heures de jour et une majorité de familles de modèles. Le rayonnement et les nuages donnent seulement des approximations, même sous un ciel couvert. Ce n’est pas une mesure au sol.</string>
     <string name="help_section_6_title">Comprendre les statuts des icônes</string>
     <string name="help_section_6_body">Un petit symbole à côté de la condition explique d’où vient le résultat et ce qui manque éventuellement. Appuyez sur une icône météo dans l’application pour consulter son détail. Une icône normale ne constitue jamais une garantie.</string>
     <string name="help_engines_compute_variables">Ces moteurs calculent ensuite les variables</string>
@@ -1217,7 +1217,7 @@
     <string name="condition_status_ambiguous_desc">Plusieurs conditions restent crédibles : aucune dominante sûre. Les petites icônes montrent des alternatives et ≠ indique le désaccord.</string>
     <string name="condition_status_incomplete_desc">Certaines heures ou parties de la période manquent. Une icône peut apparaître si une majorité est démontrée ou si les échantillons disponibles sont suffisamment représentatifs. ◔ indique une couverture partielle.</string>
     <string name="condition_status_unavailable_desc">Données insuffisantes pour choisir une condition météo. — indique une véritable absence de prévision exploitable.</string>
-    <string name="condition_explanation_model_coverage">Modèles avec condition : %1$d %%</string>
+    <string name="condition_explanation_model_coverage">Familles de modèles représentées : %1$d %%</string>
     <string name="condition_explanation_time_coverage">Période couverte : %1$d %%</string>
     <string name="condition_explanation_agreement">Accord entre modèles : %1$d %% (non calibré)</string>
     <string name="condition_explanation_notable">Phénomène notable : %1$s</string>
@@ -1247,7 +1247,7 @@
     <string name="condition_detail_title">Détails de la prévision</string>
     <string name="condition_explanation_no_condition">Condition indéterminée</string>
     <string name="condition_explanation_window_title">Échéance ou période de calcul</string>
-    <string name="condition_explanation_window_hourly_note">Le code météo et la nébulosité sont à l’heure affichée H. Le cumul et la probabilité de pluie de H+1 décrivent le créneau H–H+1.</string>
+    <string name="condition_explanation_window_hourly_note">Les codes de ciel et de brouillard décrivent H. Les codes de précipitations, leur cumul et leur probabilité à H+1 décrivent le créneau H–H+1.</string>
     <string name="condition_explanation_window_hourly_precip_note">La condition utilise les précipitations cumulées sur l’heure précédente (H−1 → H), avec la température à l’échéance si disponible.</string>
     <string name="condition_explanation_window_hourly_mixed_note">Le consensus combine des informations à l’échéance et des précipitations sur l’heure précédente. Les deux périodes sont indiquées.</string>
     <string name="condition_explanation_window_precipitation_label">Période des précipitations</string>
@@ -1356,4 +1356,10 @@
     <string name="home_scenario_unknown">Inconnu</string>
     <string name="home_scenario_hourly_ranges">Plages horaires</string>
     <string name="home_scenario_hourly_guide">Trait : min–max · point : médiane. — : manquant. Ratio : modèles disponibles. Pluie et rafales : intervalle ; température et nuages : début.</string>
+    <string name="condition_reason_wmo_precip_disagreement">Le code météo instantané et les précipitations du créneau peuvent diverger ou évoluer. La condition reste incertaine.</string>
+    <string name="condition_reason_possible_precip">Une faible quantité ou probabilité de précipitations ne permet pas de confirmer la pluie comme condition dominante.</string>
+    <string name="condition_reason_possible_fog">Brouillard possible (visibilité indisponible)</string>
+    <string name="condition_wet_unknown_type">Précipitations prévues, nature indéterminée</string>
+    <string name="home_scenario_precipitation_uncertain">Précipitations possibles ou de nature incertaine</string>
+    <string name="sunshine_evidence_range">Plage issue des données et des hypothèses : %1$d–%2$d min. Familles représentées : %3$d %%. Ce n’est pas un intervalle de confiance.</string>
 </resources>

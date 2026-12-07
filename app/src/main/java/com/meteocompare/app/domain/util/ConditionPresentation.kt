@@ -23,5 +23,9 @@ internal fun conditionVisualTreatment(
 }
 
 /** Use distinct, genuine alternatives; never repeat the same icon twice. */
-internal fun visibleConditionAlternatives(decision: ConditionDecision?): List<WeatherCondition> =
-    decision?.alternatives.orEmpty().filter { it != WeatherCondition.UNKNOWN }.distinct().take(2)
+internal fun visibleConditionAlternatives(decision: ConditionDecision?): List<WeatherCondition> {
+    val alternatives = decision?.alternatives.orEmpty().filter { it != WeatherCondition.UNKNOWN }.distinct()
+    return if (decision?.condition == null && decision?.precipitationEvidence == PrecipitationEvidence.WET)
+        alternatives.sortedBy { it.isSky || it == WeatherCondition.FOG }.take(2)
+    else alternatives.take(2)
+}

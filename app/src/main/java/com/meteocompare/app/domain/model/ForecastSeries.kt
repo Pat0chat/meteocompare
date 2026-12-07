@@ -25,7 +25,8 @@ data class HourlyForecast(
     /** Vitesse du vent MOYEN à 10m en km/h (à ne pas confondre avec les rafales). */
     val windSpeed10m: List<Double?>,
     /**
-     * Code météo WMO 4677 (0=clair, 3=couvert, 61=pluie, 95=orage, etc.).
+     * Code météo WMO (0=clair, 3=couvert, 61=pluie, 95=orage, etc.).
+     * Open-Meteo: ciel/brouillard à cet instant, précipitations sur l’heure écoulée.
      * Vide si le modèle ne fournit pas la variable ou si le cache provient
      * d'une version antérieure de l'app — l'UI traite ce cas en n'affichant
      * simplement pas d'icône, sans erreur.

@@ -914,7 +914,7 @@
     <string name="help_sunshine_irradiance_body">Süre yoksa saatlik doğrudan normal ışınım yalnızca yaklaşık bilgi verir; saatlik ortalama kesin güneşli dakikaları göstermez.</string>
     <string name="help_sunshine_clouds_title">Son seçenek: bulutluluk</string>
     <string name="help_sunshine_clouds_body">Alçak, orta, yüksek ve toplam bulut örtüsüyle temkinli optik tahmin yapılır. Eksik veri asla sıfır sayılmaz.</string>
-    <string name="help_sunshine_note">Toplamadan önce saatler gerçek zaman aralıklarına hizalanır. Gün ışığının yarısından azı kullanılabiliyorsa veya çok bulutlu havada güneş verisi yetersizse süre uydurulmaz. Bu bir tahmindir, ölçüm değildir.</string>
+    <string name="help_sunshine_note">Saatler gerçek zaman aralıklarına hizalanır. Günlük tahmin için tüm gündüz saatlerinden ve model ailelerinin çoğunluğundan veri gerekir. Radyasyon ve bulutlar, kapalı havada bile yalnızca yaklaşık değerler sunar. Bu bir yer ölçümü değildir.</string>
     <string name="help_section_6_title">Hava durumu simgesi durumları</string>
     <string name="help_section_6_body">Simgenin yanındaki küçük işaret sonucun kaynağını ve olası eksikleri açıklar. Ayrıntılar için uygulamada simgeye dokunun. Normal simge garanti değildir.</string>
     <string name="help_engines_compute_variables">Bu motorlar daha sonra şu değişkenleri hesaplar</string>
@@ -1213,7 +1213,7 @@
     <string name="condition_status_ambiguous_desc">Birden fazla koşul olasıdır; kesin bir baskın koşul yoktur. Küçük simgeler alternatifleri, ≠ ise görüş ayrılığını gösterir.</string>
     <string name="condition_status_incomplete_desc">Dönemin bazı saatleri veya bölümleri eksik. Çoğunluk kanıtlanabiliyorsa veya eldeki örnekler yeterince temsil ediciyse simge gösterilebilir. ◔ kısmi kapsamı belirtir.</string>
     <string name="condition_status_unavailable_desc">Hava koşulunu belirlemek için yeterli veri yok. — kullanılabilir tahmin olmadığını gösterir.</string>
-    <string name="condition_explanation_model_coverage">Koşul bildiren modeller: %1$d %%</string>
+    <string name="condition_explanation_model_coverage">Temsil edilen model aileleri: %1$d %%</string>
     <string name="condition_explanation_time_coverage">Kapsanan dönem: %1$d %%</string>
     <string name="condition_explanation_agreement">Model uyumu: %1$d %% (kalibre edilmemiş)</string>
     <string name="condition_explanation_notable">Dikkat çeken olay: %1$s</string>
@@ -1243,7 +1243,7 @@
     <string name="condition_detail_title">Tahmin ayrıntıları</string>
     <string name="condition_explanation_no_condition">Belirlenemeyen hava durumu</string>
     <string name="condition_explanation_window_title">Tahmin saati veya hesaplama dönemi</string>
-    <string name="condition_explanation_window_hourly_note">Hava durumu kodu ve bulutluluk H anına aittir. H+1 zaman damgalı yağış toplamı ve olasılığı, gösterilen H–H+1 aralığını açıklar.</string>
+    <string name="condition_explanation_window_hourly_note">Gökyüzü ve sis kodları H anını açıklar. H+1 anındaki yağış kodları, miktarları ve olasılıkları H–H+1 aralığını açıklar.</string>
     <string name="condition_explanation_window_hourly_precip_note">Koşul, önceki saatteki (H−1 ile H arası) yağışı ve varsa H saatindeki sıcaklığı kullanır.</string>
     <string name="condition_explanation_window_hourly_mixed_note">Uzlaşma, H saatine ait veriler ile önceki saatin yağış verilerini birleştirir. Her iki zaman gösterilir.</string>
     <string name="condition_explanation_window_precipitation_label">Yağış dönemi</string>
@@ -1352,4 +1352,10 @@
     <string name="home_scenario_unknown">Bilinmiyor</string>
     <string name="home_scenario_hourly_ranges">Saatlik aralıklar</string>
     <string name="home_scenario_hourly_guide">Çizgi: min–maks · nokta: medyan. —: eksik veri. Oran: mevcut modeller. Yağış ve hamleler: aralık; sıcaklık ve bulutlar: başlangıç.</string>
+    <string name="condition_reason_wmo_precip_disagreement">Anlık hava durumu kodu ile zaman aralığındaki yağış farklı olabilir veya değişebilir. Hava durumu belirsizdir.</string>
+    <string name="condition_reason_possible_precip">Düşük yağış miktarı veya olasılığı, yağmurun baskın hava durumu olduğunu doğrulamaz.</string>
+    <string name="condition_reason_possible_fog">Sis olası (görüş mesafesi verisi yok)</string>
+    <string name="condition_wet_unknown_type">Yağış bekleniyor, türü belirsiz</string>
+    <string name="home_scenario_precipitation_uncertain">Yağış olası veya türü belirsiz</string>
+    <string name="sunshine_evidence_range">Veri ve varsayımlara dayalı aralık: %1$d–%2$d dk. Temsil edilen aileler: %3$d %%. Güven aralığı değildir.</string>
 </resources>

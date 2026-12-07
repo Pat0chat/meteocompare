@@ -37,7 +37,7 @@ class HourlySlotAlignmentTest {
         val slot = HourlySampling.precipitationForSlot(source, 0)
         assertEquals(2.0, slot.amountMm!!, 0.0)
         assertEquals(80, slot.probabilityPercent)
-        assertEquals(WeatherCondition.RAIN_SHOWERS, ConditionDecisionEngine.upcomingHour(source, 0).condition)
+        assertEquals(WeatherCondition.RAIN, ConditionDecisionEngine.upcomingHour(source, 0).condition)
         assertEquals(ConditionWindowKind.HOURLY, ConditionDecisionEngine.upcomingHour(source, 0).timeWindow?.kind)
         assertTrue(ConditionReason.UPCOMING_HOUR_PRECIPITATION in
             ConditionDecisionEngine.upcomingHour(source, 0).reasons)

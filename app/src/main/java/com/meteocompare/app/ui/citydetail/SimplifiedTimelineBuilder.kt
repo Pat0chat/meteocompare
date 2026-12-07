@@ -25,6 +25,7 @@ import com.meteocompare.app.domain.util.toDailyConditionResolution
 import com.meteocompare.app.domain.util.ForecastConditionResolver
 import com.meteocompare.app.domain.util.ForecastSolarWindow
 import com.meteocompare.app.domain.util.DailyConditionPeriod
+import com.meteocompare.app.domain.util.PrecipitationEvidence
 import com.meteocompare.app.domain.util.ConditionDecision
 import com.meteocompare.app.domain.util.HourlySampling
 import com.meteocompare.app.domain.util.DailyPrecipitationPeak
@@ -290,7 +291,8 @@ private fun buildHourlyTimeline(
             snapshots = snapshots,
             hourly = true,
             calibrationLeadDay = null,
-            engineContext = engineContext
+            engineContext = engineContext,
+            eligibleConditionModels = forecast.seriesByModel.keys + forecast.errors.keys
         ) ?: return@mapNotNull null
         val solarWindow = requireNotNull(solarWindows[timestamp.atZone(zone).toLocalDate()])
         point.copy(
@@ -359,11 +361,12 @@ private fun buildDailyTimeline(
             zone = zone,
             cloudCoverPercent = base?.cloudCoverPercent?.toDouble(),
             cloudCoverFamilyCount = snapshots.filter { it.cloudCover != null }
-                .map { ForecastConsensus.groupFor(it.model) }.distinct().size
+                .map { ForecastConsensus.groupFor(it.model) }.distinct().size,
+            unavailableModels = forecast.errors.keys
         )
         // A daily row with only a valid condition, day or night, remains useful
         // even when the daily numeric axis is absent or incomplete.
-        if (base != null || fullDayDecision.condition != null ||
+        if (base != null || fullDayDecision.status != ConditionStatus.UNAVAILABLE ||
             dayCondition != null || nightCondition != null ||
             dayDecision.status != ConditionStatus.UNAVAILABLE ||
             nightDecision.status != ConditionStatus.UNAVAILABLE) {
@@ -406,7 +409,9 @@ private data class TimelineSnapshot(
             humidity?.isFinite() == true || dewPoint?.isFinite() == true || tempMin != null || tempMax != null ||
             precipitation != null || precipitationProbability != null || cloudCover != null ||
             wind != null || windGust != null ||
-            (condition != null && condition != WeatherCondition.UNKNOWN)
+            (condition != null && condition != WeatherCondition.UNKNOWN) ||
+            conditionDecision?.precipitationEvidence == PrecipitationEvidence.WET ||
+            conditionDecision?.precipitationEvidence == PrecipitationEvidence.UNCERTAIN
 }
 
 private fun indexHourlySnapshots(
@@ -430,7 +435,7 @@ private fun indexHourlySnapshots(
         val windGust = HourlySampling.gustForSlot(series.hourly, index)
         val windDirection = series.hourly.windDirection10m.getOrNull(index)
         val decision = ConditionDecisionEngine.upcomingHour(series.hourly, index)
-        val nativeCondition = decision.condition?.takeIf { decision.origin == ConditionOrigin.HOURLY_WMO }
+        val nativeCondition = decision.condition?.takeIf { decision.origin == ConditionOrigin.HOURLY_WMO && decision.status == ConditionStatus.RELIABLE }
         val condition = decision.condition
         val snapshot = TimelineSnapshot(
             model = model,
@@ -458,7 +463,7 @@ private fun indexHourlySnapshots(
 private class DailyDecisionCache(private val series: ForecastSeries, private val zone: java.time.ZoneId) {
     private val hourly = arrayOfNulls<ConditionDecision>(series.hourly.timestamps.size)
     private val fullDays = mutableMapOf<LocalDate, ConditionDecision>()
-    private fun hour(index: Int): ConditionDecision = hourly[index] ?: ConditionDecisionEngine.hourly(series.hourly, index)
+    private fun hour(index: Int): ConditionDecision = hourly[index] ?: ConditionDecisionEngine.upcomingHour(series.hourly, index)
         .also { hourly[index] = it }
 
     fun fullDay(date: LocalDate): ConditionDecision = fullDays.getOrPut(date) {
@@ -493,7 +498,8 @@ private fun indexDailySnapshots(
         // Un code daily sévère peut ne représenter qu'une heure. Faire voter
         // la condition corrigée, pas le MAX brut qui recréerait le bug #40
         // dans « Next few days » malgré sa correction dans le tableau.
-        val resolved = decisions.fullDay(date).toDailyConditionResolution()
+        val fullDecision = decisions.fullDay(date)
+        val resolved = fullDecision.toDailyConditionResolution()
         val nativeCondition = resolved?.takeUnless { it.inferred }?.condition
         val condition = resolved?.condition
         val snapshot = TimelineSnapshot(
@@ -514,7 +520,7 @@ private fun indexDailySnapshots(
             windDirection = windDirection,
             condition = condition,
             nativeCondition = nativeCondition,
-            conditionDecision = resolved?.decision
+            conditionDecision = fullDecision
         )
         if (snapshot.hasAnyValue) put(date, snapshot)
     }
@@ -526,7 +532,8 @@ private fun timelinePoint(
     snapshots: List<TimelineSnapshot>,
     hourly: Boolean,
     calibrationLeadDay: Int?,
-    engineContext: ForecastEngineContext
+    engineContext: ForecastEngineContext,
+    eligibleConditionModels: Collection<WeatherModel> = emptyList()
 ): SimplifiedTimelinePoint? {
     val meaningful = snapshots.filter(TimelineSnapshot::hasAnyValue)
     if (meaningful.isEmpty()) return null
@@ -660,6 +667,7 @@ private fun timelinePoint(
         else -> meaningful.filter { it.tempMax?.isFinite() == true }.map { it.model }
     }
     val conditionSupportModels = buildSet {
+        addAll(eligibleConditionModels)
         addAll(nativeConditionEntries.map { it.model })
         addAll(temperatureConditionModels)
         addAll(precipitationRows.filter { row ->
@@ -678,7 +686,8 @@ private fun timelinePoint(
             .distinct()
             .size,
         supportModels = conditionSupportModels,
-        localWeights = emptyMap(),
+        localWeights = engineContext.localWeights(ForecastEngineVariable.PRECIPITATION),
+        skyLocalWeights = engineContext.localWeights(ForecastEngineVariable.CLOUD),
         derivedEntries = if (hourly) meaningful.mapNotNull { snapshot ->
             snapshot.condition?.let { ForecastConsensus.Entry(snapshot.model, it) }
         } else emptyList()
@@ -687,6 +696,17 @@ private fun timelinePoint(
     // La condition de la chronologie daily ne doit jamais être inférée du
     // cumul total : seul le résumé dominant déjà validé de chaque modèle
     // participe au vote. Le chemin horaire garde son consensus existant.
+    val sharedDecision = if (hourly) WeatherConditionConsensus.resolveDecision(
+        nativeEntries = nativeConditionEntries,
+        derivedEntries = meaningful.mapNotNull { snapshot -> snapshot.condition?.let { ForecastConsensus.Entry(snapshot.model, it) } },
+        cloudCoverPercent = cloud.forecastValue.central,
+        cloudCoverFamilyCount = meaningful.filter { it.cloudCover != null }.map { ForecastConsensus.groupFor(it.model) }.distinct().size,
+        supportModels = conditionSupportModels,
+        localWeights = engineContext.localWeights(ForecastEngineVariable.PRECIPITATION),
+        skyLocalWeights = engineContext.localWeights(ForecastEngineVariable.CLOUD),
+        modelDecisions = meaningful.mapNotNull { snapshot -> snapshot.conditionDecision?.let { snapshot.model to it } },
+        precomputed = conditionResolution
+    ) else null
     val conditionConsensus = if (!hourly) {
         val dailyEntries = meaningful.mapNotNull { snapshot ->
             snapshot.condition?.let { ForecastConsensus.Entry(snapshot.model, it) }
@@ -699,22 +719,14 @@ private fun timelinePoint(
                 cloudCoverPercent = cloud.forecastValue.central.takeIf {
                     meaningful.filter { snap -> snap.cloudCover != null }
                         .map { ForecastConsensus.groupFor(it.model) }.distinct().size >= 2
-                }
+                },
+                localWeights = engineContext.localWeights(ForecastEngineVariable.PRECIPITATION),
+                skyLocalWeights = engineContext.localWeights(ForecastEngineVariable.CLOUD)
             )
         }
     } else {
-        val base = conditionResolution.vote
-        if (nativeConditionEntries.isEmpty() && base.value == WeatherCondition.OVERCAST) {
-            val derived = meaningful.mapNotNull { snapshot ->
-                snapshot.condition?.let { ForecastConsensus.Entry(snapshot.model, it) }
-            }
-            base.copy(value = WeatherConditionConsensus.refineVeiledWithoutNativeWmo(
-                original = base.value,
-                nativeWmoAvailable = false,
-                cloudCoverPercent = cloud.forecastValue.central,
-                resolvedPerModel = derived
-            ))
-        } else base
+        conditionResolution.vote.copy(value = sharedDecision?.condition,
+            percent = sharedDecision?.agreement?.times(100)?.roundToInt())
     }
 
     fun metricLevel(score: Int): ModelConsensusLevel = when {
@@ -855,7 +867,8 @@ private fun timelinePoint(
         windGustModelCount = gustValues.size,
         windDirectionDeg = windDirection,
         condition = conditionConsensus.value,
-        conditionDiagnostic = timelineConditionDiagnostic(meaningful, conditionConsensus),
+        conditionDiagnostic = sharedDecision?.copy(timeWindow = meaningful.mapNotNull { it.conditionDecision?.timeWindow }.distinct().singleOrNull())
+            ?: timelineConditionDiagnostic(meaningful, conditionConsensus),
         modelCount = meaningful.size,
         familyCount = familyCount,
         temperatureModelCount = temp.agreement.modelCount,
@@ -876,7 +889,7 @@ private fun timelineConditionDiagnostic(
 ): ConditionDecision {
     val all = snapshots.mapNotNull { it.conditionDecision }
     val winners = all.filter { it.condition != null && it.condition == vote.value }
-    val nativeWinner = winners.any {
+    val nativeWinner = winners.isNotEmpty() && winners.all {
         it.status == ConditionStatus.RELIABLE &&
             (it.origin == ConditionOrigin.HOURLY_WMO || it.origin == ConditionOrigin.HOURLY_DOMINANT)
     }
@@ -901,13 +914,16 @@ private fun timelineConditionDiagnostic(
         coverage = if (snapshots.size == 1 && winners.size == 1)
             winners.single().coverage else snapshots.count { it.condition != null }.toDouble() / snapshots.size,
         agreement = vote.percent?.div(100.0),
-        alternatives = if (vote.value == null) choices else emptyList(),
+        alternatives = choices.filter { it != vote.value },
         reasons = buildSet {
             winners.forEach { addAll(it.reasons) }
+            all.forEach { decision -> addAll(decision.reasons.filter {
+                it == ConditionReason.WMO_PRECIPITATION_DISAGREEMENT || it == ConditionReason.POSSIBLE_PRECIPITATION
+            }) }
             if (status == ConditionStatus.AMBIGUOUS) add(ConditionReason.MODEL_DISAGREEMENT)
             if (status == ConditionStatus.UNAVAILABLE) add(ConditionReason.MISSING_DATA)
         },
-        notablePhenomenon = winners.mapNotNull { it.notablePhenomenon }
+        notablePhenomenon = (all.mapNotNull { it.notablePhenomenon } + choices.filter { !it.isSky })
             .maxByOrNull { it.severityRank },
         timeWindow = all.mapNotNull { it.timeWindow }
             .distinctBy { it.start to it.endExclusive }.singleOrNull()

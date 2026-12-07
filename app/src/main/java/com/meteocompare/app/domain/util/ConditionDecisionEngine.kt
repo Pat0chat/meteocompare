@@ -18,6 +18,8 @@ import kotlin.math.min
  * confidence: ensemble members can share biases and numeric model lineage.
  * Never convert a lack of observations into a seemingly precise weather icon.
  */
+/** Occurrence is independent of the ability to identify a precipitation phase. */
+enum class PrecipitationEvidence { DRY, WET, UNCERTAIN, UNKNOWN }
 enum class ConditionStatus { RELIABLE, ESTIMATED, INCOMPLETE, AMBIGUOUS, UNAVAILABLE }
 enum class ConditionOrigin { HOURLY_WMO, SAME_MODEL_VARIABLES, HOURLY_DOMINANT, DAILY_WMO_MAXIMUM, MODEL_CONSENSUS, NONE }
 enum class ConditionReason {
@@ -25,11 +27,11 @@ enum class ConditionReason {
     PRECEDING_HOUR_PRECIPITATION, UPCOMING_HOUR_PRECIPITATION, PRECIPITATION_PHASE_UNCERTAIN,
     PARTIAL_PERIOD, IRREVERSIBLE_MAJORITY, REPRESENTATIVE_SAMPLES,
     NO_DOMINANT_CONDITION, MISSING_SOLAR_WINDOW, MISSING_FOLLOWING_SUNRISE,
-    MODEL_DISAGREEMENT, DAILY_WMO_IS_MAXIMUM
+    MODEL_DISAGREEMENT, DAILY_WMO_IS_MAXIMUM, WMO_PRECIPITATION_DISAGREEMENT, POSSIBLE_PRECIPITATION, POSSIBLE_FOG
 }
 /** Temporal meaning of the evidence, not merely a one-hour display slot.
- * HOURLY: WMO / cloud conditions at the timestamp H (instantaneous).
- * HOURLY_PRECEDING: precipitation accumulation/probability over [H-1h, H).
+ * HOURLY: upcoming display slot or instantaneous sky/fog at H.
+ * HOURLY_PRECEDING: wet WMO / precipitation over [H-1h, H).
  * HOURLY_MIXED: a multi-model vote uses both instantaneous and preceding-hour data.
  * PERIOD: daily or solar aggregation over [start, endExclusive), including DST.
  */
@@ -57,7 +59,14 @@ data class ConditionDecision(
     val reasons: Set<ConditionReason> = emptySet(),
     /** Most severe *represented* hourly phenomenon; never substitutes the dominant icon. */
     val notablePhenomenon: WeatherCondition? = null,
-    val timeWindow: ConditionTimeWindow? = null
+    val timeWindow: ConditionTimeWindow? = null,
+    val precipitationEvidence: PrecipitationEvidence = when {
+        ConditionReason.PRECIPITATION_PHASE_UNCERTAIN in reasons && condition == null -> PrecipitationEvidence.WET
+        ConditionReason.WMO_PRECIPITATION_DISAGREEMENT in reasons -> PrecipitationEvidence.UNCERTAIN
+        condition == null -> PrecipitationEvidence.UNKNOWN
+        condition.isSky || condition == WeatherCondition.FOG -> PrecipitationEvidence.DRY
+        else -> PrecipitationEvidence.WET
+    }
 ) {
     init {
         require(coverage.isFinite() && coverage in 0.0..1.0)
@@ -83,7 +92,8 @@ internal object ConditionDecisionEngine {
         // Preserve the original timestamp rather than truncating away 30 minutes.
         val start = hourly.timestamps[index]
         val decision = classifyHour(hourly, index)
-        val precipitationEvidence = ConditionReason.PRECEDING_HOUR_PRECIPITATION in decision.reasons
+        val precipitationEvidence = ConditionReason.PRECEDING_HOUR_PRECIPITATION in decision.reasons ||
+            (decision.origin == ConditionOrigin.HOURLY_WMO && decision.condition?.isWet() == true)
         return decision.copy(timeWindow = if (precipitationEvidence) {
             ConditionTimeWindow(start.minusSeconds(HOUR_SECONDS), start,
                 kind = ConditionWindowKind.HOURLY_PRECEDING)
@@ -96,23 +106,22 @@ internal object ConditionDecisionEngine {
     }
 
     /**
-     * Condition for the slot [H,H+1h), as used by Home, timelines and widgets.
-     * Native WMO / cloud / temperature at H are kept unchanged. In the absence
-     * of native WMO, the rain fallback reads the accumulation ending at H+1.
-     * This intentionally differs from [hourly], whose rainfall evidence is
-     * attributed to the historic interval [H-1h,H).
+     * [H,H+1h): Open-Meteo documents wet WMO at H+1 as preceding-hour
+     * precipitation; sky/fog codes at H are instantaneous. Do not shift sky
+     * codes or carry yesterday's rain into the next interval.
      */
     fun upcomingHour(hourly: HourlyForecast, index: Int): ConditionDecision {
         if (index !in hourly.timestamps.indices) return missing()
         val start = hourly.timestamps[index]
         val nextIndex = HourlySampling.nextHourIndex(hourly, index)
-        return classifyHour(
-            hourly, index, nextIndex,
-            ConditionReason.UPCOMING_HOUR_PRECIPITATION
-        ).copy(timeWindow = ConditionTimeWindow(
-            start, start.plusSeconds(HOUR_SECONDS), kind = ConditionWindowKind.HOURLY
-        ))
+        return classifyHour(hourly, index, nextIndex, ConditionReason.UPCOMING_HOUR_PRECIPITATION)
+            .copy(timeWindow = ConditionTimeWindow(start, start.plusSeconds(HOUR_SECONDS), kind = ConditionWindowKind.HOURLY))
     }
+
+    private fun WeatherCondition.isWet(): Boolean = !isSky && this != WeatherCondition.FOG && this != WeatherCondition.UNKNOWN
+    private fun nativeAt(hourly: HourlyForecast, index: Int?): WeatherCondition? =
+        index?.let { WeatherCondition.fromWmoCode(hourly.weatherCode.getOrNull(it)) }
+            ?.takeUnless { it == WeatherCondition.UNKNOWN }
 
     private fun classifyHour(
         hourly: HourlyForecast,
@@ -120,31 +129,54 @@ internal object ConditionDecisionEngine {
         precipitationIndex: Int? = index,
         precipitationReason: ConditionReason = ConditionReason.PRECEDING_HOUR_PRECIPITATION
     ): ConditionDecision {
+        val upcoming = precipitationReason == ConditionReason.UPCOMING_HOUR_PRECIPITATION
         val code = hourly.weatherCode.getOrNull(index)
-        val native = WeatherCondition.fromWmoCode(code)?.takeUnless { it == WeatherCondition.UNKNOWN }
+        val atStart = nativeAt(hourly, index)
+        val atEnd = if (upcoming) nativeAt(hourly, precipitationIndex) else null
+        val precipitation = precipitationIndex?.let { hourly.precipitation.getOrNull(it) }
+        val validPrecipitation = precipitation?.takeIf { it.isFinite() && it in 0.0..1000.0 }
+        val occurrenceProbability = precipitationIndex?.let { hourly.precipitationProbability.getOrNull(it) }?.takeIf { it in 0..100 }
+        // Wet code at end is authoritative for the slot. If absent, a dry
+        // start code is usable unless same-model slot rainfall clearly disagrees.
+        val wetEvidence = validPrecipitation != null && validPrecipitation > 0.1 &&
+            (occurrenceProbability == null || occurrenceProbability >= 50)
+        val native = if (!upcoming) atStart else when {
+            atEnd?.isWet() == true -> atEnd
+            atStart?.isWet() == false && !wetEvidence -> atStart
+            else -> null
+        }
         if (native != null) {
-            // Only an overcast native code can be refined to veiled sky.
-            val veil = if (native == WeatherCondition.OVERCAST) {
-                val next = hourly.indexOfTimestamp(hourly.timestamps[index].plusSeconds(HOUR_SECONDS))
-                SolarSkyInterpretation.isVeiledSky(
-                    hourly.effectiveCloudCover(index), hourly.cloudCoverLow.getOrNull(index), hourly.cloudCoverMid.getOrNull(index),
-                    hourly.cloudCoverHigh.getOrNull(index), hourly.sunshineDuration.getOrNull(next),
-                    hourly.directNormalIrradiance.getOrNull(next)
-                )
+            val cloud = hourly.effectiveCloudCover(index)
+            val veil = if (native == WeatherCondition.OVERCAST || native == WeatherCondition.PARTLY_CLOUDY) {
+                val next = if (upcoming) precipitationIndex else HourlySampling.nextHourIndex(hourly, index)
+                SolarSkyInterpretation.isVeiledSky(cloud, hourly.cloudCoverLow.getOrNull(index),
+                    hourly.cloudCoverMid.getOrNull(index), hourly.cloudCoverHigh.getOrNull(index),
+                    next?.let { hourly.sunshineDuration.getOrNull(it) }, next?.let { hourly.directNormalIrradiance.getOrNull(it) })
             } else false
-            return ConditionDecision(
-                if (veil) WeatherCondition.VEILED else native,
-                ConditionStatus.RELIABLE, ConditionOrigin.HOURLY_WMO, coverage = 1.0
-            )
+            val wetConflict = native.isWet() && validPrecipitation == 0.0 &&
+                occurrenceProbability != null && occurrenceProbability <= 10
+            val possibleWet = upcoming && !native.isWet() && validPrecipitation != null && validPrecipitation > 0.0
+            val resolved = SolarSkyInterpretation.refine(native, veil) ?: native
+            val alternatives = when {
+                wetConflict -> listOfNotNull(cloud?.let { WeatherCondition.fromCloudCover(it.toDouble()) })
+                possibleWet -> if (hourly.temperature2m.getOrNull(index)?.let { it.isFinite() && it > 2.0 } == true)
+                    listOf(WeatherCondition.RAIN) else listOf(WeatherCondition.RAIN, WeatherCondition.SNOW)
+                else -> emptyList()
+            }
+            return ConditionDecision(resolved,
+                if (wetConflict || veil) ConditionStatus.ESTIMATED else ConditionStatus.RELIABLE,
+                ConditionOrigin.HOURLY_WMO, coverage = 1.0, alternatives = alternatives,
+                reasons = when {
+                    wetConflict -> setOf(ConditionReason.WMO_PRECIPITATION_DISAGREEMENT)
+                    possibleWet -> setOf(ConditionReason.POSSIBLE_PRECIPITATION)
+                    else -> emptySet()
+                })
         }
         val reasons = mutableSetOf<ConditionReason>()
-        if (code != null) reasons += ConditionReason.INVALID_WMO
-        val precipitation = precipitationIndex?.let { hourly.precipitation.getOrNull(it) }
+        if (code != null && atStart == null) reasons += ConditionReason.INVALID_WMO
         if (precipitation != null && (!precipitation.isFinite() || precipitation < 0.0 || precipitation > 1000.0)) {
             reasons += ConditionReason.INVALID_PHYSICAL_VALUE
         }
-        val validPrecipitation = precipitation?.takeIf { it.isFinite() && it in 0.0..1000.0 }
-        val occurrenceProbability = precipitationIndex?.let { hourly.precipitationProbability.getOrNull(it) }?.takeIf { it in 0..100 }
         // An amount exceeding 0.1 mm can represent one possible scenario, not
         // necessarily the dominant outcome when a native P(rain) is below 50%.
         // In that case skip the derived wet icon and use independent sky evidence
@@ -155,11 +187,8 @@ internal object ConditionDecisionEngine {
             // For warm air, a liquid classification is an explicitly marked estimate.
             // At/below +2C return an ambiguous result rather than falsely asserting snow.
             val temperature = hourly.temperature2m.getOrNull(index)?.takeIf(Double::isFinite)
-            val estimatedLiquid = when {
-                validPrecipitation >= 5.0 -> WeatherCondition.RAIN
-                validPrecipitation >= 1.0 -> WeatherCondition.RAIN_SHOWERS
-                else -> WeatherCondition.DRIZZLE
-            }
+            // Amount alone cannot distinguish drizzle, stratiform rain and showers.
+            val estimatedLiquid = WeatherCondition.RAIN
             reasons += precipitationReason
             if (temperature == null || temperature <= 2.0) {
                 return ConditionDecision(null, ConditionStatus.AMBIGUOUS,
@@ -170,6 +199,15 @@ internal object ConditionDecisionEngine {
             return ConditionDecision(estimatedLiquid, ConditionStatus.ESTIMATED,
                 ConditionOrigin.SAME_MODEL_VARIABLES, coverage = 1.0, reasons = reasons)
         }
+
+        val possibleWet = validPrecipitation != null && validPrecipitation > 0.0 &&
+            (validPrecipitation <= 0.1 || !wetScenarioIsDominant)
+        val possibleAlternatives = if (possibleWet) {
+            val temperature = hourly.temperature2m.getOrNull(index)?.takeIf(Double::isFinite)
+            if (temperature != null && temperature > 2.0) listOf(WeatherCondition.RAIN)
+            else listOf(WeatherCondition.RAIN, WeatherCondition.SNOW)
+        } else emptyList()
+        if (possibleWet) reasons += ConditionReason.POSSIBLE_PRECIPITATION
 
         // The total is authoritative; if absent, all 3 layers are needed for the
         // legacy estimate. With fewer layers, infer a sky *class* only if every
@@ -188,18 +226,42 @@ internal object ConditionDecisionEngine {
                     .takeIf { it == WeatherCondition.fromCloudCover(upper.toDouble()) }
             } else null
         }
-        if (sky != null) {
+        val slotSky = sky ?: atEnd?.takeUnless { it.isWet() }
+        if (slotSky != null) {
             val next = hourly.indexOfTimestamp(hourly.timestamps[index].plusSeconds(HOUR_SECONDS))
             val veiled = SolarSkyInterpretation.isVeiledSky(
                 cloud, hourly.cloudCoverLow.getOrNull(index), hourly.cloudCoverMid.getOrNull(index),
                 hourly.cloudCoverHigh.getOrNull(index), hourly.sunshineDuration.getOrNull(next),
                 hourly.directNormalIrradiance.getOrNull(next)
             )
-            return ConditionDecision(SolarSkyInterpretation.refine(sky, veiled),
+            val fog = possibleFog(hourly, index)
+            return ConditionDecision(SolarSkyInterpretation.refine(slotSky, veiled),
                 ConditionStatus.ESTIMATED, ConditionOrigin.SAME_MODEL_VARIABLES,
-                coverage = 1.0, reasons = reasons)
+                coverage = 1.0, reasons = reasons + if (fog) setOf(ConditionReason.POSSIBLE_FOG) else emptySet(),
+                alternatives = possibleAlternatives + if (fog) listOf(WeatherCondition.FOG) else emptyList())
         }
+        val fog = possibleFog(hourly, index)
+        if (possibleWet || fog) return ConditionDecision(null, ConditionStatus.AMBIGUOUS,
+            ConditionOrigin.SAME_MODEL_VARIABLES, coverage = 1.0,
+            alternatives = possibleAlternatives + if (fog) listOf(WeatherCondition.FOG) else emptyList(),
+            reasons = reasons + if (fog) setOf(ConditionReason.POSSIBLE_FOG) else emptySet(),
+            precipitationEvidence = if (possibleWet) PrecipitationEvidence.UNCERTAIN else PrecipitationEvidence.UNKNOWN)
         return missing(reasons + ConditionReason.MISSING_DATA)
+    }
+
+    /** Saturation + weak wind + persistence supports possible fog, not visibility <1 km. */
+    private fun possibleFog(hourly: HourlyForecast, index: Int): Boolean {
+        fun saturated(i: Int): Boolean {
+            val t = hourly.temperature2m.getOrNull(i) ?: return false
+            val dew = hourly.dewPoint2m.getOrNull(i) ?: return false
+            val rh = hourly.relativeHumidity2m.getOrNull(i) ?: return false
+            val wind = hourly.windSpeed10m.getOrNull(i) ?: return false
+            return t.isFinite() && dew.isFinite() && t - dew in -0.2..1.0 && rh in 95..100 && wind in 0.0..12.0
+        }
+        if (!saturated(index)) return false
+        val time = hourly.timestamps[index]
+        return saturated(hourly.indexOfTimestamp(time.minusSeconds(HOUR_SECONDS))) ||
+            saturated(hourly.indexOfTimestamp(time.plusSeconds(HOUR_SECONDS)))
     }
 
     fun period(
@@ -254,34 +316,53 @@ internal object ConditionDecisionEngine {
     ): ConditionDecision {
         val duration = Duration.between(start, end).seconds
         if (duration <= 0) return missing()
-        // WMO describes the instant H (projected into [H,H+1h) to determine
-        // a period's dominant weather); precipitation-derived weather instead
-        // describes the preceding accumulation interval [H-1h,H).
-        // Never truncate UTC instants: half-hour zones have :30 UTC anchors.
-        // On overlapping evidence, native WMO wins and time is counted ONCE.
+        // Wet WMO/accumulation at H describes [H-1h,H); dry sky/fog is
+        // instantaneous at H. For period totals use aligned upcoming slots.
         val byInstant = linkedMapOf<Instant, ConditionDecision>()
         // Only timestamps within one hour of the period can contribute either
         // kind of evidence. Keep the exact overlap check and original row order.
         val firstCandidate = start.coerceAtLeast(Instant.MIN.plusSeconds(HOUR_SECONDS)).minusSeconds(HOUR_SECONDS)
         val lastCandidate = end.coerceAtMost(Instant.MAX.minusSeconds(HOUR_SECONDS)).plusSeconds(HOUR_SECONDS)
-        series.hourly.forEachTimestampInRange(firstCandidate, lastCandidate, includeEnd = true) { index, timestamp ->
-            val decision = hourlyDecision?.invoke(index) ?: hourly(series.hourly, index)
-            val window = decision.timeWindow ?: return@forEachTimestampInRange
-            if (!window.endExclusive.isAfter(start) || !window.start.isBefore(end)) return@forEachTimestampInRange
-            val previous = byInstant[timestamp]
-            if (previous == null ||
-                (previous.origin != ConditionOrigin.HOURLY_WMO && decision.origin == ConditionOrigin.HOURLY_WMO) ||
-                (previous.condition == null && decision.condition != null)
-            ) byInstant[timestamp] = decision
+        fun priority(decision: ConditionDecision): Int = when {
+            decision.precipitationEvidence == PrecipitationEvidence.WET && decision.condition == null -> 3
+            decision.condition == null -> 0
+            decision.origin == ConditionOrigin.HOURLY_WMO && decision.condition.isWet() -> 4
+            decision.origin == ConditionOrigin.HOURLY_WMO -> 3
+            else -> 2
         }
-        val evidence = byInstant.values.filter { it.condition != null && it.timeWindow != null }
+        fun offer(decision: ConditionDecision) {
+            val window = decision.timeWindow ?: return
+            if (!window.endExclusive.isAfter(start) || !window.start.isBefore(end)) return
+            val previous = byInstant[window.start]
+            if (previous == null || priority(decision) > priority(previous)) byInstant[window.start] = decision
+        }
+        val hourly = series.hourly
+        hourly.forEachTimestampInRange(firstCandidate, lastCandidate, includeEnd = true) { index, timestamp ->
+            offer(hourlyDecision?.invoke(index) ?: upcomingHour(hourly, index))
+            // A sparse cache can still contain wet evidence at the END of a slot
+            // even when its start row is missing. Also retain native duplicate rows.
+            if ((nativeAt(hourly, index)?.isWet() == true ||
+                    hourly.precipitation.getOrNull(index)?.let { it.isFinite() && it > 0.1 } == true) &&
+                (hourly.indexOfTimestamp(timestamp.minusSeconds(HOUR_SECONDS)) < 0 ||
+                    hourly.indexOfTimestamp(timestamp) != index)) {
+                val raw = hourly(hourly, index)
+                if (raw.timeWindow?.kind == ConditionWindowKind.HOURLY_PRECEDING) offer(raw)
+            }
+        }
+        val evidence = byInstant.values.filter { (it.condition != null || it.precipitationEvidence == PrecipitationEvidence.WET || it.precipitationEvidence == PrecipitationEvidence.UNCERTAIN) && it.timeWindow != null }
         val boundaries = (listOf(start, end) + evidence.flatMap { decision ->
             val window = requireNotNull(decision.timeWindow)
             listOf(maxOf(start, window.start), minOf(end, window.endExclusive))
         }).filter { !it.isBefore(start) && !it.isAfter(end) }.distinct().sorted()
         val counts = mutableMapOf<WeatherCondition, Long>()
+        val reliableNativeCounts = mutableMapOf<WeatherCondition, Long>()
         val coveredRanges = mutableListOf<Pair<Instant, Instant>>()
         var hasDerived = false
+        val minority = linkedSetOf<WeatherCondition>()
+        var hasUncertain = false
+        var unknownPhaseSeconds = 0L
+        var uncertainOccurrenceSeconds = 0L
+        val hourlyReasons = mutableSetOf<ConditionReason>()
         boundaries.zipWithNext().forEach { (sliceStart, sliceEnd) ->
             val seconds = Duration.between(sliceStart, sliceEnd).seconds
             if (seconds <= 0L) return@forEach
@@ -291,27 +372,44 @@ internal object ConditionDecisionEngine {
             }.maxWithOrNull(compareBy<ConditionDecision> {
                 if (it.origin == ConditionOrigin.HOURLY_WMO) 2 else 1
             }.thenBy { if (it.status == ConditionStatus.RELIABLE) 1 else 0 }) ?: return@forEach
-            val condition = requireNotNull(selected.condition)
-            counts[condition] = (counts[condition] ?: 0L) + seconds
+            val condition = selected.condition
+            if (selected.precipitationEvidence == PrecipitationEvidence.UNCERTAIN) {
+                uncertainOccurrenceSeconds += seconds
+                condition?.let { minority += it }
+            } else if (condition == null) unknownPhaseSeconds += seconds else {
+                counts[condition] = (counts[condition] ?: 0L) + seconds
+                if (selected.origin == ConditionOrigin.HOURLY_WMO && selected.status == ConditionStatus.RELIABLE) {
+                    reliableNativeCounts[condition] = (reliableNativeCounts[condition] ?: 0L) + seconds
+                }
+            }
+            selected.reasons.forEach { reason ->
+                if (reason == ConditionReason.PRECIPITATION_PHASE_UNCERTAIN ||
+                    reason == ConditionReason.WMO_PRECIPITATION_DISAGREEMENT || reason == ConditionReason.POSSIBLE_FOG ||
+                    reason == ConditionReason.POSSIBLE_PRECIPITATION) hourlyReasons += reason
+            }
             coveredRanges += sliceStart to sliceEnd
             if (selected.origin != ConditionOrigin.HOURLY_WMO) hasDerived = true
+            if (selected.status != ConditionStatus.RELIABLE) hasUncertain = true
+            minority += selected.alternatives
         }
-        val covered = counts.values.sum().coerceAtMost(duration)
+        val covered = (counts.values.sum() + unknownPhaseSeconds + uncertainOccurrenceSeconds).coerceAtMost(duration)
         val coverage = covered.toDouble() / duration
-        val risk = counts.keys.maxByOrNull { it.severityRank }
-        val reasons = mutableSetOf<ConditionReason>()
+        val risk = counts.keys.filter { !it.isSky }.maxByOrNull { it.severityRank }
+        val reasons = hourlyReasons
         if (covered < duration) reasons += ConditionReason.PARTIAL_PERIOD
         val origin = if (hasDerived) ConditionOrigin.SAME_MODEL_VARIABLES else ConditionOrigin.HOURLY_DOMINANT
         // A leaf that occupies >half the complete period wins regardless of *any*
         // unknown hours, gaps or contradictory daily maximum.
         val certain = counts.entries.firstOrNull { it.value.toDouble() > duration / 2.0 + EPS }?.key
+        val nativeMajority = certain != null && (reliableNativeCounts[certain] ?: 0L) > duration / 2.0
         if (certain != null) return ConditionDecision(certain,
             when {
                 covered < duration -> ConditionStatus.INCOMPLETE
-                hasDerived -> ConditionStatus.ESTIMATED
+                !nativeMajority && (hasDerived || hasUncertain) -> ConditionStatus.ESTIMATED
                 else -> ConditionStatus.RELIABLE
             },
-            origin, coverage, reasons = reasons + ConditionReason.IRREVERSIBLE_MAJORITY,
+            if (nativeMajority) ConditionOrigin.HOURLY_DOMINANT else origin, coverage, reasons = reasons + ConditionReason.IRREVERSIBLE_MAJORITY,
+            alternatives = (counts.keys + minority).filter { it != certain },
             notablePhenomenon = risk)
 
         // Slices are already visited in ascending boundary order.
@@ -324,39 +422,60 @@ internal object ConditionDecisionEngine {
             ranges.lastOrNull()?.second?.let { Duration.between(it, end).seconds <= 7200L } == true
         val representative = coverage >= MIN_COVERAGE && edgesRepresented && maxGapSeconds <= 10800L
         if (representative) {
-            // Same hierarchical logic as other views. Repeat per integral hour only;
-            // for fractional sunrise/sunset the weighted root majority is validated
-            // separately, so a 5-minute edge never outweighs 55 minutes.
+            // Use exact physical seconds at every level of the hierarchy.
             val drySeconds = counts.filterKeys { it.isSky || it == WeatherCondition.FOG }.values.sum()
-            val wetSeconds = covered - drySeconds
+            val wetSeconds = covered - drySeconds - uncertainOccurrenceSeconds
+            if (uncertainOccurrenceSeconds > 0L && kotlin.math.abs(wetSeconds-drySeconds) <= uncertainOccurrenceSeconds) {
+                return ConditionDecision(null, ConditionStatus.AMBIGUOUS, origin, coverage,
+                    alternatives = (counts.keys + minority).toList(), reasons = reasons + ConditionReason.NO_DOMINANT_CONDITION,
+                    notablePhenomenon = risk, precipitationEvidence = PrecipitationEvidence.UNCERTAIN)
+            }
+            if (unknownPhaseSeconds > 0L && wetSeconds >= drySeconds) {
+                val knownWet = counts.entries.firstOrNull { (condition, seconds) ->
+                    condition.isWet() && seconds > (wetSeconds + uncertainOccurrenceSeconds) / 2.0
+                }?.key?.takeIf { wetSeconds > drySeconds }
+                return ConditionDecision(knownWet, if (knownWet == null) ConditionStatus.AMBIGUOUS
+                    else if (covered < duration) ConditionStatus.INCOMPLETE else ConditionStatus.ESTIMATED,
+                    origin, coverage, alternatives = (counts.keys + minority).filter { it != knownWet },
+                    reasons = reasons + if (knownWet == null) ConditionReason.NO_DOMINANT_CONDITION else ConditionReason.REPRESENTATIVE_SAMPLES,
+                    notablePhenomenon = risk,
+                    precipitationEvidence = if (wetSeconds > drySeconds) PrecipitationEvidence.WET else PrecipitationEvidence.UNCERTAIN)
+            }
             if (kotlin.math.abs(drySeconds - wetSeconds) > 0L) {
-                val weighted = counts.flatMap { (condition, seconds) ->
-                    List(max(1, (seconds / 900L).toInt())) { condition }
-                }
-                val proposed = WeatherConditionConsensus.resolveUnweighted(weighted)
+                val proposed = WeatherConditionConsensus.resolveDurations(counts)
                 if (proposed != null) return ConditionDecision(proposed,
                     when {
                         covered < duration -> ConditionStatus.INCOMPLETE
-                        hasDerived -> ConditionStatus.ESTIMATED
+                        hasDerived || hasUncertain -> ConditionStatus.ESTIMATED
                         else -> ConditionStatus.RELIABLE
                     },
                     origin, coverage, reasons = reasons + ConditionReason.REPRESENTATIVE_SAMPLES,
+                    alternatives = (counts.keys + minority).filter { it != proposed },
                     notablePhenomenon = risk)
             }
             return ConditionDecision(null, ConditionStatus.AMBIGUOUS, origin, coverage,
-                alternatives = counts.entries.sortedByDescending { it.value }.map { it.key }.take(3),
+                alternatives = (counts.entries.sortedByDescending { it.value }.map { it.key } + minority).distinct().take(3),
                 reasons = reasons + ConditionReason.NO_DOMINANT_CONDITION,
-                notablePhenomenon = risk)
+                notablePhenomenon = risk,
+                precipitationEvidence = when {
+                    wetSeconds > drySeconds -> PrecipitationEvidence.WET
+                    drySeconds > wetSeconds -> PrecipitationEvidence.DRY
+                    else -> PrecipitationEvidence.UNCERTAIN
+                })
         }
         // A dry/wet family may already dominate, but no sub-type is proven.
         // Never replace this by a *daily severe maximum* of the opposite family.
         val drySeconds = counts.filterKeys { it.isSky || it == WeatherCondition.FOG }.values.sum()
-        val wetSeconds = covered - drySeconds
+        val wetSeconds = covered - drySeconds - uncertainOccurrenceSeconds
         if (max(drySeconds, wetSeconds).toDouble() > duration / 2.0 + EPS) {
             return ConditionDecision(null, ConditionStatus.INCOMPLETE, origin, coverage,
-                alternatives = counts.entries.sortedByDescending { it.value }.map { it.key }.take(3),
-                reasons = reasons + ConditionReason.NO_DOMINANT_CONDITION, notablePhenomenon = risk)
+                alternatives = (counts.entries.sortedByDescending { it.value }.map { it.key } + minority).distinct().take(3),
+                reasons = reasons + ConditionReason.NO_DOMINANT_CONDITION, notablePhenomenon = risk,
+                precipitationEvidence = if (wetSeconds > drySeconds) PrecipitationEvidence.WET else PrecipitationEvidence.DRY)
         }
+        if (unknownPhaseSeconds > 0L || uncertainOccurrenceSeconds > 0L) return ConditionDecision(null, ConditionStatus.INCOMPLETE, origin, coverage,
+            alternatives = (counts.keys + minority).toList(), reasons = reasons + ConditionReason.PARTIAL_PERIOD,
+            notablePhenomenon = risk, precipitationEvidence = PrecipitationEvidence.UNKNOWN)
         val fallback = if (allowDailyMaximum) WeatherCondition.fromWmoCode(
             dailyIndex.takeIf { it >= 0 }?.let { series.daily.weatherCode.getOrNull(it) }
         )?.takeUnless { it == WeatherCondition.UNKNOWN } else null

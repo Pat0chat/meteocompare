@@ -3,7 +3,6 @@ package com.meteocompare.app.domain.usecase
 import com.meteocompare.app.core.util.resolveZoneOrUtc
 import com.meteocompare.app.core.util.meanWindDirection
 import com.meteocompare.app.domain.util.dailyAtmosphericMetrics
-import com.meteocompare.app.domain.util.dailyCloudCoverMean
 import com.meteocompare.app.domain.util.dailyMoisture
 import com.meteocompare.app.domain.util.forecastDailyWindDirection
 import com.meteocompare.app.domain.model.UvForecast
@@ -19,6 +18,13 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlin.math.max
+import kotlin.math.sin
+import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.PI
+import kotlin.math.acos
+import kotlin.math.pow
+import kotlin.math.ln
 import kotlin.math.roundToInt
 
 /** A common *calendar date* is evaluated in each locality’s own timezone. */
@@ -143,7 +149,11 @@ enum class SunshineSource { MODEL_DURATION, DIRECT_RADIATION, CLOUD_LAYERS, TOTA
 data class SunshineEstimate(
     val hours: Double,
     val sources: Set<SunshineSource>,
-    val extrapolated: Boolean = false
+    val extrapolated: Boolean = false,
+    /** Evidence envelope, not a calibrated prediction interval. Native input is exact only as a model forecast. */
+    val lowerHours: Double = hours,
+    val upperHours: Double = hours,
+    val familyCoverage: Double = 1.0
 )
 
 fun estimatedSunshineDetails(forecast: CityForecast, date: LocalDate): SunshineEstimate? {
@@ -161,12 +171,11 @@ fun estimatedSunshineDetails(forecast: CityForecast, date: LocalDate): SunshineE
     }
     data class DailySolarSample(
         val model: com.meteocompare.app.domain.model.WeatherModel,
-        val cloudMean: Int?,
         val estimate: SunshineEstimate?
     )
+    val geometry = SolarGeometry(forecast.city.latitude, forecast.city.longitude, date)
     val samples = forecast.seriesByModel.mapNotNull { (model, series) ->
         val day = series.daily.indexOfDate(date)
-        if (day < 0) return@mapNotNull null
         val apiRise = series.daily.sunrise.getOrNull(day)
         val apiSet = series.daily.sunset.getOrNull(day)
         val (rise, set) = if (apiRise != null && apiSet != null && apiSet > apiRise) {
@@ -174,61 +183,32 @@ fun estimatedSunshineDetails(forecast: CityForecast, date: LocalDate): SunshineE
         } else fallbackWindow ?: return@mapNotNull null
         DailySolarSample(
             model = model,
-            cloudMean = series.dailyCloudCoverMean(date, zone),
             estimate = estimateCloudAdjustedDaylightDetails(
                 rise, set, series.hourly.timestamps, series.hourly.cloudCover,
                 series.hourly.cloudCoverLow, series.hourly.cloudCoverMid,
                 series.hourly.cloudCoverHigh, series.hourly.sunshineDuration,
                 series.hourly.directNormalIrradiance,
-                orderedRandomAccess = series.hourly.orderedRandomAccess
+                orderedRandomAccess = series.hourly.orderedRandomAccess,
+                solarGeometry = geometry
             )
         )
     }
 
-    // Apply the same missing-solar safeguard to DAILY summaries. Otherwise a
-    // single partly-cloudy model could provide the entire sunny-day median
-    // while the rest predict near-total cloud cover without sunshine data.
-    if ((localityDailyCloudCoverPercent(forecast, date) ?: 0) >= 90) {
-        val cloudFamilies = samples.filter { it.cloudMean != null }
-            .map { ForecastConsensus.groupFor(it.model) }.toSet()
-        val overcastWithSun = samples.filter { item ->
-            item.cloudMean != null && item.cloudMean >= 90 && item.estimate != null
-        }
-        val solarFamilies = overcastWithSun.map { ForecastConsensus.groupFor(it.model) }.toSet()
-        if (solarFamilies.isEmpty() ||
-            (cloudFamilies.size > 1 && solarFamilies.size * 2 <= cloudFamilies.size)
-        ) return null
-        val perFamily = overcastWithSun.groupBy { ForecastConsensus.groupFor(it.model) }
-            .values.map { group ->
-                val sorted = group.mapNotNull { it.estimate?.hours }.sorted()
-                val middle = sorted.size / 2
-                if (sorted.size % 2 == 1) sorted[middle]
-                else (sorted[middle - 1] + sorted[middle]) / 2.0
-            }.sorted()
-        val middle = perFamily.size / 2
-        val hours = if (perFamily.size % 2 == 1) perFamily[middle]
-        else (perFamily[middle - 1] + perFamily[middle]) / 2.0
-        val inputs = overcastWithSun.mapNotNull { it.estimate }
-        return SunshineEstimate(hours, inputs.flatMap { it.sources }.toSet(), inputs.any { it.extrapolated })
-    }
-
-    val inputs = samples.mapNotNull { it.estimate }
-    val hours = inputs.map { it.hours }.sorted()
-    if (hours.isEmpty()) return null
-    val middle = hours.size / 2
-    val median = if (hours.size % 2 == 1) hours[middle]
-    else (hours[middle - 1] + hours[middle]) / 2.0
-    return SunshineEstimate(median, inputs.flatMap { it.sources }.toSet(), inputs.any { it.extrapolated })
+    val inputs = samples.mapNotNull { item -> item.estimate?.let { item.model to it } }
+    return familySunshineMedian(inputs, forecast.seriesByModel.keys + forecast.errors.keys)
 }
+
+/** A family is one vote, regardless of the number of related regional variants.
+ * Require a strict majority of eligible families; missing evidence is not zero.
+ */
 
 /**
  * A forecast sunshine fraction (NOT observed irradiance or measured sunshine).
  * Evidence order: Open-Meteo's forecast sunshine_duration (DNI above 120 W/m²),
  * direct-normal radiation, cloud-layer transmissivity, total cloud fraction.
  * Each successive fallback is less physically informative. Missing fields are
- * never interpreted as zero. With >=90% cloud cover only the provider's
- * sunshine_duration is used for minute counts; the hour-mean DNI and cloud
- * optical proxies cannot establish how many minutes of direct sun occurred.
+ * never interpreted as zero. Cloud and mean radiation are proxies, not observed
+ * minutes; no discontinuity based on cloud-cover percentage is applied.
  */
 internal fun estimatedSunFraction(
     totalCloud: Int?, lowCloud: Int? = null, midCloud: Int? = null,
@@ -237,47 +217,143 @@ internal fun estimatedSunFraction(
 ): Double? = sunshineFractionWithSource(totalCloud, lowCloud, midCloud, highCloud,
     sunshineSeconds, directNormalWm2)?.fraction
 
-private data class SunshineFraction(val fraction: Double, val source: SunshineSource)
+private data class SunshineFraction(val fraction: Double, val source: SunshineSource,
+    val lower: Double = fraction, val upper: Double = fraction)
+
+/** Clear-sky *prior*, not a hard physical bound. NOAA day declination/equation
+ * of time, Kasten-Young relative air mass, simple Beer-Lambert attenuation.
+ * Atmospheric optical depth 0.18 is deliberately a documented uncalibrated
+ * prior; DNI bounds remain independent of it. No network or new weather field. */
+internal class SolarGeometry(latitude: Double, private val longitude: Double, date: LocalDate) {
+    private val gamma = 2 * PI * (date.dayOfYear - 1) / 365.0
+    private val declination = 0.006918 - 0.399912*cos(gamma) + 0.070257*sin(gamma) -
+        0.006758*cos(2*gamma) + 0.000907*sin(2*gamma) - 0.002697*cos(3*gamma) + 0.00148*sin(3*gamma)
+    private val equation = 229.18*(0.000075+0.001868*cos(gamma)-0.032077*sin(gamma)-0.014615*cos(2*gamma)-0.040849*sin(2*gamma))
+    private val valid = latitude.isFinite() && latitude in -90.0..90.0 && longitude.isFinite() && longitude in -180.0..180.0
+    private val latitudeRad = Math.toRadians(latitude)
+    private val a = sin(latitudeRad)*sin(declination)
+    private val b = cos(latitudeRad)*cos(declination)
+    private val extraterrestrial = 1361.0*(1.0+0.033*cos(gamma))
+    private val cache = mutableMapOf<Long, SolarRadiationPrior?>()
+    fun prior(instant: Instant): SolarRadiationPrior? {
+        // Bounded by hourly midpoints of one day's forecast; shared across families.
+        val key = instant.epochSecond
+        if (cache.containsKey(key)) return cache[key]
+        return compute(instant).also { cache[key] = it }
+    }
+    fun clearSkyDni(instant: Instant): Double? = prior(instant)?.dni
+    private fun compute(instant: Instant): SolarRadiationPrior? {
+        if (!valid) return null
+        val minute = Math.floorMod(instant.epochSecond, 86400L)/60.0
+        val hourAngle = Math.toRadians((minute + 4*longitude + equation)/4 - 180)
+        val cosine = (a+b*cos(hourAngle)).coerceIn(-1.0,1.0)
+        val zenith = Math.toDegrees(acos(cosine))
+        if (zenith >= 90.0) return null
+        val airMass = 1.0/(cosine + 0.50572*(96.07995-zenith).pow(-1.6364))
+        return SolarRadiationPrior(extraterrestrial*exp(-0.18*airMass), airMass)
+    }
+}
+
+/** Optical-depth scenarios are deliberately broad and uncalibrated. They are
+ * only a central prior; the uncertainty envelope for cloud-only inputs stays
+ * the entire daylight interval. No inferred optical depth is treated as data. */
+internal class SolarRadiationPrior(val dni: Double, private val airMass: Double) {
+    private val cloudSupport by lazy(LazyThreadSafetyMode.NONE) {
+        val threshold = ln(dni / 120.0) / airMass
+        DoubleArray(8) { mask ->
+            // Representative low/middle/high optical depths, with a common
+            // log-uniform uncertainty factor 0.1–10. Random overlap is a prior,
+            // not a claim about actual cloud geometry or optical thickness.
+            val depth = (if (mask and 1 != 0) 8.0 else 0.0) +
+                (if (mask and 2 != 0) 4.0 else 0.0) + (if (mask and 4 != 0) 0.8 else 0.0)
+            if (mask == 0) 1.0 else if (threshold <= 0.0) 0.0
+            else (ln(threshold / (depth * 0.1)) / ln(100.0)).coerceIn(0.0,1.0)
+        }
+    }
+    fun layerFraction(total: Int?, low: Int, mid: Int, high: Int): Double? {
+        // Close to the horizon the simplified atmosphere is too uncertain;
+        // do not let it veto sunshine in an otherwise valid daylight window.
+        if (dni <= 120.0) return null
+        val l = low / 100.0; val m = mid / 100.0; val h = high / 100.0
+        val clear = (1-l)*(1-m)*(1-h)
+        var cloudySupport = 0.0
+        for (mask in 1..7) {
+            val weight = (if (mask and 1 != 0) l else 1-l) *
+                (if (mask and 2 != 0) m else 1-m) * (if (mask and 4 != 0) h else 1-h)
+            cloudySupport += weight*cloudSupport[mask]
+        }
+        val cloud = total?.takeIf { it in 0..100 }?.div(100.0) ?: (1-clear)
+        if (1-clear < 1e-12) return 1-cloud
+        // The measured/model total cover is authoritative about amount, not opacity.
+        return (1-cloud + cloud*cloudySupport/(1-clear)).coerceIn(0.0,1.0)
+    }
+}
+
+/** A family has one vote; the denominator includes failed or missing families. */
+private fun familySunshineMedian(
+    inputs: List<Pair<com.meteocompare.app.domain.model.WeatherModel, SunshineEstimate>>,
+    eligible: Collection<com.meteocompare.app.domain.model.WeatherModel>): SunshineEstimate? {
+    val groups = inputs.groupBy { ForecastConsensus.groupFor(it.first) }
+    val eligibleCount = eligible.map(ForecastConsensus::groupFor).distinct().size
+    if (groups.isEmpty() || groups.size * 2 <= eligibleCount) return null
+    val median = medianAvailable(groups.values.map { group -> medianAvailable(group.map { it.second.hours })!! }) ?: return null
+    val coverage = groups.size.toDouble()/eligibleCount
+    // Envelope of family medians reflects disagreement, not statistical confidence.
+    val lower = groups.values.minOf { group -> medianAvailable(group.map { it.second.lowerHours })!! }
+    val upper = groups.values.maxOf { group -> medianAvailable(group.map { it.second.upperHours })!! }
+    return SunshineEstimate(median, inputs.flatMap { it.second.sources }.toSet(),
+        lowerHours = minOf(lower, median), upperHours = maxOf(upper, median), familyCoverage = coverage)
+}
+
+private fun needsSolarPrior(native: Double?, dni: Double?, low: Int?, mid: Int?, high: Int?): Boolean =
+    native?.let { it.isFinite() && it in 0.0..3600.0 } != true &&
+        (dni?.let { it.isFinite() && it in 0.0..1500.0 } == true ||
+            (low != null && low in 0..100 && mid != null && mid in 0..100 && high != null && high in 0..100))
 
 private fun sunshineFractionWithSource(
     totalCloud: Int?, lowCloud: Int?, midCloud: Int?, highCloud: Int?,
-    sunshineSeconds: Double?, directNormalWm2: Double?
+    sunshineSeconds: Double?, directNormalWm2: Double?, daylightFraction: Double = 1.0,
+    solarPrior: SolarRadiationPrior? = null
 ): SunshineFraction? {
     val seconds = sunshineSeconds?.takeIf { it.isFinite() && it in 0.0..3600.0 }
     if (seconds != null) return SunshineFraction(seconds / 3600.0, SunshineSource.MODEL_DURATION)
 
-    // Neither high-cloud transmissivity nor hourly MEAN irradiance tells us
-    // how many minutes passed the direct-sunshine threshold when cloud cover
-    // is nearly total. A high DNI can still support the VEILED condition, but
-    // only sunshine_duration is a defensible source for a minute count here.
-    if (totalCloud != null && totalCloud in 90..100) return null
-
-    val dni = directNormalWm2?.takeIf { it.isFinite() && it in 0.0..1500.0 }
-    if (dni != null) {
-        // Hour-averaged DNI cannot yield the exact number of sunny seconds.
-        // This deliberately smooth proxy should not be called a WMO sunshine measurement.
-        return SunshineFraction(((dni - 120.0) / 250.0).coerceIn(0.0, 1.0), SunshineSource.DIRECT_RADIATION)
-    }
-
     val low = lowCloud?.takeIf { it in 0..100 }
     val mid = midCloud?.takeIf { it in 0..100 }
     val high = highCloud?.takeIf { it in 0..100 }
-    if (low != null && mid != null && high != null && totalCloud in 0..100) {
-        // Approximate optical attenuation: high clouds are usually more translucent
-        // than low/middle clouds, but their exact thickness is unknown to the model.
-        return SunshineFraction(((1 - 0.95 * low / 100.0) *
-            (1 - 0.80 * mid / 100.0) *
-            (1 - 0.40 * high / 100.0)).coerceIn(0.0, 1.0), SunshineSource.CLOUD_LAYERS)
+    val cloudPrior = if (low != null && mid != null && high != null) {
+        // Optical prior, not a measured duration: layer transparency is unknown.
+        val prior = solarPrior?.layerFraction(totalCloud, low, mid, high) ?:
+            (1 - 0.95 * low / 100.0) * (1 - 0.80 * mid / 100.0) * (1 - 0.40 * high / 100.0)
+        SunshineFraction(prior, SunshineSource.CLOUD_LAYERS, 0.0, 1.0)
+    } else totalCloud?.takeIf { it in 0..100 }?.let {
+        SunshineFraction((100 - it) / 100.0, SunshineSource.TOTAL_CLOUD, 0.0, 1.0)
     }
-    return totalCloud?.takeIf { it in 0..100 }?.let { SunshineFraction((100 - it) / 100.0, SunshineSource.TOTAL_CLOUD) }
+    val dni = directNormalWm2?.takeIf { it.isFinite() && it in 0.0..1500.0 }
+    if (dni != null && daylightFraction > 0.0) {
+        // Normalize the hourly mean to daylight. The mean constrains the
+        // possible duration above 120 W/m² but does not identify it uniquely.
+        val mean = dni / daylightFraction
+        if (mean <= 1500.0) {
+            val lower = ((mean - 120.0) / 1380.0).coerceIn(0.0, 1.0)
+            val upper = (mean / 120.0).coerceIn(0.0, 1.0)
+            // The same mean DNI can imply more sunshine when the sun is low.
+            // Use geometry as a soft prior only, never as a cutoff or cap on native evidence.
+            val relative = solarPrior?.dni?.takeIf { it.isFinite() && it > 120.0 }
+                ?.let { (mean / it).coerceIn(0.0, 1.0) }
+            val prior = if (relative != null) cloudPrior?.let { (it.fraction + relative)/2 } ?: relative
+                else cloudPrior?.fraction ?: (lower + upper) / 2.0
+            return SunshineFraction(prior.coerceIn(lower, upper), SunshineSource.DIRECT_RADIATION, lower, upper)
+        }
+    }
+    return cloudPrior
 }
 
 /**
  * Cover the daylight interval using one unique hourly value per physical hour.
  * Cloud at timestamp t describes [t,t+1h), but Open-Meteo sunshine_duration
  * and DNI at t+1 describe the PRECEDING hour, so we explicitly align t+1.
- * Reject <50% daylight coverage and substantial overcast hours without
- * solar evidence rather than extrapolating sunny samples across unknown sky.
+ * Require complete daylight coverage: unknown hours are not extrapolated.
  */
 fun estimateCloudAdjustedDaylight(
     sunrise: Instant,
@@ -303,7 +379,8 @@ internal fun estimateCloudAdjustedDaylightDetails(
     sunshineDuration: List<Double?> = emptyList(),
     directNormalIrradiance: List<Double?> = emptyList(),
     orderedRandomAccess: Boolean = timestamps is java.util.RandomAccess &&
-        (1 until timestamps.size).all { timestamps[it - 1] <= timestamps[it] }
+        (1 until timestamps.size).all { timestamps[it - 1] <= timestamps[it] },
+    solarGeometry: SolarGeometry? = null
 ): SunshineEstimate? {
     if (sunset <= sunrise) return null
     val daylightSeconds = (sunset.epochSecond - sunrise.epochSecond).toDouble()
@@ -332,11 +409,13 @@ internal fun estimateCloudAdjustedDaylightDetails(
     val needsNext = sunshineDuration.isNotEmpty() || directNormalIrradiance.isNotEmpty()
     val indices = if (!ordered && needsNext) timestamps.withIndex().associate { it.value to it.index } else null
     val range = if (ordered) firstAtSecond(sunrise.epochSecond - 3599) until firstAtSecond(sunset.epochSecond)
-        else timestamps.indices
+        else timestamps.indices.sortedBy { timestamps[it] }
+    var cursor = sunrise.epochSecond
     var coveredSeconds = 0.0
     var sunnySeconds = 0.0
+    var lowerSeconds = 0.0
+    var upperSeconds = 0.0
     val sources = linkedSetOf<SunshineSource>()
-    var unknownOvercastSeconds = 0.0
     val seen = if (ordered) null else hashSetOf<Instant>()
     var previous: Instant? = null
     for (i in range) {
@@ -349,31 +428,40 @@ internal fun estimateCloudAdjustedDaylightDetails(
         val overlap = max(0L, minOf(end.epochSecond, sunset.epochSecond) -
             maxOf(start.epochSecond, sunrise.epochSecond)).toDouble()
         if (overlap <= 0.0) continue
+        if (maxOf(start.epochSecond, sunrise.epochSecond) != cursor) return null
         val next = if (!needsNext) null else if (ordered) lastExact(end) else indices?.get(end)
-        val fraction = sunshineFractionWithSource(
-            cloudCover.getOrNull(i), cloudCoverLow.getOrNull(i),
-            cloudCoverMid.getOrNull(i), cloudCoverHigh.getOrNull(i),
-            next?.let { sunshineDuration.getOrNull(it) },
-            next?.let { directNormalIrradiance.getOrNull(it) }
-        )
-        if (fraction == null) {
-            if (cloudCover.getOrNull(i) in 90..100) unknownOvercastSeconds += overlap
-            continue
-        }
+        val native = next?.let { sunshineDuration.getOrNull(it) }
+        val dni = next?.let { directNormalIrradiance.getOrNull(it) }
+        val low = cloudCoverLow.getOrNull(i)
+        val mid = cloudCoverMid.getOrNull(i)
+        val high = cloudCoverHigh.getOrNull(i)
+        val geometryNeeded = needsSolarPrior(native, dni, low, mid, high)
+        val prior = if (geometryNeeded) solarGeometry?.prior(Instant.ofEpochSecond(
+            maxOf(start.epochSecond, sunrise.epochSecond) + overlap.toLong()/2)) else null
+        val fraction = sunshineFractionWithSource(cloudCover.getOrNull(i), low, mid, high,
+            native, dni, overlap / 3600.0, prior) ?: continue
+        cursor = minOf(end.epochSecond, sunset.epochSecond)
         coveredSeconds += overlap
-        sunnySeconds += overlap * fraction.fraction
+        sunnySeconds += sunshineSecondsInDaylight(fraction, overlap)
+        if (fraction.source == SunshineSource.MODEL_DURATION) {
+            val native = sunshineSecondsInDaylight(fraction, overlap)
+            lowerSeconds += native
+            upperSeconds += native
+        } else {
+            lowerSeconds += fraction.lower * overlap
+            upperSeconds += fraction.upper * overlap
+        }
         sources += fraction.source
     }
-    // Extrapolating sunny samples into hours where nearly all the sky is
-    // covered but opacity is unknown is particularly misleading. Those hours
-    // need actual solar data to justify any reported daily sunshine duration.
-    if (unknownOvercastSeconds >= daylightSeconds * 0.20) return null
-    if (coveredSeconds < daylightSeconds * 0.5) return null
-    return SunshineEstimate(
-        (daylightSeconds / 3600.0 * sunnySeconds / coveredSeconds).coerceIn(0.0, 24.0),
-        sources.toSet(), coveredSeconds < daylightSeconds
-    )
+    if (coveredSeconds != daylightSeconds) return null
+    return SunshineEstimate((sunnySeconds / 3600.0).coerceIn(0.0, daylightSeconds / 3600.0), sources,
+        lowerHours = lowerSeconds/3600.0, upperHours = upperSeconds/3600.0)
 }
+
+/** Native duration already accounts for darkness. Only a proxy is scaled. */
+private fun sunshineSecondsInDaylight(value: SunshineFraction, overlapSeconds: Double): Double =
+    if (value.source == SunshineSource.MODEL_DURATION) minOf(value.fraction * 3600.0, overlapSeconds)
+    else value.fraction * overlapSeconds
 
 /** One clock-hour segment [instant, instant + 1h), clipped to daylight. */
 fun estimateHourlySunshineHours(
@@ -386,109 +474,61 @@ fun estimateHourlySunshineHours(
     sunshineSeconds: Double? = null,
     directNormalWm2: Double? = null
 ): Double? {
-    val fraction = estimatedSunFraction(
-        cloudCoverPercent, lowCloudPercent, midCloudPercent,
-        highCloudPercent, sunshineSeconds, directNormalWm2
-    ) ?: return null
+    return hourlySunshineDetails(instant, cloudCoverPercent, solarWindow, lowCloudPercent, midCloudPercent,
+        highCloudPercent, sunshineSeconds, directNormalWm2)?.hours
+}
+
+internal fun hourlySunshineDetails(instant: Instant, cloudCoverPercent: Int?, solarWindow: ForecastSolarWindow,
+    lowCloudPercent: Int? = null, midCloudPercent: Int? = null, highCloudPercent: Int? = null,
+    sunshineSeconds: Double? = null, directNormalWm2: Double? = null, solarGeometry: SolarGeometry? = null): SunshineEstimate? {
     if (!solarWindow.isValid) return null
     val start = maxOf(instant, requireNotNull(solarWindow.sunrise))
     val end = minOf(instant.plusSeconds(3600), requireNotNull(solarWindow.sunset))
-    return (maxOf(0L, end.epochSecond - start.epochSecond) / 3600.0 * fraction)
-        .coerceIn(0.0, 1.0)
+    val overlap = maxOf(0L, end.epochSecond - start.epochSecond).toDouble()
+    if (overlap == 0.0) return SunshineEstimate(0.0, emptySet())
+    val clearSky = if (needsSolarPrior(sunshineSeconds, directNormalWm2, lowCloudPercent, midCloudPercent, highCloudPercent))
+        solarGeometry?.prior(start.plusSeconds(overlap.toLong()/2)) else null
+    val fraction = sunshineFractionWithSource(cloudCoverPercent, lowCloudPercent, midCloudPercent,
+        highCloudPercent, sunshineSeconds, directNormalWm2, overlap / 3600.0, clearSky) ?: return null
+    val hours = sunshineSecondsInDaylight(fraction, overlap) / 3600.0
+    return if (fraction.source == SunshineSource.MODEL_DURATION) SunshineEstimate(hours, setOf(fraction.source))
+        else SunshineEstimate(hours, setOf(fraction.source), lowerHours = fraction.lower * overlap/3600.0,
+            upperHours = fraction.upper * overlap/3600.0)
 }
 
-/**
- * Hourly sunshine in the *same* [instant, instant + 1h) interval as the sky
- * consensus. Open-Meteo publishes sunshine_duration at the END of that interval.
- *
- * In a mostly-overcast consensus, a median of *only available* solar values is
- * misleading: a single less-cloudy model (or an outlying model with solar data)
- * can report 44 sunny minutes while most models predict overcast and provide no
- * solar duration. Missing values are neither sunny nor zero. For an overcast
- * consensus we therefore require provider sunshine_duration from overcast
- * models in a strict majority of independent model families, or return unknown.
- * With a single model, its own explicitly supplied duration remains available.
- *
- * Outside the mostly-overcast case the existing estimate is preserved.
- */
+/** Same [H,H+1h) window for every model, with the same family vote at all cloud levels. */
 fun estimatedHourlySunshineFromModels(
     forecast: CityForecast,
     instant: Instant,
     solarWindow: ForecastSolarWindow,
     cloudCoverFallback: Int? = null
 ): Double? {
-    data class ModelHour(
-        val model: com.meteocompare.app.domain.model.WeatherModel,
-        val cloud: Int?,
-        val estimate: Double?,
-        val explicitSunshine: Double?
-    )
+    return estimatedHourlySunshineDetailsFromModels(forecast, instant, solarWindow, cloudCoverFallback)?.hours
+}
 
-    val hours = forecast.seriesByModel.mapNotNull { (model, series) ->
+fun estimatedHourlySunshineDetailsFromModels(forecast: CityForecast, instant: Instant,
+    solarWindow: ForecastSolarWindow, cloudCoverFallback: Int? = null): SunshineEstimate? {
+    if (!solarWindow.isValid) return null
+    if (instant >= solarWindow.sunset!! || instant.plusSeconds(3600) <= solarWindow.sunrise!!)
+        return SunshineEstimate(0.0, emptySet())
+    val geometry by lazy(LazyThreadSafetyMode.NONE) { SolarGeometry(forecast.city.latitude, forecast.city.longitude,
+        instant.atZone(resolveZoneOrUtc(forecast.city.timezone)).toLocalDate()) }
+    val inputs = forecast.seriesByModel.mapNotNull { (model, series) ->
         val hourly = series.hourly
         val index = hourly.indexOfTimestamp(instant)
-        if (index < 0) return@mapNotNull null
-        val nextIndex = hourly.indexOfTimestamp(instant.plusSeconds(3600))
-        val cloud = hourly.cloudCover.getOrNull(index)?.takeIf { it in 0..100 }
-        val explicitSunshine = nextIndex.takeIf { it >= 0 }
-            ?.let { hourly.sunshineDuration.getOrNull(it) }
-            ?.takeIf { it.isFinite() && it in 0.0..3600.0 }
-        val estimate = estimateHourlySunshineHours(
-            instant, cloud, solarWindow,
-            hourly.cloudCoverLow.getOrNull(index),
-            hourly.cloudCoverMid.getOrNull(index),
-            hourly.cloudCoverHigh.getOrNull(index),
-            explicitSunshine,
-            nextIndex.takeIf { it >= 0 }
-                ?.let { hourly.directNormalIrradiance.getOrNull(it) }
-        )
-        ModelHour(model, cloud, estimate, explicitSunshine)
+        val next = hourly.indexOfTimestamp(instant.plusSeconds(3600))
+        val native = hourly.sunshineDuration.getOrNull(next)
+        val dni = hourly.directNormalIrradiance.getOrNull(next)
+        if (index < 0 && native == null && dni == null) return@mapNotNull null
+        val low = hourly.cloudCoverLow.getOrNull(index)
+        val mid = hourly.cloudCoverMid.getOrNull(index)
+        val high = hourly.cloudCoverHigh.getOrNull(index)
+        hourlySunshineDetails(instant, hourly.cloudCover.getOrNull(index), solarWindow,
+            low, mid, high, native, dni,
+            if (needsSolarPrior(native, dni, low, mid, high)) geometry else null)?.let { model to it }
     }
-
-    // Prefer the cloud consensus already used to display the condition; when
-    // unavailable, compute the same family-balanced cloud median here.
-    val centralCloud = cloudCoverFallback?.takeIf { it in 0..100 } ?: run {
-        val entries = hours.mapNotNull { item ->
-            item.cloud?.let { ForecastConsensus.Entry(item.model, it.toDouble()) }
-        }
-        ForecastConsensus.continuous(entries, tightStdDev = 10.0, wideStdDev = 50.0)
-            .central?.roundToInt()
-    }
-
-    if (centralCloud != null && centralCloud >= 90) {
-        val cloudFamilies = hours.mapNotNull { item ->
-            item.cloud?.let { ForecastConsensus.groupFor(item.model) }
-        }.toSet()
-        val explicit = hours.filter { item ->
-            item.cloud != null && item.cloud >= 90 && item.explicitSunshine != null &&
-                item.estimate != null
-        }
-        val solarFamilies = explicit.map { ForecastConsensus.groupFor(it.model) }.toSet()
-        if (solarFamilies.isEmpty() ||
-            (cloudFamilies.size > 1 && solarFamilies.size * 2 <= cloudFamilies.size)
-        ) return null
-
-        // Related regional/global variants of one model family must not gain
-        // extra weight merely because they provide more solar fields.
-        val familyMedians = explicit.groupBy { ForecastConsensus.groupFor(it.model) }
-            .values.map { group ->
-                val values = group.mapNotNull { it.estimate }.sorted()
-                val middle = values.size / 2
-                if (values.size % 2 == 1) values[middle]
-                else (values[middle - 1] + values[middle]) / 2.0
-            }.sorted()
-        val middle = familyMedians.size / 2
-        return if (familyMedians.size % 2 == 1) familyMedians[middle]
-        else (familyMedians[middle - 1] + familyMedians[middle]) / 2.0
-    }
-
-    val estimates = hours.mapNotNull { it.estimate }.sorted()
-    if (estimates.isNotEmpty()) {
-        val middle = estimates.size / 2
-        return if (estimates.size % 2 == 1) estimates[middle]
-            else (estimates[middle - 1] + estimates[middle]) / 2.0
-    }
-    return estimateHourlySunshineHours(instant, cloudCoverFallback, solarWindow)
+    if (forecast.seriesByModel.isEmpty() && forecast.errors.isEmpty()) return hourlySunshineDetails(instant, cloudCoverFallback, solarWindow)
+    return familySunshineMedian(inputs, forecast.seriesByModel.keys + forecast.errors.keys)
 }
 
 /** Values for a single **local wall-clock hour**, not an absolute global instant.

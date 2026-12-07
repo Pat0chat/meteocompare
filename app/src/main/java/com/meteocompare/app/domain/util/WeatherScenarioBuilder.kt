@@ -2,7 +2,6 @@ package com.meteocompare.app.domain.util
 
 import com.meteocompare.app.domain.model.CityForecast
 import com.meteocompare.app.domain.model.ForecastSeries
-import com.meteocompare.app.domain.model.PrecipitationThresholds
 import com.meteocompare.app.domain.model.ForecastPhysicalLimits
 import com.meteocompare.app.domain.model.WeatherCondition
 import com.meteocompare.app.domain.model.WeatherModel
@@ -86,6 +85,7 @@ object WeatherScenarioBuilder {
                 val target = startInstant.plusSeconds(offset * 3_600L)
                 val index = series.hourly.exactIndex(target) ?: return@repeat
 
+                val decision = ConditionDecisionEngine.upcomingHour(series.hourly, index)
                 add(
                     Sample(
                         offset = offset,
@@ -95,9 +95,10 @@ object WeatherScenarioBuilder {
                         precipitation = ForecastPhysicalLimits.precipitation(
                             HourlySampling.precipitationForSlot(series.hourly, index).amountMm
                         ),
-                        // Native WMO/cloud at H; if WMO is absent, infer wet weather
-                        // only from the same future slot [H,H+1h) (rain at H+1).
-                        condition = ConditionDecisionEngine.upcomingHour(series.hourly, index).condition,
+                        // Sky/fog at H; precipitation code and amount at H+1.
+                        condition = decision.condition,
+                        occurrence = decision.precipitationEvidence,
+                        possibleWet = ConditionReason.POSSIBLE_PRECIPITATION in decision.reasons,
                         cloudCover = ForecastPhysicalLimits.percentage(series.hourly.cloudCover.getOrNull(index)),
                         gust = ForecastPhysicalLimits.gust(HourlySampling.gustForSlot(series.hourly, index))
                     )
@@ -123,33 +124,23 @@ object WeatherScenarioBuilder {
             samples.size == SCENARIO_HOUR_COUNT && precipitation.size == SCENARIO_HOUR_COUNT
         }
 
-        val wetSamples = samples.filter { sample ->
-            (sample.precipitation ?: 0.0) > PrecipitationThresholds.HOURLY_OCCURRENCE_MM || sample.condition.isWet
-        }
-
+        val wetSamples = samples.filter { it.occurrence == PrecipitationEvidence.WET }
+        val possibleWetSamples = samples.filter { it.occurrence == PrecipitationEvidence.UNCERTAIN || it.possibleWet }
+        val wetConditions = wetSamples.mapNotNull { it.condition }
         val severeKind = when {
-            samples.any { it.condition == WeatherCondition.THUNDERSTORM } -> WeatherScenarioKind.THUNDERSTORM
-            samples.any { it.condition == WeatherCondition.FREEZING_RAIN } -> WeatherScenarioKind.FREEZING_RAIN
-            samples.any { it.condition == WeatherCondition.SNOW || it.condition == WeatherCondition.SNOW_SHOWERS } ->
-                WeatherScenarioKind.SNOW
+            WeatherCondition.THUNDERSTORM in wetConditions -> WeatherScenarioKind.THUNDERSTORM
+            WeatherCondition.FREEZING_RAIN in wetConditions -> WeatherScenarioKind.FREEZING_RAIN
+            wetConditions.any { it == WeatherCondition.SNOW || it == WeatherCondition.SNOW_SHOWERS } -> WeatherScenarioKind.SNOW
             else -> null
         }
-
         val kind = severeKind ?: when {
-            wetSamples.isNotEmpty() && (
-                (totalPrecip ?: 0.0) >= 2.0 ||
-                    wetSamples.size >= 3 ||
-                    samples.any { it.condition == WeatherCondition.RAIN }
-                ) -> WeatherScenarioKind.RAIN
-            wetSamples.isNotEmpty() -> WeatherScenarioKind.SHOWERS
+            wetSamples.any { it.condition == null } -> WeatherScenarioKind.PRECIPITATION_UNCERTAIN
+            wetSamples.isNotEmpty() && wetConditions.all { it == WeatherCondition.RAIN_SHOWERS } -> WeatherScenarioKind.SHOWERS
+            wetSamples.isNotEmpty() -> WeatherScenarioKind.RAIN
+            possibleWetSamples.isNotEmpty() -> WeatherScenarioKind.PRECIPITATION_UNCERTAIN
             else -> drySkyKind(samples, clouds)
         }
-
-        val timing = if (wetSamples.isEmpty()) {
-            WeatherScenarioTiming.NONE
-        } else {
-            rainTiming(wetSamples.map { it.offset })
-        }
+        val timing = rainTiming((wetSamples + possibleWetSamples).map { it.offset }.distinct())
 
         return ModelScenario(
             model = model,
@@ -171,7 +162,9 @@ object WeatherScenarioBuilder {
                     wet = when {
                         sample == null -> null
                         sample in wetSamples -> true
-                        sample.precipitation != null -> false
+                        sample in possibleWetSamples -> null
+                        sample.occurrence == PrecipitationEvidence.DRY && sample.precipitation != null -> false
+                        sample.precipitation == 0.0 -> false
                         else -> null
                     }
                 )
@@ -184,7 +177,7 @@ object WeatherScenarioBuilder {
         if (cloudMedian != null) {
             val supported = samples.count { it.condition != null }
             // Do not flatten a genuinely luminous high veil into opaque OVERCAST.
-            if (cloudMedian >= 90 && supported > 0 &&
+            if (supported > 0 &&
                 samples.count { it.condition == WeatherCondition.VEILED } > supported / 2
             ) return WeatherScenarioKind.VEILED
             return when {
@@ -285,21 +278,11 @@ object WeatherScenarioBuilder {
         val temperature: Double?,
         val precipitation: Double?,
         val condition: WeatherCondition?,
+        val occurrence: PrecipitationEvidence,
+        val possibleWet: Boolean,
         val cloudCover: Int?,
         val gust: Double?
     )
-
-    private val WeatherCondition?.isWet: Boolean
-        get() = when (this) {
-            WeatherCondition.DRIZZLE,
-            WeatherCondition.RAIN,
-            WeatherCondition.FREEZING_RAIN,
-            WeatherCondition.SNOW,
-            WeatherCondition.RAIN_SHOWERS,
-            WeatherCondition.SNOW_SHOWERS,
-            WeatherCondition.THUNDERSTORM -> true
-            else -> false
-        }
 
     private val WeatherScenarioKind.importance: Int
         get() = when (this) {
@@ -308,6 +291,7 @@ object WeatherScenarioBuilder {
             WeatherScenarioKind.SNOW -> 6
             WeatherScenarioKind.RAIN -> 5
             WeatherScenarioKind.SHOWERS -> 4
+            WeatherScenarioKind.PRECIPITATION_UNCERTAIN -> 4
             WeatherScenarioKind.OVERCAST -> 3
             WeatherScenarioKind.VEILED -> 2
             WeatherScenarioKind.VARIABLE_SKY -> 2

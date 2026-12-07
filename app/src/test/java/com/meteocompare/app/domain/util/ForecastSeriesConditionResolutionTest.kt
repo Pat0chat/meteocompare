@@ -717,9 +717,9 @@ class ForecastSeriesConditionResolutionTest {
             hourlyCloud = List(24) { 50 }
         )
         val resolved = forecast.resolveDailyCondition(date, zone)
-        // 14 h sèches contre 10 h humides : ni pluie ni orage ne domine.
+        // Les codes humides sont alignés à la fin du créneau; le dernier ciel est dérivé : ni pluie ni orage ne domine.
         assertEquals(true, resolved?.condition?.isSky)
-        assertEquals(DailyConditionProvenance.HOURLY_WMO, resolved?.provenance)
+        assertEquals(DailyConditionProvenance.DERIVED_VARIABLES, resolved?.provenance)
     }
 
     @Test

@@ -37,6 +37,7 @@ import com.meteocompare.app.domain.util.ConditionDecision
 import com.meteocompare.app.domain.util.ConditionOrigin
 import com.meteocompare.app.domain.util.ConditionReason
 import com.meteocompare.app.domain.util.ConditionStatus
+import com.meteocompare.app.domain.util.PrecipitationEvidence
 import com.meteocompare.app.domain.util.visibleConditionAlternatives
 import kotlin.math.roundToInt
 
@@ -59,7 +60,7 @@ internal fun ConditionExplanationDialog(
         closeButtonTag = "condition_dialog_close",
         onDismiss = onDismiss
     ) {
-        ConditionHero(condition, status, isNight)
+        ConditionHero(condition, status, isNight, decision?.precipitationEvidence == PrecipitationEvidence.WET)
         decision?.timeWindow?.let { timeWindow ->
             ConditionTimeWindowPanel(timeWindow, decision)
         }
@@ -173,7 +174,8 @@ internal fun ConditionExplanationDialog(
 private fun ConditionHero(
     condition: WeatherCondition?,
     status: ConditionStatus?,
-    isNight: Boolean
+    isNight: Boolean,
+    wetWithoutType: Boolean
 ) {
     val scheme = MaterialTheme.colorScheme
     Box(
@@ -201,7 +203,7 @@ private fun ConditionHero(
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text(
                     condition?.let { stringResource(weatherConditionLabelRes(it)) }
-                        ?: stringResource(R.string.condition_explanation_no_condition),
+                        ?: stringResource(if (wetWithoutType) R.string.condition_wet_unknown_type else R.string.condition_explanation_no_condition),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = scheme.onSurface,

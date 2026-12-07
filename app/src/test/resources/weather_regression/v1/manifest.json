@@ -3,7 +3,7 @@
   "files": {
     "clouds.tsv": {
       "cases": 40411,
-      "sha256": "5c2cbeae28edc6a5f7fe8133728ec1ef3f3fd0d858ea8155cb2b43c2d8a29204"
+      "sha256": "f7eb97cceb74672e42244f44f62f9ea027a5ca2e9d044dcc46cbe1556fba8ea7"
     },
     "consensus.tsv": {
       "cases": 609,
@@ -11,15 +11,15 @@
     },
     "daily.tsv": {
       "cases": 8461,
-      "sha256": "a614083f5582025a8cbcdec9174a4bed720a5ef78457d27cf99acb574a9d896d"
+      "sha256": "58d406d3250b79f26176aebdd553cddeb8a326008d0c0f675ecf2f731d99dbb9"
     },
     "sunshine.tsv": {
       "cases": 2880,
-      "sha256": "d794b7ccc5f15de23ff5570e73a6488095e7c41f64aeaabe92cfc18bc46a8d3f"
+      "sha256": "a9700cc235a7855a45ac127c0c042e9baadaf0ac983f4f04e5cc059dae001f55"
     },
     "sunshine_consensus.tsv": {
       "cases": 5120,
-      "sha256": "eb2532313a0619b30072a069dc22b3f87d9e9675cd85c6e1cbe677f7df4e1ed8"
+      "sha256": "3232657d2461a1af6ae74419be6328c70381d7c1bd2c9da76c6e543be3aa5c37"
     },
     "widget_layout.tsv": {
       "cases": 12870,

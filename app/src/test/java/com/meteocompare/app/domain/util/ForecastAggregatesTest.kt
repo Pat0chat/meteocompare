@@ -47,9 +47,10 @@ class ForecastAggregatesTest {
         // At 13h the rain for 12h–13h is stored at 13h (not 12h).
         assertEquals(1.5, result.precipitationAmountsMm[0] ?: error("pluie manquante"), 0.001)
         assertNull(result.precipitationAmountsMm[1])
-        // Sans WMO ni nébulosité, une P(pluie) centrale < 50 % ne fabrique plus
-        // une condition par vote de fallbacks individuels.
-        assertEquals(WeatherCondition.RAIN_SHOWERS, result.conditions[0])
+        // Une famille annonce une pluie possible, l’autre une pluie dominante.
+        // Le consensus ne tranche pas artificiellement cette égalité.
+        assertNull(result.conditions[0])
+        assertEquals(PrecipitationEvidence.UNCERTAIN, result.conditionDiagnostics[0].precipitationEvidence)
         assertNull(result.conditions[1])
         assertNull(result.temperatures[2])
         assertNull(result.precipitationProbabilities[2])
@@ -209,10 +210,10 @@ class ForecastAggregatesTest {
     }
 
     @Test
-    fun `des fallbacks de modeles incomplets ne renversent pas deux familles WMO natives`() {
+    fun `trois familles seches peuvent contrebalancer deux familles WMO pluvieuses`() {
         val forecast = forecastOf(
-            WeatherModel.GFS to hourly(listOf(18.0), listOf(80), listOf(2.0), listOf(61), listOf(95)),
-            WeatherModel.ECMWF to hourly(listOf(18.0), listOf(80), listOf(2.0), listOf(61), listOf(95)),
+            WeatherModel.GFS to hourly(listOf(18.0,18.0), listOf(80,80), listOf(0.0,2.0), listOf(3,61), listOf(95,95)),
+            WeatherModel.ECMWF to hourly(listOf(18.0,18.0), listOf(80,80), listOf(0.0,2.0), listOf(3,61), listOf(95,95)),
             WeatherModel.ICON_GLOBAL to hourly(listOf(18.0), listOf(0), listOf(0.0), listOf(null), listOf(10)),
             WeatherModel.UKMO_GLOBAL to hourly(listOf(18.0), listOf(0), listOf(0.0), listOf(null), listOf(10)),
             WeatherModel.GEM_GLOBAL to hourly(listOf(18.0), listOf(0), listOf(0.0), listOf(null), listOf(10))
@@ -220,7 +221,7 @@ class ForecastAggregatesTest {
 
         val result = ForecastAggregates.next12h(forecast, now, includeConditions = true)
 
-        assertEquals(WeatherCondition.RAIN, result.conditions.first())
+        assertEquals(WeatherCondition.CLEAR, result.conditions.first())
     }
 
     @Test
@@ -253,7 +254,7 @@ class ForecastAggregatesTest {
     @Test
     fun `helper sans modeles utilise aussi la hierarchie pour les precipitations liquides`() {
         assertEquals(
-            WeatherCondition.RAIN,
+            null,
             ForecastAggregates.conditionConsensus(
                 listOf(
                     WeatherCondition.CLEAR,
@@ -394,7 +395,7 @@ class ForecastAggregatesTest {
     fun `condition actuelle et première case du mini forecast partagent le même diagnostic`() {
         val forecast = forecastOf(
             WeatherModel.GFS to hourly(listOf(18.0), listOf(0), listOf(0.0), listOf(0)),
-            WeatherModel.ECMWF to hourly(listOf(18.0), listOf(100), listOf(2.0), listOf(61))
+            WeatherModel.ECMWF to hourly(listOf(18.0,18.0), listOf(0,100), listOf(0.0,2.0), listOf(3,61))
         )
         val current = ForecastAggregates.currentConditionDecision(forecast, now)
         val strip = ForecastAggregates.next24h(forecast, now, includeConditions = true)
@@ -414,7 +415,7 @@ class ForecastAggregatesTest {
             precipitationAmounts = listOf(0.0, 2.0)
         ))
         val result = ForecastAggregates.currentConditionDecision(forecast, now)
-        assertEquals(WeatherCondition.RAIN_SHOWERS, result.condition)
+        assertEquals(WeatherCondition.RAIN, result.condition)
         assertEquals(ConditionWindowKind.HOURLY, result.timeWindow?.kind)
         assertEquals(now, result.timeWindow?.start)
         assertEquals(now.plusSeconds(3600), result.timeWindow?.endExclusive)
@@ -448,14 +449,15 @@ class ForecastAggregatesTest {
     }
 
     @Test
-    fun `reliable native WMO vote ignores extraneous precipitation fallbacks`() {
+    fun `native WMO consensus is estimated when a family has no usable slot`() {
         val forecast = forecastOf(
             WeatherModel.GFS to hourly(listOf(12.0), listOf(40), listOf(0.0), listOf(3)),
             WeatherModel.ECMWF to hourly(listOf(12.0), listOf(40), listOf(0.0), listOf(3)),
             WeatherModel.ICON_GLOBAL to hourly(listOf(12.0), listOf(90), listOf(2.0))
         )
         val result = ForecastAggregates.currentConditionDecision(forecast, now)
-        assertEquals(ConditionStatus.RELIABLE, result.status)
+        assertEquals(ConditionStatus.ESTIMATED, result.status)
+        assertEquals(2.0 / 3, result.coverage, 1e-9)
         assertEquals(ConditionWindowKind.HOURLY, result.timeWindow?.kind)
     }
 

@@ -5,6 +5,7 @@ import com.meteocompare.app.domain.model.ForecastEngineContext
 import com.meteocompare.app.domain.model.ForecastEngineVariable
 import com.meteocompare.app.domain.model.PrecipitationThresholds
 import com.meteocompare.app.domain.model.WeatherCondition
+import com.meteocompare.app.domain.model.WeatherModel
 import com.meteocompare.app.domain.model.effectiveCloudCover
 import com.meteocompare.app.domain.usecase.ForecastConsensus
 import com.meteocompare.app.domain.usecase.ForecastEngineV3
@@ -101,6 +102,9 @@ internal object ForecastAggregates {
             max = 100.0
         )
 
+        val occurrenceWeights = engineContext.localWeights(ForecastEngineVariable.PRECIPITATION)
+        val skyWeights = engineContext.localWeights(ForecastEngineVariable.CLOUD)
+        val supportModels = if (includeConditions) forecast.seriesByModel.keys + forecast.errors.keys else emptySet()
         repeat(hourCount) { hourOffset ->
             val target = startInstant.plusSeconds(hourOffset * 3_600L)
             val tempRows = mutableListOf<ForecastConsensus.Entry<Double>>()
@@ -108,6 +112,7 @@ internal object ForecastAggregates {
             val conditionRows = mutableListOf<ForecastConsensus.Entry<WeatherCondition>>()
             val derivedConditionRows = mutableListOf<ForecastConsensus.Entry<WeatherCondition>>()
             val cloudRows = mutableListOf<ForecastConsensus.Entry<Double>>()
+            val modelDecisions = mutableListOf<Pair<WeatherModel, ConditionDecision>>()
 
             forecast.seriesByModel.forEach { (model, series) ->
                 val index = series.hourly.exactIndex(target) ?: return@forEach
@@ -125,12 +130,12 @@ internal object ForecastAggregates {
                     precipRows += ForecastConsensus.PrecipitationRow(model, amount, probability)
                 }
                 if (conditions != null) {
-                    // Classify once per model. A valid WMO code always stays native;
-                    // same-model variables only supply a fallback when WMO is absent.
+                    // Keep the native code, but an uncertain native slot is not strong evidence.
                     val decision = ConditionDecisionEngine.upcomingHour(series.hourly, index)
+                    modelDecisions += model to decision
                     decision.condition?.let { resolved ->
                         val row = ForecastConsensus.Entry(model, resolved)
-                        if (decision.origin == ConditionOrigin.HOURLY_WMO) conditionRows += row
+                        if (decision.origin == ConditionOrigin.HOURLY_WMO && decision.status == ConditionStatus.RELIABLE) conditionRows += row
                         else derivedConditionRows += row
                     }
                     series.hourly.effectiveCloudCover(index)
@@ -155,20 +160,15 @@ internal object ForecastAggregates {
                     cloudOptions
                 ).central
                 clouds?.add(cloudCentral?.takeIf(Double::isFinite)?.roundToInt()?.coerceIn(0, 100))
-                val supportModels = buildSet {
-                    addAll(tempRows.map { it.model })
-                    addAll(precipRows.map { it.model })
-                    addAll(cloudRows.map { it.model })
-                    addAll(conditionRows.map { it.model })
-                    addAll(derivedConditionRows.map { it.model })
-                }
                 val result = WeatherConditionConsensus.resolveDecision(
                     nativeEntries = conditionRows,
                     derivedEntries = derivedConditionRows,
                     cloudCoverPercent = cloudCentral,
                     cloudCoverFamilyCount = cloudRows.map { ForecastConsensus.groupFor(it.model) }.distinct().size,
                     supportModels = supportModels,
-                    localWeights = engineContext.localWeights(ForecastEngineVariable.CLOUD)
+                    localWeights = occurrenceWeights,
+                    skyLocalWeights = skyWeights,
+                    modelDecisions = modelDecisions
                 )
                 // All contributors now describe the SAME displayed slot:
                 // native WMO/cloud at H and rain fallback from accumulation H+1.

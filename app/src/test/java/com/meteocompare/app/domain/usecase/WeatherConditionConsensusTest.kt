@@ -129,7 +129,7 @@ class WeatherConditionConsensusTest {
     }
 
     @Test
-    fun `WMO tie cannot be decided by a single extra lineage or its siblings`() {
+    fun `WMO tie can be resolved by one independent derived lineage`() {
         val result = WeatherConditionConsensus.resolveAggregate(
             nativeEntries = listOf(
                 ForecastConsensus.Entry(WeatherModel.GFS, WeatherCondition.CLEAR),
@@ -145,8 +145,9 @@ class WeatherConditionConsensusTest {
                 ForecastConsensus.Entry(WeatherModel.ICON_EU, WeatherCondition.CLEAR)
             )
         )
-        assertEquals(null, result.vote.value)
-        assertEquals(WeatherConditionConsensus.AggregateSource.NATIVE_WMO_CONSENSUS, result.source)
+        assertEquals(WeatherCondition.CLEAR, result.vote.value)
+        assertEquals(null, result.vote.percent)
+        assertEquals(WeatherConditionConsensus.AggregateSource.MIXED_EVIDENCE_CONSENSUS, result.source)
     }
 
     @Test
@@ -210,8 +211,8 @@ class WeatherConditionConsensusTest {
         val result = WeatherConditionConsensus.resolve(entries, cloudCoverPercent = 35.0)
 
         // 6 familles prévoient une précipitation liquide contre 4 sans précipitation.
-        // À l'intérieur de LIQUID, l'égalité 2/2/2 est départagée prudemment vers RAIN.
-        assertEquals(WeatherCondition.RAIN, result.value)
+        // À l'intérieur de LIQUID, l'égalité 2/2/2 reste indéterminée.
+        assertEquals(null, result.value)
         // La convergence reste brute : aucune feuille exacte ne dépasse 2/10.
         assertEquals(20, result.percent)
     }
@@ -231,8 +232,8 @@ class WeatherConditionConsensusTest {
         val result = WeatherConditionConsensus.resolve(entries, cloudCoverPercent = 100.0)
 
         // PRECIPITATION gagne au premier niveau, puis FROZEN 4 voix contre LIQUID 3.
-        // L'égalité SNOW/SNOW_SHOWERS est tranchée vers SNOW.
-        assertEquals(WeatherCondition.SNOW, result.value)
+        // L'égalité SNOW/SNOW_SHOWERS reste indéterminée.
+        assertEquals(null, result.value)
         assertEquals(43, result.percent) // RAIN reste la feuille brute la plus fréquente : 3/7.
     }
 
@@ -251,8 +252,8 @@ class WeatherConditionConsensusTest {
         val result = WeatherConditionConsensus.resolve(entries, cloudCoverPercent = 55.0)
 
         // NON_PRECIPITATION gagne 4/7 ; à l'intérieur, SKY et FOG sont à égalité,
-        // donc le tie-break prudent retient FOG.
-        assertEquals(WeatherCondition.FOG, result.value)
+        // donc aucune feuille ne doit être imposée.
+        assertEquals(null, result.value)
         assertEquals(43, result.percent) // RAIN est la feuille brute dominante 3/7.
     }
 

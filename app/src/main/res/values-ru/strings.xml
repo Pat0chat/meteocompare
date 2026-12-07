@@ -827,7 +827,7 @@
     <string name="help_sunshine_irradiance_body">Если длительность недоступна, почасовая прямая нормальная облучённость даёт лишь приближение; среднее за час не раскрывает точное число солнечных минут.</string>
     <string name="help_sunshine_clouds_title">Облачность как последний вариант</string>
     <string name="help_sunshine_clouds_body">Нижняя, средняя, верхняя и общая облачность позволяют осторожно оценить пропускание света. Отсутствующие данные об облачности никогда не считаются нулевыми.</string>
-    <string name="help_sunshine_note">Перед объединением часы сопоставляются с одним фактическим интервалом. Если пригодно менее половины светлого времени или при сильной облачности недостаточно данных о солнечном свете, длительность не выдумывается. Это прогноз, а не наземное измерение.</string>
+    <string name="help_sunshine_note">Часы привязаны к фактическим интервалам. Для суточной оценки нужны данные за все светлые часы и от большинства семейств моделей. Радиация и облачность дают лишь приближение, даже при сплошной облачности. Это не наземное измерение.</string>
     <string name="help_section_6_title">Как понимать статусы значков погоды</string>
     <string name="help_section_6_body">Маленькая метка рядом со значком погоды объясняет происхождение результата и возможные пробелы. Нажмите на значок в приложении для подробностей. Обычный значок не является гарантией.</string>
     <string name="help_engines_compute_variables">Затем эти алгоритмы рассчитывают показатели</string>
@@ -1107,7 +1107,7 @@
     <string name="condition_status_ambiguous_desc">Возможны несколько условий; определённого преобладающего условия нет. Малые значки показывают альтернативы, ≠ — расхождение.</string>
     <string name="condition_status_incomplete_desc">Некоторые часы или части периода отсутствуют. Значок может отображаться, если подтверждено преобладание или доступные выборки достаточно представительны. ◔ отмечает частичное покрытие.</string>
     <string name="condition_status_unavailable_desc">Недостаточно данных для определения погодных условий. — означает отсутствие пригодного прогноза.</string>
-    <string name="condition_explanation_model_coverage">Модели с определёнными условиями: %1$d %%</string>
+    <string name="condition_explanation_model_coverage">Представленные семейства моделей: %1$d %%</string>
     <string name="condition_explanation_time_coverage">Покрытие периода: %1$d %%</string>
     <string name="condition_explanation_agreement">Согласие моделей: %1$d %% (не калибровано)</string>
     <string name="condition_explanation_notable">Значимое явление: %1$s</string>
@@ -1136,7 +1136,7 @@
     <string name="condition_detail_title">Подробности прогноза</string>
     <string name="condition_explanation_no_condition">Неопределённые условия</string>
     <string name="condition_explanation_window_title">Время прогноза или период расчёта</string>
-    <string name="condition_explanation_window_hourly_note">Код погоды и облачность описывают H. Количество и вероятность осадков с меткой H+1 описывают отображаемый интервал H–H+1.</string>
+    <string name="condition_explanation_window_hourly_note">Коды облачности и тумана относятся к H. Коды, количество и вероятность осадков в H+1 описывают интервал H–H+1.</string>
     <string name="condition_explanation_window_hourly_precip_note">Условия определены по осадкам за предыдущий час (H−1…H) с температурой в H, если она доступна.</string>
     <string name="condition_explanation_window_hourly_mixed_note">Этот консенсус сочетает данные, действительные в H, с осадками за предыдущий час. Показаны оба времени.</string>
     <string name="condition_explanation_window_precipitation_label">Период осадков</string>
@@ -1244,4 +1244,10 @@
     <string name="home_scenario_unknown">Неизвестно</string>
     <string name="home_scenario_hourly_ranges">Почасовые диапазоны</string>
     <string name="home_scenario_hourly_guide">Линия: мин–макс · точка: медиана. —: нет данных. Доля: доступные модели. Осадки и порывы: интервал; температура и облачность: начало.</string>
+    <string name="condition_reason_wmo_precip_disagreement">Мгновенный код погоды и осадки за интервал могут различаться или изменяться. Состояние погоды неопределённо.</string>
+    <string name="condition_reason_possible_precip">Небольшое количество или низкая вероятность осадков не подтверждают дождь как преобладающее состояние.</string>
+    <string name="condition_reason_possible_fog">Возможен туман (нет данных о видимости)</string>
+    <string name="condition_wet_unknown_type">Ожидаются осадки, тип не определён</string>
+    <string name="home_scenario_precipitation_uncertain">Возможны осадки или их тип неясен</string>
+    <string name="sunshine_evidence_range">Диапазон по данным и допущениям: %1$d–%2$d мин. Представленные семейства: %3$d %%. Это не доверительный интервал.</string>
 </resources>

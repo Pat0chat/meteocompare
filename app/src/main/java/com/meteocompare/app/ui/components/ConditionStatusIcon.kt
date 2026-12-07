@@ -33,6 +33,7 @@ import com.meteocompare.app.domain.util.ConditionDecision
 import com.meteocompare.app.domain.util.ConditionOrigin
 import com.meteocompare.app.domain.util.ConditionReason
 import com.meteocompare.app.domain.util.ConditionStatus
+import com.meteocompare.app.domain.util.PrecipitationEvidence
 import com.meteocompare.app.domain.util.ConditionVisualTreatment
 import com.meteocompare.app.domain.util.conditionVisualTreatment
 import com.meteocompare.app.domain.util.visibleConditionAlternatives
@@ -53,6 +54,7 @@ internal fun ConditionStatusIcon(
         ?: if (condition == null) stringResource(R.string.condition_status_unavailable)
            else stringResource(R.string.condition_status_not_specified)
     val conditionText = condition?.let { stringResource(weatherConditionLabelRes(it)) }
+        ?: if (decision?.precipitationEvidence == PrecipitationEvidence.WET) stringResource(R.string.condition_wet_unknown_type) else null
     val alternativeText = if (treatment == ConditionVisualTreatment.ALTERNATIVES && alternatives.isNotEmpty()) {
         val first = stringResource(weatherConditionLabelRes(alternatives[0]))
         val second = if (alternatives.size >= 2) stringResource(weatherConditionLabelRes(alternatives[1]))
@@ -189,4 +191,7 @@ internal fun reasonLabelRes(reason: ConditionReason): Int = when (reason) {
     ConditionReason.MISSING_FOLLOWING_SUNRISE -> R.string.condition_reason_sun
     ConditionReason.MODEL_DISAGREEMENT -> R.string.condition_reason_disagreement
     ConditionReason.DAILY_WMO_IS_MAXIMUM -> R.string.condition_reason_daily_max
+    ConditionReason.WMO_PRECIPITATION_DISAGREEMENT -> R.string.condition_reason_wmo_precip_disagreement
+    ConditionReason.POSSIBLE_FOG -> R.string.condition_reason_possible_fog
+    ConditionReason.POSSIBLE_PRECIPITATION -> R.string.condition_reason_possible_precip
 }

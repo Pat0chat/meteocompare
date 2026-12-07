@@ -248,7 +248,7 @@ class WeatherScenarioBuilderTest {
         val wet = WeatherScenarioBuilder.next12h(
             forecastOf(WeatherModel.GFS to source(0.8)), now
         ).single()
-        assertEquals(WeatherScenarioKind.SHOWERS, wet.kind)
+        assertEquals(WeatherScenarioKind.RAIN, wet.kind)
         assertEquals(WeatherScenarioTiming.EARLY, wet.timing)
         assertEquals(0.8, wet.precipitationMinMm!!, 0.0)
     }
@@ -310,7 +310,7 @@ class WeatherScenarioBuilderTest {
         temperature2m = List(13) { 15.0 },
         precipitation = listOf(99.0) + List(12) { if (it in wet) 1.0 else 0.0 },
         windSpeed10m = List(13) { 10.0 },
-        weatherCode = List(13) { if (it in wet) 61 else 0 },
+        weatherCode = List(13) { if (it - 1 in wet) 61 else 0 },
         cloudCover = List(13) { 60 },
         windGusts10m = listOf(99.0) + gusts
     )

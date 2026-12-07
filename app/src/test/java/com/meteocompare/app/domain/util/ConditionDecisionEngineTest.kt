@@ -49,7 +49,7 @@ class ConditionDecisionEngineTest {
     @Test fun `warm rain with missing WMO is explicitly estimated`() {
         val x = source(listOf(Instant.EPOCH), precip = listOf(2.0), temp = listOf(12.0))
         val result = ConditionDecisionEngine.hourly(x.hourly, 0)
-        assertEquals(WeatherCondition.RAIN_SHOWERS, result.condition)
+        assertEquals(WeatherCondition.RAIN, result.condition)
         assertEquals(ConditionStatus.ESTIMATED, result.status)
         assertEquals(true, ConditionReason.PRECEDING_HOUR_PRECIPITATION in result.reasons)
         assertEquals(Instant.EPOCH.minusSeconds(3600), result.timeWindow?.start)
@@ -65,7 +65,8 @@ class ConditionDecisionEngineTest {
         )
         val result = ConditionDecisionEngine.hourly(hourly, 0)
         assertEquals(null, result.condition)
-        assertEquals(ConditionStatus.UNAVAILABLE, result.status)
+        assertEquals(ConditionStatus.AMBIGUOUS, result.status)
+        assertEquals(listOf(WeatherCondition.RAIN), result.alternatives)
         val withCloud = hourly.copy(cloudCover = listOf(0))
         assertEquals(WeatherCondition.CLEAR, ConditionDecisionEngine.hourly(withCloud, 0).condition)
         val withNative = hourly.copy(weatherCode = listOf(61))
@@ -131,7 +132,7 @@ class ConditionDecisionEngineTest {
 
     @Test fun `twelve hours dry twelve hours wet remain ambiguous`() {
         val t = hours(day, utc)
-        val x = source(t, wmo = List(24) { if (it < 12) 0 else 61 })
+        val x = source(t + t.last().plusSeconds(3600), wmo = List(25) { if (it <= 12) 0 else 61 })
         val result = ConditionDecisionEngine.period(x, day, utc)
         assertEquals(null, result.condition)
         assertEquals(ConditionStatus.AMBIGUOUS, result.status)
@@ -177,7 +178,7 @@ class ConditionDecisionEngineTest {
 
     @Test fun `duplicates at one instant do not multiply the majority`() {
         val t = hours(day, utc)
-        val x = source(t + List(25) { t[0] }, wmo = List(24) { if (it < 12) 0 else 61 } + List(25) { 0 })
+        val x = source(t + t.last().plusSeconds(3600) + List(25) { t[0] }, wmo = List(25) { if (it <= 12) 0 else 61 } + List(25) { 0 })
         val result = ConditionDecisionEngine.period(x, day, utc)
         assertEquals(null, result.condition)
         assertEquals(1.0, result.coverage, 1e-9)
@@ -284,19 +285,19 @@ class ConditionDecisionEngineTest {
         val x = source(listOf(midnight), precip = listOf(2.0), temp = listOf(12.0))
         val previous = ConditionDecisionEngine.periodBetween(x, midnight.minusSeconds(3600), midnight)
         val following = ConditionDecisionEngine.periodBetween(x, midnight, midnight.plusSeconds(3600))
-        assertEquals(WeatherCondition.RAIN_SHOWERS, previous.condition)
+        assertEquals(WeatherCondition.RAIN, previous.condition)
         assertEquals(1.0, previous.coverage, 1e-9)
         assertEquals(null, following.condition)
         assertEquals(0.0, following.coverage, 1e-9)
     }
 
-    @Test fun `WMO at H is not shifted into the preceding hour`() {
+    @Test fun `wet WMO at H describes preceding hour`() {
         val instant = Instant.parse("2026-11-13T15:00:00Z")
         val x = source(listOf(instant), wmo = listOf(61), precip = listOf(2.0), temp = listOf(12.0))
         val previous = ConditionDecisionEngine.periodBetween(x, instant.minusSeconds(3600), instant)
         val following = ConditionDecisionEngine.periodBetween(x, instant, instant.plusSeconds(3600))
-        assertEquals(null, previous.condition)
-        assertEquals(WeatherCondition.RAIN, following.condition)
+        assertEquals(WeatherCondition.RAIN, previous.condition)
+        assertEquals(null, following.condition)
     }
 
     @Test fun `rain at H overlaps solar sunrise only for its preceding minutes`() {
@@ -316,7 +317,7 @@ class ConditionDecisionEngineTest {
         val halfBefore = ConditionDecisionEngine.periodBetween(x,
             h.minusSeconds(1800), h)
         val halfAfter = ConditionDecisionEngine.periodBetween(x,h,h.plusSeconds(1800))
-        assertEquals(WeatherCondition.RAIN_SHOWERS, halfBefore.condition)
+        assertEquals(WeatherCondition.RAIN, halfBefore.condition)
         assertEquals(1.0, halfBefore.coverage, 1e-9)
         assertEquals(0.0, halfAfter.coverage, 1e-9)
     }
@@ -331,7 +332,7 @@ class ConditionDecisionEngineTest {
         assertEquals(25, times.size)
         val x = source(times, precip = List(times.size) { 2.0 }, temp = List(times.size) { 12.0 })
         val result = ConditionDecisionEngine.periodBetween(x,start,end)
-        assertEquals(WeatherCondition.RAIN_SHOWERS,result.condition)
+        assertEquals(WeatherCondition.RAIN,result.condition)
         assertEquals(1.0,result.coverage,1e-9)
     }
 

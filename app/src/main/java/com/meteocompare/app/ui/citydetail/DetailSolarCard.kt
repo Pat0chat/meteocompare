@@ -257,7 +257,11 @@ private fun SunshineExplanation(expanded: Boolean, estimate: com.meteocompare.ap
                         com.meteocompare.app.domain.usecase.SunshineSource.TOTAL_CLOUD -> R.string.sunshine_source_total
                     })
                 }.joinToString("\n• ", prefix = "• ")
-                stringResource(R.string.sunshine_actual_sources, methods) +
+                val range = stringResource(R.string.sunshine_evidence_range,
+                    kotlin.math.floor(estimate.lowerHours * 60).toInt(),
+                    kotlin.math.ceil(estimate.upperHours * 60).toInt(),
+                    kotlin.math.round(estimate.familyCoverage * 100).toInt())
+                stringResource(R.string.sunshine_actual_sources, methods) + "\n" + range +
                     if (estimate.extrapolated) "\n" + stringResource(R.string.sunshine_extrapolated) else ""
             },
             style = MaterialTheme.typography.labelSmall,

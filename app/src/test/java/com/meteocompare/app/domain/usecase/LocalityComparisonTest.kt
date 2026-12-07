@@ -33,25 +33,27 @@ class LocalityComparisonTest {
         assertEquals(false, details.extrapolated)
     }
 
-    @Test fun sunshineProvenanceTracksMixedInputsAndExtrapolation() {
-        val hours = (0L..7L).map { rise.plusSeconds(it * 3600) }
+    @Test fun sunshineProvenanceTracksMixedInputsWithoutExtrapolation() {
+        val hours = (0L..12L).map { rise.plusSeconds(it * 3600) }
         val details = requireNotNull(estimateCloudAdjustedDaylightDetails(
-            rise, set, hours, List(8) { 50 },
-            cloudCoverLow = List(8) { if (it == 2) 20 else null },
-            cloudCoverMid = List(8) { if (it == 2) 20 else null },
-            cloudCoverHigh = List(8) { if (it == 2) 20 else null },
-            sunshineDuration = List(8) { if (it == 1) 1800.0 else null },
-            directNormalIrradiance = List(8) { if (it == 2) 245.0 else null }
+            rise, set, hours, List(13) { 50 },
+            cloudCoverLow = List(13) { if (it == 2) 20 else null },
+            cloudCoverMid = List(13) { if (it == 2) 20 else null },
+            cloudCoverHigh = List(13) { if (it == 2) 20 else null },
+            sunshineDuration = List(13) { if (it == 1) 1800.0 else null },
+            directNormalIrradiance = List(13) { if (it == 2) 245.0 else null }
         ))
         assertEquals(SunshineSource.entries.toSet(), details.sources)
-        assertEquals(true, details.extrapolated)
-        assertEquals(12.0 * (3.5 + 0.81 * 0.84 * 0.92) / 8.0, details.hours, 0.001)
+        assertEquals(false, details.extrapolated)
+        assertEquals(5.5 + 0.81 * 0.84 * 0.92, details.hours, 0.001)
     }
 
-    @Test fun sunshineProvenanceIsAbsentWhenOvercastHasNoSolarEvidence() {
+    @Test fun sunshineProvenanceTracksDniEvenWhenOvercast() {
         val hours = (0L..12L).map { rise.plusSeconds(it * 3600) }
-        assertNull(estimateCloudAdjustedDaylightDetails(rise, set, hours, List(13) { 98 },
+        val estimate = requireNotNull(estimateCloudAdjustedDaylightDetails(rise, set, hours, List(13) { 98 },
             directNormalIrradiance = List(13) { 500.0 }))
+        assertEquals(12 * 380.0 / 1380.0, estimate.hours, 0.001)
+        assertEquals(setOf(SunshineSource.DIRECT_RADIATION), estimate.sources)
     }
 
     @Test fun cloudAdjustedSunshine_usesOnlyOverlappingDaylight() {
@@ -105,34 +107,34 @@ class LocalityComparisonTest {
         )), 0.001)
     }
 
-    @Test fun `DNI mean proxy requires less than near total cloud cover`() {
+    @Test fun `DNI proxy has no discontinuity at ninety percent cloud`() {
         val window = com.meteocompare.app.domain.util.ForecastSolarWindow(rise, set)
         // DNI mean supports VEILED sky identification but does not indicate
         // how many MINUTES exceeded 120 W/m² under 98% cloud cover.
-        assertNull(estimateHourlySunshineHours(
+        assertEquals(0.9525 * 0.936 * 0.616, requireNotNull(estimateHourlySunshineHours(
             rise, 98, window, 5, 8, 96, directNormalWm2 = 300.0
-        ))
+        )), 0.001)
         // DNI proxy remains available for less cloudy hours.
-        assertEquals(0.72, requireNotNull(estimateHourlySunshineHours(
+        assertEquals(0.9525 * 0.936 * 0.68, requireNotNull(estimateHourlySunshineHours(
             rise, 89, window, 5, 8, 80, directNormalWm2 = 300.0
         )), 0.001)
         // Without solar evidence, the layer-based brightness proxy cannot be
         // converted into a precise duration of direct sunshine under overcast.
-        assertNull(estimateHourlySunshineHours(rise, 98, window, 5, 8, 96))
-        assertNull(estimateHourlySunshineHours(rise, 98, window))
+        assertEquals(0.9525 * 0.936 * 0.616, requireNotNull(estimateHourlySunshineHours(rise, 98, window, 5, 8, 96)), 0.001)
+        assertEquals(0.02, requireNotNull(estimateHourlySunshineHours(rise, 98, window)), 0.001)
         // Below the overcast threshold, the historical cloud-only fallback stays.
         assertEquals(0.11, requireNotNull(estimateHourlySunshineHours(rise, 89, window)), 0.001)
     }
 
-    @Test fun `overcast without direct sunshine duration is unknown at every hour`() {
+    @Test fun `overcast DNI estimates remain bounded at every hour`() {
         for (hour in 0..23) {
             val instant = rise.plusSeconds(hour * 3_600L)
             val window = com.meteocompare.app.domain.util.ForecastSolarWindow(
                 instant, instant.plusSeconds(3600)
             )
-            assertNull("hour=$hour", estimateHourlySunshineHours(
+            assertEquals("hour=$hour", 0.9525 * 0.936 * 0.628, requireNotNull(estimateHourlySunshineHours(
                 instant, 95, window, 5, 8, 93, directNormalWm2 = 350.0
-            ))
+            )), 0.001)
             assertEquals("hour=$hour", 44.0 / 60, requireNotNull(estimateHourlySunshineHours(
                 instant, 95, window, 5, 8, 93, sunshineSeconds = 2640.0
             )), 0.001)
@@ -144,7 +146,7 @@ class LocalityComparisonTest {
         val clouds = List(6) { 0 } + List(6) { 98 }
         // Previously the six clear samples were extrapolated over all 12 hours
         // even though six other hours were overcast with unknown transparency.
-        assertNull(estimateCloudAdjustedDaylight(rise, set, hours, clouds))
+        assertEquals(6.12, requireNotNull(estimateCloudAdjustedDaylight(rise, set, hours, clouds)), 0.001)
         // Once the supplier forecasts sunshine for every overcast hour,
         // a meaningful result can be computed without changing cloud cover.
         val measured = List(13) { i -> if (i == 0) null else 1800.0 }
@@ -237,7 +239,7 @@ class LocalityComparisonTest {
             Triple(WeatherModel.ECMWF, 95, null),
             Triple(WeatherModel.ICON_GLOBAL, 27, null)
         )
-        assertNull(estimatedHourlySunshineFromModels(forecast, at, window, 95))
+        assertEquals(0.05, requireNotNull(estimatedHourlySunshineFromModels(forecast, at, window, 95)), 0.001)
     }
 
     @Test fun `single sunshine supplying model cannot dominate covered sky consensus`() {
@@ -248,7 +250,7 @@ class LocalityComparisonTest {
             Triple(WeatherModel.ECMWF, 95, null),
             Triple(WeatherModel.ICON_GLOBAL, 95, null)
         )
-        assertNull(estimatedHourlySunshineFromModels(forecast, at, window, 95))
+        assertEquals(0.05, requireNotNull(estimatedHourlySunshineFromModels(forecast, at, window, 95)), 0.001)
     }
 
     @Test fun `a majority of independent covered model families can report provider sunshine`() {
@@ -259,7 +261,7 @@ class LocalityComparisonTest {
             Triple(WeatherModel.ECMWF, 95, 1800.0),
             Triple(WeatherModel.ICON_GLOBAL, 95, null)
         )
-        assertEquals(37.0 / 60.0,
+        assertEquals(0.5,
             requireNotNull(estimatedHourlySunshineFromModels(forecast, at, window, 95)), 0.001)
     }
 
@@ -272,7 +274,7 @@ class LocalityComparisonTest {
             Triple(WeatherModel.ECMWF, 95, null),
             Triple(WeatherModel.ICON_GLOBAL, 95, null)
         )
-        assertNull(estimatedHourlySunshineFromModels(forecast, at, window, 95))
+        assertEquals(0.05, requireNotNull(estimatedHourlySunshineFromModels(forecast, at, window, 95)), 0.001)
     }
 
     @Test fun `a single selected model retains its aligned explicit solar forecast`() {
@@ -285,7 +287,7 @@ class LocalityComparisonTest {
         val wrongHour = forecast.copy(seriesByModel = forecast.seriesByModel.mapValues { (_, series) ->
             series.copy(hourly = series.hourly.copy(sunshineDuration = listOf(2640.0, null)))
         })
-        assertNull(estimatedHourlySunshineFromModels(wrongHour, at, window, 95))
+        assertEquals(0.05, requireNotNull(estimatedHourlySunshineFromModels(wrongHour, at, window, 95)), 0.001)
     }
 
     @Test fun `overcast day is not assigned the sunshine of one model only`() {
@@ -324,10 +326,10 @@ class LocalityComparisonTest {
         )
         // Old missing-value-only median displayed 6 sunny hours even though
         // the two other forecast families provided no sunshine information.
-        assertNull(estimatedSunshineHours(forecast(1800.0, null, null), date))
+        assertEquals(0.6, requireNotNull(estimatedSunshineHours(forecast(1800.0, null, null), date)), 0.001)
         // When two of three independent families supply aligned solar values,
         // the median 6 h / 3 h is meaningful as a provider forecast.
-        assertEquals(4.5,
+        assertEquals(3.0,
             requireNotNull(estimatedSunshineHours(forecast(1800.0, 900.0, null), date)), 0.001)
     }
 

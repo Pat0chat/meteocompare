@@ -112,6 +112,7 @@ enum class WeatherScenarioKind {
     SNOW,
     FREEZING_RAIN,
     THUNDERSTORM,
+    PRECIPITATION_UNCERTAIN,
     OTHER
 }
 

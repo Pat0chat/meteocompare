@@ -99,35 +99,34 @@ class WeatherConditionTest {
     }
 
     @Test
-    fun `inferFromPrecipAndTemp yields SNOW for heavy precip when freezing`() {
+    fun `inferFromPrecipAndTemp does not guess phase when freezing`() {
         assertEquals(
-            WeatherCondition.SNOW,
+            null,
             WeatherCondition.inferFromPrecipAndTemp(precipMm = 10.0, tempMinC = -2.0)
         )
     }
 
     @Test
-    fun `inferFromPrecipAndTemp yields DRIZZLE for light precip when warm`() {
+    fun `inferFromPrecipAndTemp yields generic RAIN for light measurable precipitation`() {
         assertEquals(
-            WeatherCondition.DRIZZLE,
+            WeatherCondition.RAIN,
             WeatherCondition.inferFromPrecipAndTemp(precipMm = 0.3, tempMinC = 12.0)
         )
     }
 
     @Test
-    fun `inferFromPrecipAndTemp yields RAIN_SHOWERS for moderate precip`() {
+    fun `inferFromPrecipAndTemp yields generic RAIN for moderate precip`() {
         assertEquals(
-            WeatherCondition.RAIN_SHOWERS,
+            WeatherCondition.RAIN,
             WeatherCondition.inferFromPrecipAndTemp(precipMm = 2.0, tempMinC = 8.0)
         )
     }
 
     @Test
-    fun `inferFromPrecipAndTemp treats missing temp as warm`() {
-        // Défaut = pas de gel — évite de basculer par erreur en SNOW
-        // pour des jours d'été où tempMin serait absent des données.
+    fun `inferFromPrecipAndTemp does not guess missing temperature`() {
+        // Missing phase evidence must not silently become warm rain.
         assertEquals(
-            WeatherCondition.RAIN,
+            null,
             WeatherCondition.inferFromPrecipAndTemp(precipMm = 8.0, tempMinC = null)
         )
     }
@@ -224,18 +223,18 @@ class WeatherConditionTest {
     }
 
     @Test
-    fun `currentWeatherCondition protege le consensus WMO natif contre les fallbacks`() {
+    fun `currentWeatherCondition inclut les familles independantes sans WMO`() {
         val now = Instant.parse("2026-08-17T10:00:00Z")
 
         fun series(model: WeatherModel, code: Int?, precip: Double, cloud: Int): ForecastSeries = ForecastSeries(
             model = model,
             hourly = HourlyForecast(
-                timestamps = listOf(now),
-                temperature2m = listOf(18.0),
-                precipitation = listOf(precip),
+                timestamps = listOf(now, now.plusSeconds(3600)),
+                temperature2m = listOf(18.0,18.0),
+                precipitation = listOf(0.0,precip),
                 windSpeed10m = listOf(8.0),
-                weatherCode = listOf(code),
-                cloudCover = listOf(cloud)
+                weatherCode = listOf(if (code == 61) 3 else code,code),
+                cloudCover = listOf(cloud,cloud)
             ),
             daily = emptyDaily()
         )
@@ -251,7 +250,7 @@ class WeatherConditionTest {
             )
         )
 
-        assertEquals(WeatherCondition.RAIN, calculator.currentWeatherCondition(forecast, now))
+        assertEquals(WeatherCondition.CLEAR, calculator.currentWeatherCondition(forecast, now))
     }
 
     @Test
@@ -487,7 +486,7 @@ class WeatherConditionTest {
         val row = calculator.dailyConditionsByModel(
             CityForecast(paris, mapOf(WeatherModel.AROME_FRANCE_HD to series))
         ).single()
-        assertEquals(WeatherCondition.RAIN_SHOWERS, row.byModel[WeatherModel.AROME_FRANCE_HD])
+        assertEquals(WeatherCondition.RAIN, row.byModel[WeatherModel.AROME_FRANCE_HD])
         assertTrue(WeatherModel.AROME_FRANCE_HD in row.inferredByModel)
     }
 
@@ -706,11 +705,11 @@ class WeatherConditionTest {
     private fun seriesWithWeatherCode(at: Instant, code: Int) = ForecastSeries(
         model = WeatherModel.GFS, // ignoré pour le test (utilisé pour la pondération externe)
         hourly = HourlyForecast(
-            timestamps = listOf(at),
+            timestamps = listOf(at, at.plusSeconds(3600)),
             temperature2m = listOf(15.0),
             precipitation = listOf(0.0),
             windSpeed10m = listOf(5.0),
-            weatherCode = listOf(code)
+            weatherCode = listOf(if (code >= 51) null else code,code)
         ),
         daily = emptyDaily()
     )

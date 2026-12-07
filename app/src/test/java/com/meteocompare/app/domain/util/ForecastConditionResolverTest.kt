@@ -41,11 +41,11 @@ class ForecastConditionResolverTest {
         }
     )
 
-    @Test fun `one native model provides a reliable period despite missing daily axis`() {
+    @Test fun `one native model provides a period but no independent corroboration despite missing daily axis`() {
         val result = ForecastConditionResolver.periodConsensus(
             cityForecast(WeatherModel.GFS to List(hours.size) { 0 }), date, zone)
         assertEquals(WeatherCondition.CLEAR, result.condition)
-        assertEquals(ConditionStatus.RELIABLE, result.status)
+        assertEquals(ConditionStatus.ESTIMATED, result.status)
         assertEquals(date.atStartOfDay(zone).toInstant(), result.timeWindow?.start)
         assertEquals(date.plusDays(1).atStartOfDay(zone).toInstant(), result.timeWindow?.endExclusive)
         assertEquals(zone, result.timeWindow?.zone)

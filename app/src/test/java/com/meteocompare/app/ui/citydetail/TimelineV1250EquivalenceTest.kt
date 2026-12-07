@@ -6,7 +6,10 @@ import java.time.LocalDate
 import java.time.ZoneId
 import org.junit.Test
 
-/** Complete point/diagnostic/event snapshots generated once from the validated v1.25.0 source. */
+/** Frozen numeric projection from the unmodified v1.25.1 source (issue #72 base).
+ * Solar and categorical diagnostics are intentionally changed by the reliability fix;
+ * the original complete v1.25.0 digests remain in resources for historical comparison.
+ */
 class TimelineV1250EquivalenceTest {
     private data class Location(val zone: String, val date: String, val lat: Double, val lon: Double)
     private val locations = listOf(
@@ -64,9 +67,16 @@ class TimelineV1250EquivalenceTest {
                     val daily = buildSimplifiedTimeline(forecast, DisplayMode.DAILY, now, context)
                     val enrichedHour = hourly.withAdaptationMetrics(forecast, DisplayMode.HOURLY, now).withUvIndex(uv)
                     val enrichedDay = daily.withAdaptationMetrics(forecast, DisplayMode.DAILY, now).withUvIndex(uv)
-                    val events = detectForecastEvents(overviewFromTimelines(hourly, daily, loc.zone))
-                    // Data-class toString includes all constructor fields, including nested diagnostics.
-                    val bytes = listOf(hourly, daily, enrichedHour, enrichedDay, events).toString().toByteArray(Charsets.UTF_8)
+                    fun numeric(points: List<SimplifiedTimelinePoint>) = points.map { point -> point.copy(
+                        estimatedSunHours = null, condition = null, conditionDiagnostic = null,
+                        dayCondition = null, dayConditionDiagnostic = null, nightCondition = null,
+                        nightConditionDiagnostic = null, conditionModelCount = 0, familyCount = 0,
+                        hasMultiModelEvidence = false, consensusPercent = null, consensusLevel = null,
+                        metricConsensus = point.metricConsensus.filterKeys { it != ForecastMetric.CONDITION },
+                        divergenceReasons = point.divergenceReasons - DivergenceReason.CONDITION
+                    ) }
+                    val bytes = listOf(hourly, daily, enrichedHour, enrichedDay).map(::numeric)
+                        .toString().toByteArray(Charsets.UTF_8)
                     val digest = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
                     add("$locationIndex/$variant/${engine.name}\t$digest")
                 }
@@ -74,8 +84,8 @@ class TimelineV1250EquivalenceTest {
         }
     }
 
-    @Test fun allFourEnginesMatchFrozenV1250() {
-        val expected = checkNotNull(javaClass.getResourceAsStream("/timeline_v1250_sha256.tsv"))
+    @Test fun allFourEnginesPreserveNumericForecastsFromV1251() {
+        val expected = checkNotNull(javaClass.getResourceAsStream("/timeline_v1251_numeric_sha256.tsv"))
             .bufferedReader(Charsets.UTF_8).use { it.readLines() }
         val actual = snapshots()
         check(expected.size == 128 && actual.size == 128)

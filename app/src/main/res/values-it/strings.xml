@@ -905,7 +905,7 @@ dato</string>
     <string name="help_sunshine_irradiance_body">Senza durata, l’irradianza normale diretta oraria consente solo una stima; una media oraria non rivela i minuti esatti di sole.</string>
     <string name="help_sunshine_clouds_title">Nuvolosità come ultima risorsa</string>
     <string name="help_sunshine_clouds_body">Nubi basse, medie, alte e copertura totale permettono una stima ottica prudente. Un dato mancante non equivale mai a zero.</string>
-    <string name="help_sunshine_note">Le ore sono allineate agli stessi intervalli reali prima della somma. Se meno della metà delle ore di luce è utilizzabile, o il cielo è molto coperto senza dati solari, non viene inventata una durata. È una previsione, non una misura.</string>
+    <string name="help_sunshine_note">Le ore sono allineate ai loro intervalli reali. Una stima giornaliera richiede dati per tutte le ore di luce e una maggioranza delle famiglie di modelli. Radiazione e nuvole offrono solo approssimazioni, anche con cielo coperto. Non è una misura al suolo.</string>
     <string name="help_section_6_title">Capire gli stati delle icone meteo</string>
     <string name="help_section_6_body">Un piccolo simbolo accanto alla condizione indica origine e possibili lacune. Tocca una icona per vedere i dettagli. Una icona normale non è una garanzia.</string>
     <string name="help_engines_compute_variables">Questi motori calcolano poi le variabili</string>
@@ -1205,7 +1205,7 @@ dato</string>
     <string name="condition_status_ambiguous_desc">Più condizioni sono plausibili, senza una dominante certa. Le piccole icone mostrano alternative e ≠ segnala il disaccordo.</string>
     <string name="condition_status_incomplete_desc">Mancano alcune ore o parti del periodo. Un’icona può apparire se esiste una maggioranza dimostrabile o campioni sufficientemente rappresentativi. ◔ indica copertura parziale.</string>
     <string name="condition_status_unavailable_desc">Dati insufficienti per identificare la condizione meteo. — significa che non ci sono previsioni utilizzabili.</string>
-    <string name="condition_explanation_model_coverage">Modelli con condizione: %1$d %%</string>
+    <string name="condition_explanation_model_coverage">Famiglie di modelli rappresentate: %1$d %%</string>
     <string name="condition_explanation_time_coverage">Periodo coperto: %1$d %%</string>
     <string name="condition_explanation_agreement">Accordo tra modelli: %1$d %% (non calibrato)</string>
     <string name="condition_explanation_notable">Fenomeno rilevante: %1$s</string>
@@ -1235,7 +1235,7 @@ dato</string>
     <string name="condition_detail_title">Dettagli delle previsioni</string>
     <string name="condition_explanation_no_condition">Condizione indeterminata</string>
     <string name="condition_explanation_window_title">Ora prevista o periodo di calcolo</string>
-    <string name="condition_explanation_window_hourly_note">Il codice meteo e la nuvolosità descrivono H. Quantità e probabilità di pioggia riportate a H+1 si riferiscono all’intervallo H–H+1.</string>
+    <string name="condition_explanation_window_hourly_note">I codici di cielo e nebbia descrivono H. I codici di precipitazione, quantità e probabilità a H+1 descrivono l’intervallo H–H+1.</string>
     <string name="condition_explanation_window_hourly_precip_note">La condizione usa le precipitazioni accumulate nell’ora precedente (H−1–H) e la temperatura all’ora H, se disponibile.</string>
     <string name="condition_explanation_window_hourly_mixed_note">Il consenso combina dati validi all’ora H e precipitazioni dell’ora precedente. Sono mostrati entrambi gli orari.</string>
     <string name="condition_explanation_window_precipitation_label">Periodo delle precipitazioni</string>
@@ -1344,4 +1344,10 @@ dato</string>
     <string name="home_scenario_unknown">Sconosciuto</string>
     <string name="home_scenario_hourly_ranges">Intervalli orari</string>
     <string name="home_scenario_hourly_guide">Linea: min–max · punto: mediana. —: dati mancanti. Rapporto: modelli disponibili. Pioggia e raffiche: intervallo; temperatura e nuvole: inizio.</string>
+    <string name="condition_reason_wmo_precip_disagreement">Il codice meteo istantaneo e le precipitazioni del periodo possono differire o cambiare. La condizione è incerta.</string>
+    <string name="condition_reason_possible_precip">Una quantità o probabilità bassa di precipitazioni non conferma la pioggia come condizione dominante.</string>
+    <string name="condition_reason_possible_fog">Possibile nebbia (visibilità non disponibile)</string>
+    <string name="condition_wet_unknown_type">Precipitazioni previste, tipo incerto</string>
+    <string name="home_scenario_precipitation_uncertain">Precipitazioni possibili o di tipo incerto</string>
+    <string name="sunshine_evidence_range">Intervallo da dati e ipotesi: %1$d–%2$d min. Famiglie rappresentate: %3$d %%. Non è un intervallo di confidenza.</string>
 </resources>
