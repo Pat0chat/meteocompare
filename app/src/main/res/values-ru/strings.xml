@@ -1001,7 +1001,7 @@
     <string name="current_location_last_updated">Местоположение: %1$s</string>
     <string name="current_location_refresh_timestamp_description">Местоположение обновлено %1$s. Нажмите, чтобы обновить только местоположение.</string>
     <string name="current_location_stale">Нужно обновить местоположение</string>
-    <string name="current_location_widget_note">Виджет использует последнюю сохранённую область. Нажмите ↻ на виджете или откройте MeteoCompare для обновления местоположения (без фонового отслеживания).</string>
+    <string name="current_location_widget_note">Виджет использует последнюю сохранённую область. Нажмите ↻, если кнопка отображается, или откройте MeteoCompare для обновления местоположения (без фонового отслеживания).</string>
     <string name="widget_current_location_refresh">Обновить местоположение</string>
     <string name="widget_current_location_refresh_short">↻</string>
     <string name="widget_current_location_refresh_title">Обновление местоположения</string>

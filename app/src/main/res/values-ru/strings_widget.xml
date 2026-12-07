@@ -82,4 +82,5 @@
     <string name="widget_config_text_size_note">Авто немного увеличивает текст, если позволяет место. В очень малых виджетах ручные размеры ограничены во избежание обрезки.</string>
     <string name="widget_config_text_size_auto">Настраивать автоматически</string>
     <string name="widget_config_text_size_value">%1$d %%</string>
+    <string name="widget_config_show_location_refresh">Показывать кнопку обновления местоположения</string>
 </resources>

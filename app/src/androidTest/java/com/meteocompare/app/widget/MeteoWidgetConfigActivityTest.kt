@@ -120,6 +120,24 @@ class MeteoWidgetConfigActivityTest {
     }
 
     @Test
+    fun location_refresh_toggle_is_only_for_current_location_and_survives_rotation() {
+        scenario.close()
+        val current = TestFixtures.paris.copy(id = "current:977:47", name = "My location")
+        cities.setFavorites(listOf(TestFixtures.paris, current))
+        launchConfiguration(widgetId)
+        composeRule.onNodeWithTag(TAG_WIDGET_SHOW_LOCATION_REFRESH).assertDoesNotExist()
+        composeRule.onNodeWithTag("$TAG_WIDGET_CITY${current.id}").performScrollTo().performClick()
+        composeRule.onNodeWithTag(TAG_WIDGET_SHOW_LOCATION_REFRESH)
+            .performScrollTo().assertIsOn().performClick().assertIsOff()
+        scenario.recreate()
+        waitForForm()
+        composeRule.onNodeWithTag(TAG_WIDGET_SHOW_LOCATION_REFRESH).performScrollTo().assertIsOff()
+        composeRule.onNodeWithTag(TAG_WIDGET_CANCEL).performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) { scenario.state == Lifecycle.State.DESTROYED }
+        assertTrue(WidgetConfiguration.fromPreferences(readPreferences(widgetId)).showLocationRefresh)
+    }
+
+    @Test
     fun current_conditions_toggle_is_enabled_by_default() {
         composeRule.onNodeWithTag(TAG_WIDGET_SHOW_CURRENT_CONDITIONS)
             .performScrollTo().assertIsOn()

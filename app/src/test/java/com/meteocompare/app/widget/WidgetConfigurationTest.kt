@@ -41,6 +41,23 @@ class WidgetConfigurationTest {
         assertEquals(true, WidgetConfiguration.fromPreferences(second).showCurrentConditions)
     }
 
+    @Test fun location_refresh_visibility_defaults_to_on_and_is_per_widget() {
+        val first = preferencesOf(
+            WidgetPreferences.RefreshTickKey to 42L,
+            WidgetPreferences.LastDispatchAtKey to 66L
+        ).toMutablePreferences()
+        val second = emptyPreferences()
+        assertEquals(true, WidgetConfiguration.fromPreferences(first).showLocationRefresh)
+        val hidden = WidgetConfiguration(cityId = "current", showLocationRefresh = false)
+        hidden.writeTo(first)
+        assertEquals(hidden, WidgetConfiguration.fromPreferences(first))
+        assertEquals(true, WidgetConfiguration.fromPreferences(second).showLocationRefresh)
+        assertEquals(42L, first[WidgetPreferences.RefreshTickKey])
+        assertEquals(66L, first[WidgetPreferences.LastDispatchAtKey])
+        hidden.copy(showLocationRefresh = true).writeTo(first)
+        assertEquals(true, WidgetConfiguration.fromPreferences(first).showLocationRefresh)
+    }
+
     @Test fun text_size_is_per_widget_and_refresh_state_is_preserved() {
         val prefs = preferencesOf(
             WidgetPreferences.RefreshTickKey to 37L,

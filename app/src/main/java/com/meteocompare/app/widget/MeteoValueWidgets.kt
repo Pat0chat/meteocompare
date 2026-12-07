@@ -125,7 +125,9 @@ internal class MeteoInsightWidget : GlanceAppWidget() {
                 GlanceTheme {
                     InsightWidgetContent(
                         data = data,
-                        isCurrentLocation = shouldShowWidgetLocationAction(cityId),
+                        isCurrentLocation = shouldShowWidgetLocationAction(cityId) &&
+                            (prefs[WidgetPreferences.ShowLocationRefreshKey]
+                                ?: WidgetPreferences.DEFAULT_SHOW_LOCATION_REFRESH),
                         opacityPct = opacityPct,
                         customBackgroundArgb = customBackground,
                         customTextArgb = customText,

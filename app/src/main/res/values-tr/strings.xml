@@ -1097,7 +1097,7 @@
     <string name="current_location_last_updated">Konum: %1$s</string>
     <string name="current_location_refresh_timestamp_description">Konum en son %1$s güncellendi. Yalnızca konumumu güncellemek için dokunun.</string>
     <string name="current_location_stale">Konumun güncellenmesi gerekiyor</string>
-    <string name="current_location_widget_note">Widget, son kaydedilen alanı kullanır. Konumunuzu güncellemek için widget\'taki ↻ simgesine dokunun veya MeteoCompare uygulamasını açın (arka planda izleme yoktur).</string>
+    <string name="current_location_widget_note">Widget, son kaydedilen alanı kullanır. Konumunuzu güncellemek için düğme görünüyorsa ↻ simgesine dokunun veya MeteoCompare uygulamasını açın (arka planda izleme yoktur).</string>
     <string name="widget_current_location_refresh">Konumumu güncelle</string>
     <string name="widget_current_location_refresh_short">↻</string>
     <string name="widget_current_location_refresh_title">Konumum güncelleniyor</string>

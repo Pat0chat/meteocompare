@@ -1099,7 +1099,7 @@
     <string name="current_location_last_updated">Location: %1$s</string>
     <string name="current_location_refresh_timestamp_description">Location last updated %1$s. Tap to update my location only.</string>
     <string name="current_location_stale">Location needs updating</string>
-    <string name="current_location_widget_note">The widget uses the last saved area. Tap ↻ on the widget or open MeteoCompare to update your location (no background tracking).</string>
+    <string name="current_location_widget_note">The widget uses the last saved area. Tap ↻ on the widget if the button is shown, or open MeteoCompare to update your location (no background tracking).</string>
     <string name="widget_current_location_refresh">Update my location</string>
     <string name="widget_current_location_refresh_short">↻</string>
     <string name="widget_current_location_refresh_title">Updating my location</string>

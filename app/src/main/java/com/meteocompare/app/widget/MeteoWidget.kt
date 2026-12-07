@@ -227,14 +227,17 @@ internal class MeteoWidget : GlanceAppWidget() {
                 GlanceTheme {
                     WidgetContent(
                         data = data,
-                        isCurrentLocation = shouldShowWidgetLocationAction(cityId),
+                        isCurrentLocation = shouldShowWidgetLocationAction(cityId) &&
+                            (prefs[WidgetPreferences.ShowLocationRefreshKey]
+                                ?: WidgetPreferences.DEFAULT_SHOW_LOCATION_REFRESH),
                         opacityPct = opacityPct,
                         customBgArgb = customBgArgb,
                         customTextArgb = customTextArgb,
                         cornerStyle = cornerStyle,
                         customCornerRadiusDp = customCornerRadiusDp,
                         contentSpacing = contentSpacing,
-                        showCurrentConditions = showCurrentConditions
+                        showCurrentConditions = showCurrentConditions,
+                        compactTextScale = compactWidgetTextScale(autoTextSize, textSizePct)
                     )
                 }
             }
@@ -256,7 +259,8 @@ private fun WidgetContent(
     cornerStyle: WidgetCornerStyle,
     customCornerRadiusDp: Int,
     contentSpacing: WidgetContentSpacing,
-    showCurrentConditions: Boolean
+    showCurrentConditions: Boolean,
+    compactTextScale: Float
 ) {
     // Material 3 / Material Expressive : le mode Auto s'appuie directement
     // sur les rôles de couleur Glance. Sur Android 12+, ils suivent la palette
@@ -358,6 +362,11 @@ private fun WidgetContent(
         widthDp, heightDp, cornerStyle, rootHorizontalInsetDp, rootVerticalInsetDp
     )
     val displayCurrentConditions = shouldDisplayCurrentConditions(layoutKind, showCurrentConditions)
+    val usableWidthDp = (widthDp - 2f * rootHorizontalInsetDp).coerceAtLeast(1f)
+    val systemFontScale = context.resources.configuration.fontScale
+    val compactHeightDp = (heightDp - 2f * rootVerticalInsetDp -
+        (if (isCurrentLocation) compactLocationFooterHeightDp(LocalWidgetTextScale.current, systemFontScale)
+        else 0f)).coerceAtLeast(1f)
 
     WidgetSurface(
         background = container,
@@ -377,7 +386,9 @@ private fun WidgetContent(
                         softSurface = softSurface
                     )
                     else -> when (layoutKind) {
-                        WidgetLayoutKind.TINY -> TinyLayout(data, onContainer)
+                        WidgetLayoutKind.TINY -> CompositionLocalProvider(LocalWidgetTextScale provides compactTextScale) {
+                            TinyLayout(data, onContainer, usableWidthDp, compactHeightDp, systemFontScale)
+                        }
                         WidgetLayoutKind.EXTRA_LARGE -> ExtraLargeLayout(
                             data = data,
                             onContainer = onContainer,
@@ -427,10 +438,10 @@ private fun WidgetContent(
                             NarrowTallLayout(data, onContainer, onContainerMuted,
                                 showCurrentConditions = showCurrentConditions)
                         } else {
-                            SmallLayout(
-                                data, onContainer,
-                                allowCity = widthDp - 2f * rootHorizontalInsetDp >= 142f
-                            )
+                            CompositionLocalProvider(LocalWidgetTextScale provides compactTextScale) {
+                                SmallLayout(data, onContainer, usableWidthDp, compactHeightDp, systemFontScale,
+                                    allowCity = shouldShowCityInSmallWidget(widthDp, heightDp))
+                            }
                         }
                     }
                 }
@@ -448,73 +459,39 @@ private fun WidgetContent(
     }
 }
 
-/**
- * Layout 1×1 — icône | Column(temp, confidence%).
- *
- * ─── Contraintes de rendu ────────────────────────────────────────────────
- * Sur 40-90dp par côté, TOUT compte : chaque sp de font, chaque dp de
- * spacing. Design contraint à trois informations :
- *   - Icône météo (le "signal" primaire — "il fait quoi dehors ?")
- *   - Température (le "chiffre" — "combien ?")
- *   - Confiance % (le "signal éditorial" — c'est ce qui distingue notre
- *     widget d'un widget météo générique)
- *
- * La ville est OMISE : sur 1×1 il n'y a physiquement pas de place, et
- * l'utilisateur sait quelle ville il a choisie (le widget est le sien).
- * Le min/max, la couverture nuageuse, les prévisions étendues sont aussi
- * omis — les rendus compacts les couvrent déjà.
- *
- * ─── Choix de disposition ────────────────────────────────────────────────
- * Column verticale plutôt que Row horizontale : les cellules 1×1 sont
- * typiquement plus HAUTES que larges (les grilles Android modernes ont des
- * cellules ~70dp × 100dp). Empiler icône, temp, confidence en 3 lignes
- * remplit mieux la surface qu'une ligne horizontale qui écraserait les
- * éléments.
- *
- * Les tailles sont adaptatives : sous 70dp de haut (ou 60dp de large),
- * le pictogramme descend à 22dp et la typographie se resserre pour éviter
- * tout débordement sur les grilles de launchers les plus compactes.
- */
+/** Compact vertical weather summary, sized after root padding and location footer. */
 @Composable
-private fun TinyLayout(data: WidgetData, onContainer: ColorProvider, units: WeatherUnits = LocalWeatherUnits.current) {
-    val size = LocalSize.current
-    val micro = size.height.value < 52f || size.width.value < 52f
-    val dense = size.height.value < 72f || size.width.value < 64f
-    val glyphSize = when {
-        micro -> 15
-        dense -> 20
-        else -> 30
-    }
-    val tempSize = when {
-        micro -> 9.sp
-        dense -> 12.sp
-        else -> 16.sp
-    }
-
+private fun TinyLayout(
+    data: WidgetData,
+    onContainer: ColorProvider,
+    widthDp: Float,
+    heightDp: Float,
+    systemFontScale: Float,
+    units: WeatherUnits = LocalWeatherUnits.current
+) {
+    val temperature = formatTemp(data.currentTemp, units = units)
+    val sizing = compactWeatherSizing(widthDp, heightDp, vertical = true,
+        textScale = LocalWidgetTextScale.current, systemFontScale = systemFontScale,
+        temperatureCharacters = temperature.length, hasConfidence = data.confidencePct != null)
     Column(
         modifier = GlanceModifier.fillMaxSize(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        WeatherGlyph(data.currentCondition, isNight = data.currentIsNight == true, sizeDp = glyphSize, decision = data.currentConditionDecision)
+        WeatherGlyph(data.currentCondition, isNight = data.currentIsNight == true,
+            sizeDp = sizing.glyphDp, decision = data.currentConditionDecision)
         Text(
-            text = formatTemp(data.currentTemp, units = units),
-            style = TextStyle(
-                color = onContainer,
-                fontSize = (tempSize).widgetScaled(),
-                fontWeight = FontWeight.Bold
-            ),
+            text = temperature,
+            style = TextStyle(color = onContainer, fontSize = sizing.temperatureSp.sp.widgetScaled(),
+                fontWeight = FontWeight.Bold),
             maxLines = 1
         )
-        if (!micro) {
+        if (sizing.showConfidence) {
             data.confidencePct?.let {
                 Text(
                     text = "$it%",
-                    style = TextStyle(
-                        color = confidenceTextColor(it),
-                        fontSize = (if (dense) 7.sp else 9.sp).widgetScaled(),
-                        fontWeight = FontWeight.Medium
-                    ),
+                    style = TextStyle(color = confidenceTextColor(it),
+                        fontSize = sizing.confidenceSp.sp.widgetScaled(), fontWeight = FontWeight.Medium),
                     maxLines = 1
                 )
             }
@@ -611,74 +588,52 @@ private fun NarrowTallLayout(
 private fun SmallLayout(
     data: WidgetData,
     onContainer: ColorProvider,
-    allowCity: Boolean = true,
+    widthDp: Float,
+    heightDp: Float,
+    systemFontScale: Float,
+    allowCity: Boolean,
     units: WeatherUnits = LocalWeatherUnits.current
 ) {
-    val size = LocalSize.current
-    val profile = singleRowWidgetHeightProfile(size.height.value)
-    val showCity = allowCity && shouldShowCityInSmallWidget(size.width.value, size.height.value)
-    val glyphSize = when (profile) {
-        SingleRowWidgetHeightProfile.VERY_DENSE -> 26
-        SingleRowWidgetHeightProfile.DENSE -> 30
-        SingleRowWidgetHeightProfile.REGULAR -> 34
-    }
-    val citySize = when (profile) {
-        SingleRowWidgetHeightProfile.VERY_DENSE -> 10.sp
-        SingleRowWidgetHeightProfile.DENSE -> 11.sp
-        SingleRowWidgetHeightProfile.REGULAR -> 13.sp
-    }
-    val tempSize = when (profile) {
-        SingleRowWidgetHeightProfile.VERY_DENSE -> 17.sp
-        SingleRowWidgetHeightProfile.DENSE -> 19.sp
-        SingleRowWidgetHeightProfile.REGULAR -> 20.sp
-    }
-    val confidenceSize = when (profile) {
-        SingleRowWidgetHeightProfile.VERY_DENSE -> 8.sp
-        SingleRowWidgetHeightProfile.DENSE -> 9.sp
-        SingleRowWidgetHeightProfile.REGULAR -> 11.sp
-    }
-
+    val temperature = formatTemp(data.currentTemp, units = units)
+    val sizing = compactWeatherSizing(widthDp, heightDp, vertical = false,
+        textScale = LocalWidgetTextScale.current, systemFontScale = systemFontScale,
+        temperatureCharacters = temperature.length, hasConfidence = data.confidencePct != null,
+        allowCity = allowCity && data.cityName != null)
     Row(
         modifier = GlanceModifier.fillMaxSize(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        WeatherGlyph(data.currentCondition, isNight = data.currentIsNight == true, sizeDp = glyphSize, decision = data.currentConditionDecision)
-        Spacer(GlanceModifier.width(if (profile == SingleRowWidgetHeightProfile.VERY_DENSE) 4.dp else 6.dp))
+        WeatherGlyph(data.currentCondition, isNight = data.currentIsNight == true,
+            sizeDp = sizing.glyphDp, decision = data.currentConditionDecision)
+        Spacer(GlanceModifier.width(4.dp))
         Column {
-            if (showCity) {
+            if (sizing.showCity) {
                 data.cityName?.let {
                     Text(
                         text = it,
-                        style = TextStyle(
-                            color = onContainer,
-                            fontSize = (citySize).widgetScaled(),
-                            fontWeight = FontWeight.Medium
-                        ),
+                        style = TextStyle(color = onContainer, fontSize = sizing.citySp.sp.widgetScaled(),
+                            fontWeight = FontWeight.Medium),
                         maxLines = 1
                     )
                 }
                 Spacer(GlanceModifier.height(1.dp))
             }
             Text(
-                text = formatTemp(data.currentTemp, units = units),
-                style = TextStyle(
-                    color = onContainer,
-                    fontSize = (tempSize).widgetScaled(),
-                    fontWeight = FontWeight.Bold
-                ),
+                text = temperature,
+                style = TextStyle(color = onContainer, fontSize = sizing.temperatureSp.sp.widgetScaled(),
+                    fontWeight = FontWeight.Bold),
                 maxLines = 1
             )
-            data.confidencePct?.let {
-                Text(
-                    text = "$it%",
-                    style = TextStyle(
-                        color = confidenceTextColor(it),
-                        fontSize = (confidenceSize).widgetScaled(),
-                        fontWeight = FontWeight.Medium
-                    ),
-                    maxLines = 1
-                )
+            if (sizing.showConfidence) {
+                data.confidencePct?.let {
+                    Text(
+                        text = "$it%",
+                        style = TextStyle(color = confidenceTextColor(it),
+                            fontSize = sizing.confidenceSp.sp.widgetScaled(), fontWeight = FontWeight.Medium),
+                        maxLines = 1
+                    )
+                }
             }
         }
     }

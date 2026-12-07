@@ -100,4 +100,5 @@
     <string name="widget_config_text_size_note">Auto increases text slightly when space allows. Manual sizes are limited in very small widgets to avoid clipping.</string>
     <string name="widget_config_text_size_auto">Adjust automatically</string>
     <string name="widget_config_text_size_value">%1$d %%</string>
+    <string name="widget_config_show_location_refresh">Show location refresh button</string>
 </resources>

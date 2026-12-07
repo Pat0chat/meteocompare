@@ -17,7 +17,8 @@ internal data class WidgetConfiguration(
     val contentSpacing: WidgetContentSpacing = WidgetContentSpacing.NORMAL,
     val showCurrentConditions: Boolean = WidgetPreferences.DEFAULT_SHOW_CURRENT_CONDITIONS,
     val textSizePct: Int = WidgetPreferences.DEFAULT_TEXT_SIZE_PCT,
-    val autoTextSize: Boolean = WidgetPreferences.DEFAULT_AUTO_TEXT_SIZE
+    val autoTextSize: Boolean = WidgetPreferences.DEFAULT_AUTO_TEXT_SIZE,
+    val showLocationRefresh: Boolean = WidgetPreferences.DEFAULT_SHOW_LOCATION_REFRESH
 ) {
     /** N'écrit QUE les options de présentation : les ticks et états de refresh
      * restent exactement tels que WorkManager les a enregistrés. */
@@ -34,6 +35,7 @@ internal data class WidgetConfiguration(
             WidgetPreferences.MIN_TEXT_SIZE_PCT, WidgetPreferences.MAX_TEXT_SIZE_PCT
         )
         prefs[WidgetPreferences.AutoTextSizeKey] = autoTextSize
+        prefs[WidgetPreferences.ShowLocationRefreshKey] = showLocationRefresh
         if (backgroundColorArgb != null) prefs[WidgetPreferences.BackgroundColorKey] = backgroundColorArgb
         else prefs.remove(WidgetPreferences.BackgroundColorKey)
         if (textColorArgb != null) prefs[WidgetPreferences.TextColorKey] = textColorArgb
@@ -68,7 +70,9 @@ internal data class WidgetConfiguration(
                 WidgetPreferences.MIN_TEXT_SIZE_PCT, WidgetPreferences.MAX_TEXT_SIZE_PCT
             ),
             autoTextSize = prefs[WidgetPreferences.AutoTextSizeKey]
-                ?: WidgetPreferences.DEFAULT_AUTO_TEXT_SIZE
+                ?: WidgetPreferences.DEFAULT_AUTO_TEXT_SIZE,
+            showLocationRefresh = prefs[WidgetPreferences.ShowLocationRefreshKey]
+                ?: WidgetPreferences.DEFAULT_SHOW_LOCATION_REFRESH
         )
     }
 }

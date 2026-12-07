@@ -25,4 +25,46 @@ class WidgetTextSizingPolicyTest {
             assertTrue(widgetTextScale((w + 10).toFloat(), (h + 10).toFloat(), true, 100) >= base)
         }
     }
+    @Test fun `compact manual scale uses the full requested range when it fits`() {
+        val normal = compactWeatherSizing(80f, 80f, true, 1f, 1f, 3, true)
+        val large = compactWeatherSizing(80f, 80f, true, 1.4f, 1f, 3, true)
+        assertTrue(large.temperatureSp * 1.4f > normal.temperatureSp * 1.2f)
+        assertEquals(normal.glyphDp, large.glyphDp)
+        assertEquals(1.4f, compactWidgetTextScale(false, 140), 0.001f)
+        assertEquals(0.85f, compactWidgetTextScale(false, 0), 0.001f)
+        assertEquals(1f, compactWidgetTextScale(true, 140), 0.001f)
+    }
+
+    @Test fun `removing margins and footer frees room for weather glyph and text`() {
+        val footer = compactLocationFooterHeightDp(1f, 1f)
+        val padded = compactWeatherSizing(68f, 72f - footer, true, 1f, 1f, 3, true)
+        val unpadded = compactWeatherSizing(80f, 80f, true, 1f, 1f, 3, true)
+        assertTrue(unpadded.glyphDp > padded.glyphDp)
+        assertTrue(unpadded.temperatureSp > padded.temperatureSp)
+        assertTrue(unpadded.showConfidence)
+        assertTrue(compactLocationFooterHeightDp(1.1f, 2f) > footer)
+    }
+
+    @Test fun `compact sizing fits estimated width and height at launcher and accessibility extremes`() {
+        for (vertical in listOf(true, false))
+            for (w in (if (vertical) 24..104 else 70..210) step 4)
+                for (h in 12..120 step 4)
+                    for (scale in listOf(0.85f, 1f, 1.4f))
+                        for (font in listOf(1f, 1.3f, 2f))
+                            for (chars in 3..6) {
+                                val p = compactWeatherSizing(w.toFloat(), h.toFloat(), vertical,
+                                    scale, font, chars, hasConfidence = true, allowCity = true)
+                                val textSp = p.temperatureSp +
+                                    (if (p.showConfidence) p.confidenceSp else 0f) +
+                                    (if (p.showCity) p.citySp else 0f)
+                                val usedH = textSp * scale * font * 1.4f +
+                                    (if (vertical) p.glyphDp.toFloat() else 0f) +
+                                    (if (p.showCity) 1f else 0f)
+                                val usedW = p.temperatureSp * scale * font * chars * 0.75f +
+                                    (if (vertical) 0f else p.glyphDp + 4f)
+                                assertTrue("height $w x $h: $p", usedH <= h + 0.01f)
+                                assertTrue("width $w x $h: $p", usedW <= w + 0.01f)
+                                assertTrue(p.glyphDp in 1..50 && p.glyphDp <= h && p.glyphDp <= w)
+                            }
+    }
 }

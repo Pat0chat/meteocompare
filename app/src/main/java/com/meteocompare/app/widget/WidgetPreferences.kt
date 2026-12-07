@@ -38,6 +38,10 @@ internal object WidgetPreferences {
     val ShowCurrentConditionsKey = booleanPreferencesKey("widget_show_current_conditions")
     const val DEFAULT_SHOW_CURRENT_CONDITIONS = true
 
+    /** Presentation only; hiding the action does not change location refresh policy. */
+    val ShowLocationRefreshKey = booleanPreferencesKey("widget_show_location_refresh")
+    const val DEFAULT_SHOW_LOCATION_REFRESH = true
+
     /**
      * Refresh tick — timestamp (ms epoch) de la dernière demande de refresh
      * automatique par [WidgetRefreshWorker]. Utilisé comme clé du

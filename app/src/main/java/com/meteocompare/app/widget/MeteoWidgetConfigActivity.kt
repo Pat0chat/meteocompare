@@ -42,6 +42,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -155,29 +156,36 @@ class MeteoWidgetConfigActivity : ComponentActivity() {
 
         setContent {
             MeteoCompareTheme {
-                WidgetConfigScreen(
-                    widgetId = widgetId,
-                    insightMode = isInsightWidgetProvider(providerClassName),
-                    onSave = { cityId, opacityPct, forecastMode, bgColorArgb, textColorArgb,
-                               cornerStyle, cornerRadiusDp, contentSpacing, showCurrentConditions, textSizePct, autoTextSize ->
-                        persistAndFinish(
-                            widgetId = widgetId,
-                            expectedProviderClassName = providerClassName,
-                            cityId = cityId,
-                            opacityPct = opacityPct,
-                            forecastMode = forecastMode,
-                            bgColorArgb = bgColorArgb,
-                            textColorArgb = textColorArgb,
-                            cornerStyle = cornerStyle,
-                            cornerRadiusDp = cornerRadiusDp,
-                            contentSpacing = contentSpacing,
-                            showCurrentConditions = showCurrentConditions,
-                            textSizePct = textSizePct,
-                            autoTextSize = autoTextSize
-                        )
-                    },
-                    onCancel = { finish() }
-                )
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background,
+                    contentColor = MaterialTheme.colorScheme.onBackground
+                ) {
+                    WidgetConfigScreen(
+                        widgetId = widgetId,
+                        insightMode = isInsightWidgetProvider(providerClassName),
+                        onSave = { cityId, opacityPct, forecastMode, bgColorArgb, textColorArgb,
+                                   cornerStyle, cornerRadiusDp, contentSpacing, showCurrentConditions, textSizePct, autoTextSize, showLocationRefresh ->
+                            persistAndFinish(
+                                widgetId = widgetId,
+                                expectedProviderClassName = providerClassName,
+                                cityId = cityId,
+                                opacityPct = opacityPct,
+                                forecastMode = forecastMode,
+                                bgColorArgb = bgColorArgb,
+                                textColorArgb = textColorArgb,
+                                cornerStyle = cornerStyle,
+                                cornerRadiusDp = cornerRadiusDp,
+                                contentSpacing = contentSpacing,
+                                showCurrentConditions = showCurrentConditions,
+                                textSizePct = textSizePct,
+                                autoTextSize = autoTextSize,
+                                showLocationRefresh = showLocationRefresh
+                            )
+                        },
+                        onCancel = { finish() }
+                    )
+                }
             }
         }
     }
@@ -230,7 +238,8 @@ class MeteoWidgetConfigActivity : ComponentActivity() {
         contentSpacing: WidgetContentSpacing,
         showCurrentConditions: Boolean,
         textSizePct: Int,
-        autoTextSize: Boolean
+        autoTextSize: Boolean,
+        showLocationRefresh: Boolean
     ) {
         val appCtx = applicationContext
         if (saveInProgress) return
@@ -270,7 +279,8 @@ class MeteoWidgetConfigActivity : ComponentActivity() {
                             contentSpacing = contentSpacing,
                             showCurrentConditions = showCurrentConditions,
                             textSizePct = textSizePct,
-                            autoTextSize = autoTextSize
+                            autoTextSize = autoTextSize,
+                            showLocationRefresh = showLocationRefresh
                         ).writeTo(this)
                         // Le rendu direct compte comme dispatch : un onUpdate
                         // launcher arrivé juste après ne doit pas retrigger.
@@ -329,7 +339,7 @@ private fun WidgetConfigScreen(
              bgColorArgb: Int?, textColorArgb: Int?, cornerStyle: WidgetCornerStyle,
              cornerRadiusDp: Int, contentSpacing: WidgetContentSpacing,
              showCurrentConditions: Boolean, textSizePct: Int,
-             autoTextSize: Boolean) -> Unit,
+             autoTextSize: Boolean, showLocationRefresh: Boolean) -> Unit,
     onCancel: () -> Unit
 ) {
     val context = LocalContext.current.applicationContext
@@ -390,7 +400,7 @@ private fun WidgetConfigForm(
              bgColorArgb: Int?, textColorArgb: Int?, cornerStyle: WidgetCornerStyle,
              cornerRadiusDp: Int, contentSpacing: WidgetContentSpacing,
              showCurrentConditions: Boolean, textSizePct: Int,
-             autoTextSize: Boolean) -> Unit,
+             autoTextSize: Boolean, showLocationRefresh: Boolean) -> Unit,
     onCancel: () -> Unit
 ) {
     var selectedCityId by rememberSaveable(widgetId) {
@@ -412,6 +422,7 @@ private fun WidgetConfigForm(
     var contentSpacing by rememberSaveable(widgetId) { mutableStateOf(initial.contentSpacing) }
     var textSizePct by rememberSaveable(widgetId) { mutableFloatStateOf(initial.textSizePct.toFloat()) }
     var autoTextSize by rememberSaveable(widgetId) { mutableStateOf(initial.autoTextSize) }
+    var showLocationRefresh by rememberSaveable(widgetId) { mutableStateOf(initial.showLocationRefresh) }
     var editingColor by rememberSaveable(widgetId) { mutableStateOf<String?>(null) }
 
     if (editingColor != null) {
@@ -545,6 +556,22 @@ private fun WidgetConfigForm(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp)
             )
+            Row(
+                modifier = Modifier.fillMaxWidth()
+                    .toggleable(value = showLocationRefresh, role = Role.Switch,
+                        onValueChange = { showLocationRefresh = it })
+                    .testTag(TAG_WIDGET_SHOW_LOCATION_REFRESH)
+                    .padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.widget_config_show_location_refresh),
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyLarge
+                )
+                Spacer(Modifier.width(12.dp))
+                Switch(checked = showLocationRefresh, onCheckedChange = null)
+            }
         }
         Spacer(Modifier.height(24.dp))
 
@@ -968,7 +995,7 @@ private fun WidgetConfigForm(
                     selectedCityId?.let { id ->
                         onSave(id, opacityPct.toInt(), forecastMode, bgColorArgb, textColorArgb,
                             cornerStyle, cornerRadiusDp.toInt(), contentSpacing,
-                            showCurrentConditions, textSizePct.toInt(), autoTextSize)
+                            showCurrentConditions, textSizePct.toInt(), autoTextSize, showLocationRefresh)
                     }
                 },
                 enabled = selectedCityId != null && opacityIsValid,
@@ -1299,6 +1326,7 @@ internal const val TAG_WIDGET_CORNER_CUSTOM = "widget_corner_custom"
 internal const val TAG_WIDGET_CORNER_RADIUS = "widget_corner_radius"
 internal const val TAG_WIDGET_SPACING = "widget_spacing_"
 internal const val TAG_WIDGET_CONFIG_ROOT = "widget_config_root"
+internal const val TAG_WIDGET_SHOW_LOCATION_REFRESH = "widget_show_location_refresh"
 internal const val TAG_WIDGET_SHOW_CURRENT_CONDITIONS = "widget_show_current_conditions"
 internal const val TAG_WIDGET_RESIZE_TIP = "widget_resize_tip"
 internal const val TAG_WIDGET_CITY = "widget_city_"

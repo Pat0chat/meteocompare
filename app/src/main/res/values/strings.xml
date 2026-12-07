@@ -1100,7 +1100,7 @@
     <string name="current_location_last_updated">Position : %1$s</string>
     <string name="current_location_refresh_timestamp_description">Dernière position actualisée le %1$s. Toucher pour actualiser uniquement ma position.</string>
     <string name="current_location_stale">Position à actualiser</string>
-    <string name="current_location_widget_note">Le widget utilise la dernière zone enregistrée. Touchez ↻ sur le widget ou ouvrez MeteoCompare pour actualiser la position (pas de suivi en arrière-plan).</string>
+    <string name="current_location_widget_note">Le widget utilise la dernière zone enregistrée. Si le bouton est affiché, touchez ↻ sur le widget, ou ouvrez MeteoCompare pour actualiser la position (pas de suivi en arrière-plan).</string>
     <string name="widget_current_location_refresh">Actualiser ma position</string>
     <string name="widget_current_location_refresh_short">↻</string>
     <string name="widget_current_location_refresh_title">Actualisation de la position</string>
