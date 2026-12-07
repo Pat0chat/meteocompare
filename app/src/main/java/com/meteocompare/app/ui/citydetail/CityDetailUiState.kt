@@ -26,7 +26,7 @@ sealed interface CityDetailUiState {
      * encore en cours (chargement séparé, en parallèle du forecast).
      *
      * `hourlyBands` (température), `hourlyPrecipBands` (précipitations), et
-     * `hourlyWindBands` (vent) alimentent les trois modes du graphe unique de
+     * `hourlyWindBands` (vent) et `hourlyCloudBands` (nuages) alimentent les quatre modes du graphe unique de
      * bande de convergence. On les précalcule dans le ViewModel pour éviter que
      * changer de mode dans l'UI ne déclenche un recalcul coûteux (jusqu'à
      * 168 timestamps × N modèles).
@@ -56,7 +56,8 @@ sealed interface CityDetailUiState {
         val engineContext: ForecastEngineContext = ForecastEngineContext.DEFAULT,
         /** Instant unique utilisé pour calculer et présenter les agrégats « maintenant ». */
         val calculatedAt: Instant,
-        val fetchedAt: Instant? = null
+        val fetchedAt: Instant? = null,
+        val hourlyCloudBands: List<HourlyConfidenceBand> = emptyList()
     ) : CityDetailUiState
 
     data class Error(val message: String) : CityDetailUiState

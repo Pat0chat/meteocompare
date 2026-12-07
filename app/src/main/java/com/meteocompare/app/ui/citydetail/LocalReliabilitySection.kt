@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Air
+import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Thermostat
 import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material3.Card
@@ -69,10 +70,11 @@ internal fun LocalReliabilitySection(
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
     onOpenRanking: (BiasVariable) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    cloudBands: List<HourlyConfidenceBand> = emptyList()
 ) {
-    val availableMetrics = remember(tempBands, precipBands, windBands, rankings) {
-        availableReliabilityMetrics(rankings, tempBands, precipBands, windBands)
+    val availableMetrics = remember(tempBands, precipBands, windBands, cloudBands, rankings) {
+        availableReliabilityMetrics(rankings, tempBands, precipBands, windBands, cloudBands)
     }
     if (availableMetrics.isEmpty()) return
 
@@ -81,12 +83,13 @@ internal fun LocalReliabilitySection(
     }
     val metric = savedMetric.takeIf { it in availableMetrics } ?: availableMetrics.first()
     val activeVariable = metric.toBiasVariable()
-    val activeRanking = rankings.forVariable(activeVariable)
+    val activeRanking = activeVariable?.let(rankings::forVariable)
     val activeAccent = metric.accentColor()
     val bands = when (metric) {
         ConfidenceMetric.TEMPERATURE -> tempBands
         ConfidenceMetric.PRECIPITATION -> precipBands
         ConfidenceMetric.WIND -> windBands
+        ConfidenceMetric.CLOUD -> cloudBands
     }
 
     Card(
@@ -117,7 +120,10 @@ internal fun LocalReliabilitySection(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp),
                     horizontalArrangement = Arrangement.End
                 ) {
-                    TextButton(onClick = { onOpenRanking(rankingVariableFor(activeVariable, rankings)) }) {
+                    TextButton(onClick = {
+                        onOpenRanking(activeVariable?.let { rankingVariableFor(it, rankings) }
+                            ?: rankings.firstAvailableVariable)
+                    }) {
                         Text(stringResource(R.string.local_ranking_view_all))
                     }
                 }
@@ -175,11 +181,12 @@ internal fun LocalReliabilitySection(
                             bands = bands,
                             metric = metric,
                             timezone = timezone,
-                            normals = normals
+                            normals = normals,
+                            modifier = Modifier.testTag("reliability-chart-${metric.name}")
                         )
                     }
 
-                    activeRanking.winner?.let { winner ->
+                    if (activeVariable != null) activeRanking?.winner?.let { winner ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -307,8 +314,10 @@ private fun ReliabilityMetricTabs(
             stringResource(
                 when (metric) {
                     ConfidenceMetric.TEMPERATURE -> R.string.metric_temperature
-                    ConfidenceMetric.PRECIPITATION -> R.string.metric_precipitation
+                    ConfidenceMetric.PRECIPITATION -> if (ConfidenceMetric.CLOUD in options)
+                        R.string.engine_metric_precipitation else R.string.metric_precipitation
                     ConfidenceMetric.WIND -> R.string.metric_wind
+                    ConfidenceMetric.CLOUD -> R.string.engine_metric_cloud
                 }
             )
         },
@@ -342,14 +351,16 @@ private fun reliabilitySubtitle(percent: Int?, familyCount: Int): String =
         stringResource(R.string.local_reliability_subtitle_models, familyCount)
     }
 
-private fun ConfidenceMetric.toBiasVariable(): BiasVariable = when (this) {
+private fun ConfidenceMetric.toBiasVariable(): BiasVariable? = when (this) {
     ConfidenceMetric.TEMPERATURE -> BiasVariable.TEMPERATURE
     ConfidenceMetric.PRECIPITATION -> BiasVariable.PRECIPITATION
     ConfidenceMetric.WIND -> BiasVariable.WIND_SPEED
+    ConfidenceMetric.CLOUD -> null
 }
 
 private fun metricIcon(metric: ConfidenceMetric): ImageVector = when (metric) {
     ConfidenceMetric.TEMPERATURE -> Icons.Outlined.Thermostat
     ConfidenceMetric.PRECIPITATION -> Icons.Outlined.WaterDrop
     ConfidenceMetric.WIND -> Icons.Outlined.Air
+    ConfidenceMetric.CLOUD -> Icons.Outlined.Cloud
 }

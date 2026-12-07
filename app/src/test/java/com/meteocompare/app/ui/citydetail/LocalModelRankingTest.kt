@@ -164,6 +164,17 @@ class LocalModelRankingTest {
         )
     }
 
+    @Test
+    fun `cloud is available only with an exploitable convergence chart`() {
+        val rankings = buildLocalModelRankings(BiasScreenState.EMPTY)
+        assertEquals(listOf(ConfidenceMetric.CLOUD), availableReliabilityMetrics(rankings,
+            emptyList(), emptyList(), emptyList(), confidenceBands()))
+        assertTrue(availableReliabilityMetrics(rankings,
+            emptyList(), emptyList(), emptyList(), confidenceBands().take(1)).isEmpty())
+        assertEquals(ConfidenceMetric.entries.toList(), availableReliabilityMetrics(rankings,
+            confidenceBands(), confidenceBands(), confidenceBands(), confidenceBands()))
+    }
+
     private fun confidenceBands(): List<HourlyConfidenceBand> = listOf(
         HourlyConfidenceBand(
             timestamp = Instant.parse("2026-01-01T00:00:00Z"),

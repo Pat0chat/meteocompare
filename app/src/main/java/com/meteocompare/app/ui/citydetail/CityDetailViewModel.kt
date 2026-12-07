@@ -864,6 +864,7 @@ class CityDetailViewModel @Inject constructor(
         val hourly = confidenceCalculator.hourlyTemperatureConfidence(forecast, engineContext = engineContext)
         val hourlyPrecip = confidenceCalculator.hourlyPrecipitationConfidence(forecast, engineContext = engineContext)
         val hourlyWind = confidenceCalculator.hourlyWindConfidence(forecast, engineContext = engineContext)
+        val hourlyCloud = confidenceCalculator.hourlyCloudConfidence(forecast, engineContext = engineContext)
         val currentConditionDecision = confidenceCalculator.currentWeatherDecision(forecast, calculationNow, engineContext)
         CityDetailUiState.Loaded(
             forecast = forecast,
@@ -871,6 +872,7 @@ class CityDetailViewModel @Inject constructor(
             hourlyBands = hourly,
             hourlyPrecipBands = hourlyPrecip,
             hourlyWindBands = hourlyWind,
+            hourlyCloudBands = hourlyCloud,
             currentTemp = confidenceCalculator.currentTemperature(forecast, calculationNow, engineContext),
             currentCondition = currentConditionDecision.condition,
             currentConditionDecision = currentConditionDecision,

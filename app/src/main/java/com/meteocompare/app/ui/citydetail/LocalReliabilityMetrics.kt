@@ -11,7 +11,8 @@ internal fun availableReliabilityMetrics(
     rankings: LocalModelRankings,
     tempBands: List<HourlyConfidenceBand>,
     precipBands: List<HourlyConfidenceBand>,
-    windBands: List<HourlyConfidenceBand>
+    windBands: List<HourlyConfidenceBand>,
+    cloudBands: List<HourlyConfidenceBand> = emptyList()
 ): List<ConfidenceMetric> = buildList {
     if (tempBands.size >= 2 || rankings.temperature.entries.isNotEmpty()) {
         add(ConfidenceMetric.TEMPERATURE)
@@ -21,5 +22,8 @@ internal fun availableReliabilityMetrics(
     }
     if (windBands.size >= 2 || rankings.wind.entries.isNotEmpty()) {
         add(ConfidenceMetric.WIND)
+    }
+    if (cloudBands.size >= 2) {
+        add(ConfidenceMetric.CLOUD)
     }
 }

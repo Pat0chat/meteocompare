@@ -5,7 +5,6 @@ import com.meteocompare.app.domain.util.HourlySampling
 import com.meteocompare.app.domain.util.forecastDailyWindDirection
 import com.meteocompare.app.domain.util.dailyAtmosphericMetrics
 import com.meteocompare.app.domain.util.dailyThermalAnomalies
-import com.meteocompare.app.domain.util.dailyConvectivePotentials
 import com.meteocompare.app.domain.util.summarizeConvectiveHours
 import com.meteocompare.app.domain.util.convectiveHours
 import com.meteocompare.app.domain.model.ForecastPhysicalLimits
@@ -275,6 +274,7 @@ private fun CityDetailLoadedStateBridge(
         hourlyBands = loaded.hourlyBands,
         hourlyPrecipBands = loaded.hourlyPrecipBands,
         hourlyWindBands = loaded.hourlyWindBands,
+        hourlyCloudBands = loaded.hourlyCloudBands,
         currentTemp = loaded.currentTemp,
         currentCondition = loaded.currentCondition,
         currentConditionDecision = loaded.currentConditionDecision,
@@ -360,6 +360,7 @@ internal fun CityDetailContent(
             hourlyBands = loaded.hourlyBands,
             hourlyPrecipBands = loaded.hourlyPrecipBands,
             hourlyWindBands = loaded.hourlyWindBands,
+            hourlyCloudBands = loaded.hourlyCloudBands,
             currentTemp = loaded.currentTemp,
             currentCondition = loaded.currentCondition,
             currentConditionDecision = loaded.currentConditionDecision,
@@ -641,6 +642,7 @@ private fun LoadedView(
     hourlyBands: List<HourlyConfidenceBand>,
     hourlyPrecipBands: List<HourlyConfidenceBand>,
     hourlyWindBands: List<HourlyConfidenceBand>,
+    hourlyCloudBands: List<HourlyConfidenceBand>,
     currentTemp: Double?,
     currentCondition: WeatherCondition?,
     currentConditionDecision: ConditionDecision? = null,
@@ -993,7 +995,8 @@ private fun LoadedView(
 
         val hasConfidenceData = hourlyBands.size >= 2 ||
                 hourlyPrecipBands.size >= 2 ||
-                hourlyWindBands.size >= 2
+                hourlyWindBands.size >= 2 ||
+                hourlyCloudBands.size >= 2
         if (hasConfidenceData || localRankings.hasAnyRanking) {
             item("local_reliability") {
                 LocalReliabilitySection(
@@ -1006,6 +1009,7 @@ private fun LoadedView(
                     tempBands = hourlyBands,
                     precipBands = hourlyPrecipBands,
                     windBands = hourlyWindBands,
+                    cloudBands = hourlyCloudBands,
                     timezone = forecast.city.timezone,
                     normals = normals,
                     expanded = reliabilityExpanded,
@@ -1294,27 +1298,7 @@ internal fun DetailedComparisonContent(
                     }
                     WeatherLegend()
                 }
-                val zone = resolveCityZone(forecast.city.timezone)
-                if (mode == DisplayMode.DAILY) {
-                    val potentials = remember(forecast, cityToday, zone) {
-                        forecast.dailyConvectivePotentials(cityToday, ForecastDisplayHorizon.DAYS, zone)
-                            .filter { it.second.peakCape != null || it.second.strongestSignal != null }
-                    }
-                    DetailTableCard {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(stringResource(R.string.convective_title), style = MaterialTheme.typography.titleSmall)
-                            AdaptationCaption(stringResource(R.string.convective_explanation))
-                            val locale = LocalConfiguration.current.locales[0]
-                            val dateFormat = remember(locale) { DateTimeFormatter.ofPattern("EEE d MMM", locale) }
-                            if (potentials.isEmpty()) AdaptationCaption(stringResource(R.string.convective_cape_unavailable))
-                            potentials.forEach { (date, potential) ->
-                                HorizontalDivider()
-                                Text(date.format(dateFormat), style = MaterialTheme.typography.labelLarge)
-                                ConvectivePotentialGraphic(potential, zone, units)
-                            }
-                        }
-                    }
-                } else {
+                if (mode == DisplayMode.HOURLY) {
                     val hours = remember(forecast, presentationNow) {
                         val (start, end) = computeHourlyHorizon(forecast.city.timezone, presentationNow)
                         forecast.convectiveHours(start, end)
@@ -1351,24 +1335,6 @@ internal fun DetailedComparisonContent(
                         )
                     }
                     MinMaxForecastLegend(normalsAvailable = normals != null)
-                    val anomalies = remember(forecast, cityToday, normals) {
-                        (0 until ForecastDisplayHorizon.DAYS).map { cityToday.plusDays(it.toLong()) }
-                            .mapNotNull { date -> forecast.dailyThermalAnomalies(date, normals)?.let { date to it } }
-                    }
-                    DetailTableCard {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(stringResource(R.string.local_thermal_title), style = MaterialTheme.typography.titleSmall)
-                            AdaptationCaption(stringResource(R.string.local_thermal_explanation))
-                            val locale = LocalConfiguration.current.locales[0]
-                            val dateFormat = remember(locale) { DateTimeFormatter.ofPattern("EEE d MMM", locale) }
-                            if (anomalies.isEmpty()) AdaptationCaption(stringResource(R.string.local_thermal_unavailable))
-                            anomalies.forEach { (date, anomaly) ->
-                                HorizontalDivider()
-                                Text(date.format(dateFormat), style = MaterialTheme.typography.labelLarge)
-                                ThermalAnomalyGraphic(anomaly, units)
-                            }
-                        }
-                    }
                 } else {
                     val apparentPrefix = stringResource(R.string.apparent_temperature_widget_prefix)
                     DetailTableCard {
@@ -1468,27 +1434,6 @@ internal fun DetailedComparisonContent(
                         onBiasChipClick = onBiasChipClick,
                         legend = { PrecipitationLegend() }
                     )
-                    val zone = resolveCityZone(forecast.city.timezone)
-                    val peaks = remember(forecast, cityToday, zone) {
-                        (0 until ForecastDisplayHorizon.DAYS).map { cityToday.plusDays(it.toLong()) }
-                            .map { it to forecast.dailyPrecipitationPeak(it, zone) }
-                            .filter { it.second.byModel.isNotEmpty() }
-                    }
-                    if (peaks.isNotEmpty()) {
-                        DetailTableCard {
-                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(stringResource(R.string.precipitation_peak_title), style = MaterialTheme.typography.titleSmall)
-                                Text(stringResource(R.string.precipitation_peak_explanation), style = MaterialTheme.typography.bodySmall)
-                                val locale = LocalConfiguration.current.locales[0]
-                                val dateFormat = remember(locale) { DateTimeFormatter.ofPattern("EEE d MMM", locale) }
-                                peaks.forEach { (date, peak) ->
-                                    HorizontalDivider()
-                                    Text(date.format(dateFormat), style = MaterialTheme.typography.labelLarge)
-                                    PrecipitationPeakGraphic(peak, zone, units)
-                                }
-                            }
-                        }
-                    }
                 } else {
                     DetailTableCard {
                         HourlyForecastTable(

@@ -42,6 +42,32 @@ class AdaptationGraphicsRenderTest {
         })
     }
 
+    @Test fun daily_detailed_forecasts_keep_tables_without_redundant_ten_day_graphics() {
+        val f = forecast()
+        val tab = mutableStateOf(CityDetailContentTab.CONDITIONS)
+        val mode = mutableStateOf(DisplayMode.DAILY)
+        val rows = com.meteocompare.app.domain.usecase.ConfidenceCalculator(
+            com.meteocompare.app.domain.usecase.EqualWeighting()).dailyConditionsByModel(f)
+        val normals = mapOf(DayNormals.key(date.monthValue, date.dayOfMonth) to
+            DayNormals(date.monthValue, date.dayOfMonth, 30.0, 22.0))
+        composeRule.setContent { MeteoCompareTheme {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                DetailedComparisonContent(mode.value, tab.value, f, rows, normals, start, date)
+            }
+        } }
+        listOf(CityDetailContentTab.CONDITIONS, CityDetailContentTab.TEMPERATURE,
+            CityDetailContentTab.PRECIPITATION).forEach { selected ->
+            composeRule.runOnIdle { tab.value = selected }
+            composeRule.onAllNodesWithText(WeatherModel.GFS.displayName, useUnmergedTree = true)[0].assertExists()
+            listOf(R.string.convective_title, R.string.local_thermal_title,
+                R.string.precipitation_peak_title).forEach { title ->
+                composeRule.onAllNodesWithText(context.getString(title), useUnmergedTree = true).assertCountEquals(0)
+            }
+        }
+        composeRule.runOnIdle { mode.value = DisplayMode.HOURLY; tab.value = CityDetailContentTab.CONDITIONS }
+        composeRule.onNodeWithText(context.getString(R.string.convective_title), useUnmergedTree = true).assertExists()
+    }
+
     @Test fun summary_graphics_belong_to_correct_sections_and_open_real_dialogs() {
         val f = forecast()
         composeRule.setContent { MeteoCompareTheme {

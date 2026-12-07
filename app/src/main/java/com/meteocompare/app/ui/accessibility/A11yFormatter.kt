@@ -154,7 +154,11 @@ object A11yFormatter {
         if (metricUnit != WeatherUnit.TEMPERATURE) {
             val locale = resources.configuration.locales[0]
             return resources.getString(R.string.a11y_hourly_measure_template,
-                resources.getString(if (metricUnit == WeatherUnit.PRECIPITATION) R.string.var_precipitation else R.string.metric_detail_wind),
+                resources.getString(when (metricUnit) {
+                    WeatherUnit.PRECIPITATION -> R.string.var_precipitation
+                    WeatherUnit.PERCENT -> R.string.compare_hour_cloud_cover
+                    else -> R.string.metric_detail_wind
+                }),
                 units.format(first.meanValue, metricUnit, if (metricUnit == WeatherUnit.PRECIPITATION) 1 else 0, locale),
                 units.format(last.meanValue, metricUnit, if (metricUnit == WeatherUnit.PRECIPITATION) 1 else 0, locale),
                 first.percent, last.percent)

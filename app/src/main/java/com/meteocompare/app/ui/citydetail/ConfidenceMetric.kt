@@ -1,5 +1,6 @@
 package com.meteocompare.app.ui.citydetail
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.saveable.Saver
@@ -13,11 +14,13 @@ import com.meteocompare.app.ui.theme.windMetricAccent
  *
  *   - [TEMPERATURE] : température à 2m en °C. Métrique historique et défaut
  *     de l'app — c'est celle qui a toujours été rendue avant l'ajout du
- *     sélecteur à 3 états.
+ *     sélecteur multi-métriques.
  *   - [PRECIPITATION] : précipitations en mm sur l’heure. La bande représente
  *     l'amplitude min/max des modèles ; le trait pointillé "repère historique 10 ans"
  *     est aplati car les repères historiques sont journalières.
  *   - [WIND] : vent moyen à 10m en km/h (pas les rafales — cf. section_wind).
+ *
+ *   - [CLOUD] : couverture nuageuse totale (0–100 %).
  *
  * Le [Saver] permet de survivre à la rotation et au dark-mode toggle. On
  * sérialise via `name` plutôt qu'ordinal pour rester robuste à une future
@@ -27,7 +30,8 @@ import com.meteocompare.app.ui.theme.windMetricAccent
 enum class ConfidenceMetric {
     TEMPERATURE,
     PRECIPITATION,
-    WIND;
+    WIND,
+    CLOUD;
 
     companion object {
         val Saver: Saver<ConfidenceMetric, String> = Saver(
@@ -44,4 +48,5 @@ internal fun ConfidenceMetric.accentColor(): Color = when (this) {
     ConfidenceMetric.TEMPERATURE -> temperatureMetricAccent()
     ConfidenceMetric.PRECIPITATION -> precipitationMetricAccent()
     ConfidenceMetric.WIND -> windMetricAccent()
+    ConfidenceMetric.CLOUD -> MaterialTheme.colorScheme.primary
 }

@@ -5,6 +5,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.test.platform.app.InstrumentationRegistry
+import com.meteocompare.app.R
+import com.meteocompare.app.domain.model.HourlyConfidenceBand
+import java.time.Instant
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -78,6 +82,31 @@ class LocalReliabilitySectionTest {
         composeRule.onNodeWithTag(TAG_LOCAL_RELIABILITY_HEADER).performClick()
         composeRule.onNodeWithTag(TAG_LOCAL_RELIABILITY_DETAILS).assertDoesNotExist()
         composeRule.onNodeWithText(WeatherModel.ECMWF.displayName).assertIsDisplayed()
+    }
+
+    @Test
+    fun cloud_tab_displays_convergence_without_inventing_a_historical_winner() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val rankings = rankings()
+        val bands = List(3) { index -> HourlyConfidenceBand(
+            timestamp = Instant.parse("2026-01-01T00:00:00Z").plusSeconds(index * 3600L),
+            meanValue = 50.0, minValue = 25.0, maxValue = 75.0,
+            stdDev = 20.0, percent = 75, modelCount = 3, familyCount = 3
+        ) }
+        composeRule.setContent { MeteoCompareTheme {
+            LocalReliabilitySection(
+                overallConfidencePercent = 84, familyCount = 3, rankings = rankings,
+                tempBands = emptyList(), precipBands = emptyList(), windBands = emptyList(),
+                cloudBands = bands, timezone = "Europe/Paris", normals = null,
+                expanded = true, onExpandedChange = {}, onOpenRanking = {}
+            )
+        } }
+        composeRule.onNodeWithText(context.getString(R.string.engine_metric_cloud)).performClick()
+        composeRule.onNodeWithTag("reliability-chart-CLOUD").assertExists()
+        composeRule.onNodeWithText(context.getString(R.string.local_reliability_best_model)).assertDoesNotExist()
+        composeRule.onNodeWithText(context.getString(R.string.metric_temperature)).performClick()
+        composeRule.onNodeWithTag("reliability-chart-CLOUD").assertDoesNotExist()
+        composeRule.onNodeWithText(context.getString(R.string.local_reliability_best_model)).assertExists()
     }
 
     private fun rankings(): LocalModelRankings = buildLocalModelRankings(

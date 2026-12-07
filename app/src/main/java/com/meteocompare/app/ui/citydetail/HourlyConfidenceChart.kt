@@ -81,8 +81,8 @@ private const val MIN_VIEW_SPAN = 0.02f
 private const val MAX_VIEW_SPAN = 1.0f
 
 /**
- * Graphique de bande de convergence horaire — supporte 3 métriques (température,
- * précipitation, vent) et un overlay optionnel de repères historiques 10 ans.
+ * Graphique de bande de convergence horaire — supporte 4 métriques (température,
+ * précipitation, vent, nébulosité) et un overlay optionnel de repères historiques 10 ans.
  *
  * Interactions :
  *   - Pinch à 2 doigts : zoom horizontal (le 1 doigt reste passthrough pour
@@ -156,6 +156,7 @@ fun HourlyConfidenceChart(
     // ~500 additions inutilement. La clé de dépendance capture précisément
     // les inputs qui changent la valeur, rien de plus.
     val (yMin, yMax) = remember(displayBands, metric, normals, zone) {
+        if (metric == ConfidenceMetric.CLOUD) return@remember 0.0 to 100.0
         // Pour la précipitation, le min est toujours 0 — on force la borne
         // basse à 0 pour que la bande touche le sol (visuellement plus
         // naturel : pas de pluie = ligne à 0). Idem pour le vent (jamais
@@ -212,6 +213,7 @@ fun HourlyConfidenceChart(
                 ConfidenceMetric.TEMPERATURE -> WeatherUnit.TEMPERATURE
                 ConfidenceMetric.PRECIPITATION -> WeatherUnit.PRECIPITATION
                 ConfidenceMetric.WIND -> WeatherUnit.WIND_SPEED
+                ConfidenceMetric.CLOUD -> WeatherUnit.PERCENT
             })
     }
     val a11yZoomedPrefix = stringResource(R.string.chart_zoom_a11y_zoomed)
@@ -359,6 +361,7 @@ fun HourlyConfidenceChart(
                     ConfidenceMetric.TEMPERATURE -> WeatherUnit.TEMPERATURE_COMPACT
                     ConfidenceMetric.PRECIPITATION -> WeatherUnit.PRECIPITATION
                     ConfidenceMetric.WIND -> WeatherUnit.WIND_SPEED
+                    ConfidenceMetric.CLOUD -> WeatherUnit.PERCENT
                 }
                 val label = units.axisValue(axisValue, unit, (yMax - yMin) / yTicks) + units.suffix(unit)
                 val measured = textMeasurer.measure(label, labelStyle)
@@ -405,6 +408,7 @@ fun HourlyConfidenceChart(
 
             // ─── Bande SEGMENTÉE colorée par convergence locale ────────────
             displayBands.zipWithNext().forEach { (a, b) ->
+                if (metric == ConfidenceMetric.CLOUD && Duration.between(a.timestamp, b.timestamp).seconds != 3600L) return@forEach
                 val xa = xFor(a.timestamp)
                 val xb = xFor(b.timestamp)
                 val maxYa = yFor(a.maxValue)
@@ -433,7 +437,7 @@ fun HourlyConfidenceChart(
             // Rendus AVANT la ligne moyenne pour que celle-ci reste au-dessus
             // (l'œil identifie mean = "notre estimation la plus probable" ;
             // les repères historiques sont un contexte historique).
-            if (normals != null) {
+            if (normals != null && metric == ConfidenceMetric.TEMPERATURE) {
                 drawNormalsOverlay(
                     bands = displayBands,
                     metric = metric,
@@ -452,7 +456,10 @@ fun HourlyConfidenceChart(
                 displayBands.forEachIndexed { i, b ->
                     val x = xFor(b.timestamp)
                     val y = yFor(b.meanValue)
-                    if (i == 0) moveTo(x, y) else lineTo(x, y)
+                    if (i == 0 || (metric == ConfidenceMetric.CLOUD &&
+                            Duration.between(displayBands[i - 1].timestamp, b.timestamp).seconds != 3600L)) {
+                        moveTo(x, y)
+                    } else lineTo(x, y)
                 }
             }
             drawPath(
@@ -460,6 +467,20 @@ fun HourlyConfidenceChart(
                 color = meanLineColor,
                 style = Stroke(width = 2.dp.toPx())
             )
+            // A valid isolated cloud reading must remain visible without bridging a gap.
+            if (metric == ConfidenceMetric.CLOUD) {
+                displayBands.forEachIndexed { index, band ->
+                    val previous = displayBands.getOrNull(index - 1)
+                    val next = displayBands.getOrNull(index + 1)
+                    if ((previous == null || Duration.between(previous.timestamp, band.timestamp).seconds != 3600L) &&
+                        (next == null || Duration.between(band.timestamp, next.timestamp).seconds != 3600L)) {
+                        val x = xFor(band.timestamp)
+                        drawLine(meanLineColor.copy(alpha = bandFillAlpha),
+                            Offset(x, yFor(band.minValue)), Offset(x, yFor(band.maxValue)), 2.dp.toPx())
+                        drawCircle(meanLineColor, 2.dp.toPx(), Offset(x, yFor(band.meanValue)))
+                    }
+                }
+            }
         }
 
         // Légende compacte des normales — n'apparaît que si le graphe
@@ -675,6 +696,7 @@ private fun NormalsLegend(
                     label = stringResource(R.string.chart_normals_legend_wind)
                 )
             }
+            ConfidenceMetric.CLOUD -> Unit
         }
     }
 }

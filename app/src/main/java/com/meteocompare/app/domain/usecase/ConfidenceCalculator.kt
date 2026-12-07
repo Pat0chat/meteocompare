@@ -5,6 +5,7 @@ import com.meteocompare.app.domain.model.CityForecast
 import com.meteocompare.app.domain.model.ConfidenceScore
 import com.meteocompare.app.domain.model.DayConfidence
 import com.meteocompare.app.domain.model.ForecastEngineContext
+import com.meteocompare.app.domain.model.ForecastPhysicalLimits
 import com.meteocompare.app.domain.model.ForecastEngineVariable
 import com.meteocompare.app.domain.model.ForecastSeries
 import com.meteocompare.app.domain.model.HourlyConfidenceBand
@@ -295,7 +296,7 @@ class ConfidenceCalculator @Inject constructor(
         }
         val central = engineContinuous(
             samples = samples,
-            thresholds = Thresholds(10.0, 50.0),
+            thresholds = Thresholds.CLOUD,
             engineContext = engineContext,
             variable = ForecastEngineVariable.CLOUD,
             allowCalibration = false,
@@ -582,9 +583,26 @@ class ConfidenceCalculator @Inject constructor(
         extractor = { series, idx -> series.hourly.windSpeed10m.getOrNull(idx) }
     )
 
+    /** Hourly total cloud cover (%) aligned by timestamp, not precipitation slots.
+     * Missing or invalid values do not contribute to family agreement. */
+    fun hourlyCloudConfidence(
+        forecast: CityForecast,
+        horizonHours: Int = 168,
+        engineContext: ForecastEngineContext = ForecastEngineContext.DEFAULT
+    ): List<HourlyConfidenceBand> = hourlyConfidenceBand(
+        forecast = forecast,
+        horizonHours = horizonHours,
+        thresholds = Thresholds.CLOUD,
+        engineContext = engineContext,
+        variable = ForecastEngineVariable.CLOUD,
+        extractor = { series, idx ->
+            ForecastPhysicalLimits.percentage(series.hourly.cloudCover.getOrNull(idx))?.toDouble()
+        }
+    )
+
     /**
      * Helper générique — factorise la logique de [hourlyTemperatureConfidence]
-     * / [hourlyPrecipitationConfidence] / [hourlyWindConfidence].
+     * / [hourlyPrecipitationConfidence] / [hourlyWindConfidence] / [hourlyCloudConfidence].
      *
      * Pré-indexation par timestamp pour éviter le indexOf quadratique, puis
      * agrégation consensus robuste (médiane pondérée + dispersion),
@@ -633,7 +651,8 @@ class ConfidenceCalculator @Inject constructor(
                 engineContext = engineContext,
                 variable = variable,
                 allowCalibration = false,
-                min = if (variable == ForecastEngineVariable.WIND) 0.0 else null
+                min = if (variable == ForecastEngineVariable.WIND || variable == ForecastEngineVariable.CLOUD) 0.0 else null,
+                max = if (variable == ForecastEngineVariable.CLOUD) 100.0 else null
             )
 
             HourlyConfidenceBand(
@@ -835,6 +854,7 @@ class ConfidenceCalculator @Inject constructor(
             val TEMPERATURE = Thresholds(tightStdDev = 0.5, wideStdDev = 3.0)
             val WIND = Thresholds(tightStdDev = 2.0, wideStdDev = 12.0)
             val PRECIP = Thresholds(tightStdDev = 1.0, wideStdDev = 8.0)
+            val CLOUD = Thresholds(tightStdDev = 10.0, wideStdDev = 50.0)
         }
     }
 

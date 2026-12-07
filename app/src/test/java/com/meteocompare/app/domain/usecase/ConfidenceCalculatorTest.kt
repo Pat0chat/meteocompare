@@ -55,9 +55,10 @@ class ConfidenceCalculatorTest {
         val confidence = calculator.dayConfidence(forecast, today)
 
         assertNotNull(confidence.tempMax)
-        assertEquals(100, confidence.tempMax!!.percent)
-        assertEquals(22.0, confidence.tempMax.meanValue, 0.001)
-        assertEquals(ConfidenceLevel.HIGH, confidence.tempMax.level)
+        val tempMax = confidence.tempMax!!
+        assertEquals(100, tempMax.percent)
+        assertEquals(22.0, tempMax.meanValue, 0.001)
+        assertEquals(ConfidenceLevel.HIGH, tempMax.level)
     }
 
     @Test
@@ -460,6 +461,46 @@ class ConfidenceCalculatorTest {
         assertEquals(t0, bands[0].timestamp)
         assertEquals(t1, bands[1].timestamp)
         bands.forEach { assertEquals(2, it.modelCount) }
+    }
+
+    @Test
+    fun `hourly cloud uses exact timestamps and bounded values for all engines`() {
+        val t0 = java.time.Instant.parse("2026-06-23T00:00:00Z")
+        val t1 = t0.plusSeconds(3600)
+        val t2 = t1.plusSeconds(3600)
+        val t3 = t2.plusSeconds(3600)
+        val t4 = t3.plusSeconds(3600)
+        fun series(model: WeatherModel, times: List<java.time.Instant>, clouds: List<Int?>) =
+            ForecastSeries(model, HourlyForecast(
+                timestamps = times, temperature2m = emptyList(), precipitation = emptyList(),
+                windSpeed10m = emptyList(), cloudCover = clouds), emptyDaily())
+        val forecast = CityForecast(paris, mapOf(
+            WeatherModel.GFS to series(WeatherModel.GFS, listOf(t0, t1, t2, t3, t4), listOf(0, 0, 101, 100, 50)),
+            WeatherModel.ECMWF to series(WeatherModel.ECMWF, listOf(t1, t2, t3, t4), listOf(0, 50, 0, null)),
+            WeatherModel.ICON_EU to series(WeatherModel.ICON_EU, listOf(t0, t1, t2, t3, t4), listOf(null, 0, -1, 100, null))
+        ))
+        ForecastEngine.entries.forEach { engine ->
+            val bands = calculator.hourlyCloudConfidence(forecast, engineContext = ForecastEngineContext(engine))
+            assertEquals(listOf(t1, t3), bands.map { it.timestamp })
+            assertEquals(0.0, bands[0].meanValue, 0.0)
+            assertEquals(100, bands[0].percent)
+            assertEquals(0.0, bands[1].minValue, 0.0)
+            assertEquals(100.0, bands[1].maxValue, 0.0)
+            assertTrue(bands[1].meanValue in 0.0..100.0)
+            assertTrue(bands[1].percent < bands[0].percent)
+            assertEquals(3, bands[1].familyCount)
+        }
+        assertEquals(listOf(t1), calculator.hourlyCloudConfidence(forecast, horizonHours = 2).map { it.timestamp })
+    }
+
+    @Test
+    fun `hourly cloud does not invent convergence for sibling models`() {
+        val t = java.time.Instant.parse("2026-06-23T00:00:00Z")
+        val forecast = CityForecast(paris, listOf(WeatherModel.ICON_EU, WeatherModel.ICON_GLOBAL).associateWith { model ->
+            ForecastSeries(model, HourlyForecast(timestamps = listOf(t), temperature2m = emptyList(),
+                precipitation = emptyList(), windSpeed10m = emptyList(), cloudCover = listOf(50)), emptyDaily())
+        })
+        assertTrue(calculator.hourlyCloudConfidence(forecast).isEmpty())
     }
 
     // ──────────────────── Précipitation horaire ────────────────────
@@ -910,10 +951,18 @@ class ConfidenceCalculatorTest {
                 WeatherModel.GFS to hourlyOnlyCurrentSnapshot(
                     timestamp = now,
                     temperature = 18.0,
-                    weatherCode = 61,
+                    weatherCode = 2,
                     cloudCover = 70,
                     windKmh = 12.0
-                )
+                ).let { series ->
+                    // Rain codes and amounts describe the hour ending at H+1.
+                    // Keep the instantaneous temperature, cloud and wind at H.
+                    series.copy(hourly = series.hourly.copy(
+                        timestamps = listOf(now, now.plusSeconds(3600)),
+                        weatherCode = listOf(2, 61),
+                        precipitation = listOf(0.0, 1.0)
+                    ))
+                }
             )
         )
 

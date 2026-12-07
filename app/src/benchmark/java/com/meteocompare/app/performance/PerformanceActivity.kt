@@ -53,6 +53,7 @@ class PerformanceActivity : ComponentActivity() {
         val weekly = calc.weeklyConfidence(forecast)
         val detail = CityDetailUiState.Loaded(forecast, weekly, calc.hourlyTemperatureConfidence(forecast),
             hourlyPrecipBands = calc.hourlyPrecipitationConfidence(forecast), hourlyWindBands = calc.hourlyWindConfidence(forecast),
+            hourlyCloudBands = calc.hourlyCloudConfidence(forecast),
             currentTemp = calc.currentTemperature(forecast, now), dailyConditions = calc.dailyConditionsByModel(forecast),
             normals = dates.map { DayNormals(it.monthValue, it.dayOfMonth, 24.0, 14.0) }.associateBy { it.key },
             calculatedAt = now, fetchedAt = now)
