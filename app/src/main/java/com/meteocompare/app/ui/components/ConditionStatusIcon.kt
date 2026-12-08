@@ -1,6 +1,7 @@
 package com.meteocompare.app.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
@@ -51,6 +52,7 @@ internal fun ConditionStatusIcon(
 ) {
     val public = com.meteocompare.app.domain.util.publicForecastCondition(condition, decision)
     val displayCondition = public.condition
+    val secondary = public.secondaryCondition?.takeIf { it != displayCondition }
     val treatment = conditionVisualTreatment(condition, decision)
     val alternatives = visibleConditionAlternatives(decision)
     val label = com.meteocompare.app.core.locale.conditionScenarioSummaryRes(decision)?.let { stringResource(it) }
@@ -68,7 +70,8 @@ internal fun ConditionStatusIcon(
         else -> null
     }
     val transitionText = transition?.second?.let { stringResource(it) }
-    val talkback = listOfNotNull(conditionText, alternativeText, label, transitionText).joinToString(" · ")
+    val secondaryText = secondary?.let { stringResource(R.string.condition_secondary_possible, stringResource(weatherConditionLabelRes(it))) }
+    val talkback = listOfNotNull(conditionText, secondaryText, alternativeText, label, transitionText).joinToString(" · ")
     var showDetails by remember(condition, decision) { mutableStateOf(false) }
 
     Box(
@@ -101,15 +104,25 @@ internal fun ConditionStatusIcon(
             ConditionVisualTreatment.NO_DATA -> Text("—", color = MaterialTheme.colorScheme.onSurfaceVariant)
             else -> {
                 if (displayCondition != null) {
-                    WeatherIconDecorative(displayCondition, size = size, tint = if (displayCondition == condition) tint else Color.Unspecified, isNight = isNight)
-                    public.secondaryCondition?.takeIf { it != displayCondition }?.let { secondary ->
-                        WeatherIconDecorative(secondary, modifier = Modifier.align(Alignment.BottomEnd), size = size * 0.46f, isNight = isNight)
+                    val displayTint = if (displayCondition == condition) tint else Color.Unspecified
+                    if (secondary == null) {
+                        WeatherIconDecorative(displayCondition, size = size, tint = displayTint, isNight = isNight)
+                    } else {
+                        // Reserve the bottom-end corner for the secondary badge;
+                        // the larger primary remains the visual anchor.
+                        Box(Modifier.align(Alignment.TopStart).size(size * 0.78f).testTag("condition_dominant_icon")) {
+                            WeatherIconDecorative(displayCondition, size = size * 0.78f,
+                                tint = displayTint, isNight = isNight)
+                        }
+                        SecondaryConditionBadge(secondary, size = size * 0.62f,
+                            modifier = Modifier.align(Alignment.BottomEnd).testTag("condition_secondary_badge"),
+                            isNight = isNight)
                     }
                 } else {
                     Text("—", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 when (treatment) {
-                    ConditionVisualTreatment.PARTIAL_MARKER -> StatusMarker("◔", Modifier.align(Alignment.BottomEnd))
+                    ConditionVisualTreatment.PARTIAL_MARKER -> StatusMarker("◔", Modifier.align(if (secondary == null) Alignment.BottomEnd else Alignment.TopEnd))
                     else -> Unit
                 }
             }
@@ -118,6 +131,27 @@ internal fun ConditionStatusIcon(
     }
     if (showDetails) {
         ConditionExplanationDialog(condition, decision, isNight, onDismiss = { showDetails = false })
+    }
+}
+
+/** Secondary event is visually separated from the dominant weather, not an alternative vote. */
+@Composable
+internal fun SecondaryConditionBadge(
+    condition: WeatherCondition,
+    size: Dp,
+    modifier: Modifier = Modifier,
+    isNight: Boolean = false
+) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        modifier = modifier.size(size),
+        shape = CircleShape,
+        color = scheme.surfaceContainerHigh,
+        border = BorderStroke(1.dp, scheme.outline)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            WeatherIconDecorative(condition, size = size * 0.86f, isNight = isNight)
+        }
     }
 }
 

@@ -28,6 +28,75 @@ internal object WidgetWeatherIconRenderer {
         val scale = sizePx / 48f
         val public = com.meteocompare.app.domain.util.publicForecastCondition(condition, decision)
         val displayCondition = public.condition
+        val secondary = (decision?.significantEpisodes?.firstOrNull { it.condition != displayCondition }?.condition
+            ?: public.secondaryCondition?.takeIf { it != displayCondition })?.takeIf { sizePx >= 24 }
+        val primaryScale = if (secondary == null) 1f else 0.78f
+        drawCondition(canvas, scale * primaryScale, displayCondition, isNight)
+
+        // Compact, portable diagnostic: Glance and bitmap forecasts cannot open
+        // the Compose explanation dialog, but must not silently erase the status.
+        val status = decision?.status
+        val alternatives = com.meteocompare.app.domain.util.visibleConditionAlternatives(decision)
+        val treatment = com.meteocompare.app.domain.util.conditionVisualTreatment(condition, decision)
+        val alternativesTreatment = treatment == com.meteocompare.app.domain.util.ConditionVisualTreatment.ALTERNATIVES
+        if (alternativesTreatment && alternatives.size >= 2) {
+            canvas.drawColor(android.graphics.Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR)
+            val primarySize = sizePx * primaryScale
+            val iconSize = (primarySize * 0.56f).toInt().coerceAtLeast(1)
+            alternatives.forEachIndexed { index, alternative ->
+                // Preserve the existing rendering and clipping of competing icons.
+                val icon = render(alternative, iconSize, isNight)
+                canvas.drawBitmap(icon, index * (primarySize - iconSize), (primarySize - iconSize) / 2f, null)
+            }
+        }
+        val marker = if (alternativesTreatment) "≠" else when (status) {
+            ConditionStatus.ESTIMATED -> null
+            ConditionStatus.AMBIGUOUS -> if (alternativesTreatment) "≠" else null
+            ConditionStatus.INCOMPLETE -> "◔"
+            ConditionStatus.UNAVAILABLE -> "—"
+            else -> null
+        }
+        if (marker != null && sizePx >= 14) {
+            val radius = sizePx * 0.23f
+            val cx = sizePx - radius
+            // The status and the secondary event must not occupy the same corner.
+            val cy = if (secondary == null) sizePx - radius else radius
+            canvas.drawCircle(cx, cy, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF243C50.toInt() })
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFFFFFFFF.toInt()
+                textAlign = Paint.Align.CENTER
+                textSize = sizePx * 0.28f
+                isFakeBoldText = true
+            }
+            canvas.drawText(marker, cx, cy - (paint.ascent() + paint.descent()) / 2f, paint)
+        }
+        if (secondary != null) {
+            val diameter = sizePx * 0.62f
+            val origin = sizePx - diameter
+            val radius = diameter / 2f
+            val edge = (sizePx / 48f).coerceAtLeast(1f)
+            val center = origin + radius
+            canvas.drawCircle(center, center, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFFE6EDF3.toInt()
+            })
+            canvas.drawCircle(center, center, radius - edge / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFF526879.toInt()
+                style = Paint.Style.STROKE
+                strokeWidth = edge
+            })
+            val glyphSize = diameter * 0.86f
+            val saved = canvas.save()
+            val inset = (diameter - glyphSize) / 2f
+            canvas.translate(origin + inset, origin + inset)
+            canvas.clipRect(0f, 0f, glyphSize, glyphSize)
+            drawCondition(canvas, glyphSize / 48f, secondary, isNight)
+            canvas.restoreToCount(saved)
+        }
+        return bitmap
+    }
+
+    /** Draw directly into the parent bitmap; no intermediate event bitmap is needed. */
+    private fun drawCondition(canvas: Canvas, scale: Float, displayCondition: WeatherCondition?, isNight: Boolean) {
         val palette = paletteFor(displayCondition)
 
         when (displayCondition) {
@@ -107,51 +176,6 @@ internal object WidgetWeatherIconRenderer {
             WeatherCondition.PRECIPITATION_TYPE_UNCERTAIN,
             WeatherCondition.UNKNOWN, null -> drawUnknown(canvas, scale, palette.outline)
         }
-
-        // Compact, portable diagnostic: Glance and bitmap forecasts cannot open
-        // the Compose explanation dialog, but must not silently erase the status.
-        val status = decision?.status
-        val alternatives = com.meteocompare.app.domain.util.visibleConditionAlternatives(decision)
-        val treatment = com.meteocompare.app.domain.util.conditionVisualTreatment(condition, decision)
-        val alternativesTreatment = treatment == com.meteocompare.app.domain.util.ConditionVisualTreatment.ALTERNATIVES
-        if (alternativesTreatment && alternatives.size >= 2) {
-            canvas.drawColor(android.graphics.Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR)
-            val iconSize = (sizePx * 0.56f).toInt().coerceAtLeast(1)
-            alternatives.forEachIndexed { index, alternative ->
-                val icon = render(alternative, iconSize, isNight)
-                canvas.drawBitmap(icon, index * (sizePx - iconSize).toFloat(), (sizePx - iconSize) / 2f, null)
-            }
-        }
-        val marker = if (alternativesTreatment) "≠" else when (status) {
-            ConditionStatus.ESTIMATED -> null
-            ConditionStatus.AMBIGUOUS -> if (alternativesTreatment) "≠" else null
-            ConditionStatus.INCOMPLETE -> "◔"
-            ConditionStatus.UNAVAILABLE -> "—"
-            else -> null
-        }
-        if (marker != null && sizePx >= 14) {
-            val radius = sizePx * 0.23f
-            val cx = sizePx - radius
-            val cy = sizePx - radius
-            canvas.drawCircle(cx, cy, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF243C50.toInt() })
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0xFFFFFFFF.toInt()
-                textAlign = Paint.Align.CENTER
-                textSize = sizePx * 0.28f
-                isFakeBoldText = true
-            }
-            canvas.drawText(marker, cx, cy - (paint.ascent() + paint.descent()) / 2f, paint)
-        }
-        // Preserve the dominant daily icon; a small secondary glyph signals a corroborated episode.
-        val secondary = decision?.significantEpisodes?.firstOrNull { it.condition != condition }?.condition
-            ?: public.secondaryCondition?.takeIf { it != displayCondition }
-        if (secondary != null && sizePx >= 24) {
-            val diameter = (sizePx * 0.46f).toInt().coerceAtLeast(1)
-            canvas.drawCircle(diameter / 2f, diameter / 2f, diameter / 2f,
-                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE6EDF3.toInt() })
-            canvas.drawBitmap(render(secondary, diameter, isNight), 0f, 0f, null)
-        }
-        return bitmap
     }
 
     /** Crescent is cut from its actual geometry; it does not use a background-color mask. */

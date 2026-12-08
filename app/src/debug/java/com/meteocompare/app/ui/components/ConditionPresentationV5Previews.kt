@@ -9,6 +9,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.meteocompare.app.domain.model.WeatherCondition
 import com.meteocompare.app.domain.util.ConditionDecision
+import com.meteocompare.app.domain.util.ConditionAgreementDetails
+import com.meteocompare.app.domain.util.PrecipitationEvidence
 import com.meteocompare.app.domain.util.ConditionOrigin
 import com.meteocompare.app.domain.util.ConditionReason
 import com.meteocompare.app.domain.util.ConditionStatus
@@ -85,6 +87,39 @@ private fun ConditionDialogLayoutV5Preview() {
     MeteoPreviewSurface {
         ConditionInfoDialog("Comprendre les prévisions", "condition_preview", onDismiss = {}) {
             Text("Source et couverture des conditions météorologiques")
+        }
+    }
+}
+
+private fun possibleRainPreviewDecision(probability: Double = 0.46): ConditionDecision {
+    val start = Instant.parse("2026-12-08T14:00:00Z")
+    return ConditionDecision(
+        null, ConditionStatus.AMBIGUOUS, ConditionOrigin.MODEL_CONSENSUS, coverage = 1.0,
+        alternatives = listOf(WeatherCondition.OVERCAST, WeatherCondition.RAIN),
+        precipitationEvidence = PrecipitationEvidence.UNCERTAIN, skyCondition = WeatherCondition.OVERCAST,
+        timeWindow = ConditionTimeWindow(start, start.plusSeconds(3600), ZoneId.of("Asia/Kuala_Lumpur"), ConditionWindowKind.HOURLY),
+        precipitationProbabilityRaw = probability,
+        centralPrecipitationMm = if (probability >= 0.6) 0.75 else 0.0,
+        agreementDetails = ConditionAgreementDetails(null, 1.0, 1.0, null, 0.0, 0.0, 0.5, 1.0, 0.5, 0.5, 1.0)
+    )
+}
+
+@MeteoComponentPreview
+@Composable
+private fun PublicRainExplanationVisualPreview() {
+    MeteoPreviewSurface {
+        ConditionExplanationDialog(null, possibleRainPreviewDecision(0.70), isNight = false, onDismiss = {})
+    }
+}
+
+@MeteoComponentPreview
+@Composable
+private fun PublicSecondaryConditionSizesPreview() {
+    MeteoPreviewSurface {
+        Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            for (size in listOf(24.dp, 32.dp, 48.dp, 72.dp)) {
+                ConditionStatusIcon(null, possibleRainPreviewDecision(), size = size)
+            }
         }
     }
 }

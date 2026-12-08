@@ -1,8 +1,6 @@
 package com.meteocompare.app.ui.citydetail
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +22,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -32,10 +31,9 @@ import com.meteocompare.app.domain.model.WeatherCondition
 import com.meteocompare.app.domain.util.ConditionDecision
 import com.meteocompare.app.domain.util.publicForecastCondition
 import com.meteocompare.app.domain.util.PublicForecastQualifier
-import com.meteocompare.app.core.locale.forecastConditionLabelRes
 import com.meteocompare.app.ui.components.ConditionStatusIcon
 import com.meteocompare.app.ui.components.ConditionExplanationDialog
-import com.meteocompare.app.ui.components.WeatherIconDecorative
+import com.meteocompare.app.ui.components.SecondaryConditionBadge
 import com.meteocompare.app.core.locale.weatherConditionLabelRes
 import com.meteocompare.app.ui.components.semanticTint
 
@@ -49,44 +47,53 @@ internal fun DayNightConditionIcons(
     nightDiagnostic: ConditionDecision? = null,
     fullDayDiagnostic: ConditionDecision? = null
 ) {
-    Box {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            listOf(Triple(false, day, dayDiagnostic), Triple(true, night, nightDiagnostic)).forEach { (isNight, condition, diagnostic) ->
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = stringResource(if (isNight) R.string.condition_period_night else R.string.condition_period_day),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontSize = 10.sp,
-                        maxLines = 1,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+    val episodes = fullDayDiagnostic?.significantEpisodes.orEmpty()
+    val public = fullDayDiagnostic?.let { publicForecastCondition(it.condition, it) }
+    val episode = episodes.firstOrNull { it.condition != day && it.condition != night } ?: episodes.firstOrNull()
+    val secondary = episode?.condition ?: public?.takeIf { it.qualifier == PublicForecastQualifier.VARIABLE_WITH_PRECIPITATION }?.secondaryCondition
+    Row(horizontalArrangement = Arrangement.spacedBy(if (secondary == null) 8.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        listOf(Triple(false, day, dayDiagnostic), Triple(true, night, nightDiagnostic)).forEach { (isNight, condition, diagnostic) ->
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = stringResource(if (isNight) R.string.condition_period_night else R.string.condition_period_day),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Box(
+                    modifier = Modifier.width(iconSize).height(iconSize)
+                        .testTag(if (isNight) TAG_DAILY_NIGHT_ICON else TAG_DAILY_DAY_ICON),
+                    contentAlignment = Alignment.Center
+                ) {
+                    ConditionStatusIcon(
+                        condition = condition, decision = diagnostic, size = iconSize,
+                        tint = if (isNight && condition == WeatherCondition.CLEAR)
+                            Color.Unspecified else condition?.semanticTint() ?: Color.Unspecified,
+                        isNight = isNight
                     )
-                    Box(
-                        modifier = Modifier.width(iconSize).height(iconSize)
-                            .testTag(if (isNight) TAG_DAILY_NIGHT_ICON else TAG_DAILY_DAY_ICON),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        ConditionStatusIcon(
-                            condition = condition, decision = diagnostic, size = iconSize,
-                            tint = if (isNight && condition == WeatherCondition.CLEAR)
-                                Color.Unspecified else condition?.semanticTint() ?: Color.Unspecified,
-                            isNight = isNight
-                        )
-                    }
                 }
             }
         }
         if (fullDayDiagnostic != null) {
-            val episodes = fullDayDiagnostic.significantEpisodes
-            val public = publicForecastCondition(fullDayDiagnostic.condition, fullDayDiagnostic)
-            val episode = episodes.firstOrNull { it.condition != day && it.condition != night } ?: episodes.firstOrNull()
-            val secondary = episode?.condition ?: public.secondaryCondition.takeIf { public.qualifier == PublicForecastQualifier.VARIABLE_WITH_PRECIPITATION }
             secondary?.let { secondaryCondition ->
                 var show by remember(fullDayDiagnostic) { mutableStateOf(false) }
                 val label = if (episode != null) stringResource(R.string.condition_episode_icon, stringResource(weatherConditionLabelRes(secondaryCondition)))
-                    else stringResource(forecastConditionLabelRes(fullDayDiagnostic.condition, fullDayDiagnostic))
-                Box(Modifier.align(Alignment.TopEnd).background(MaterialTheme.colorScheme.surface, CircleShape)
-                    .clickable(role = Role.Button) { show = true }.semantics { contentDescription = label }) {
-                    WeatherIconDecorative(secondaryCondition, size = 18.dp)
+                    else stringResource(R.string.condition_secondary_possible, stringResource(weatherConditionLabelRes(secondaryCondition)))
+                // Daily cells have room for a third pictogram. Give the episode its
+                // own slot so neither of the 32 dp day/night icons is covered.
+                Column(
+                    modifier = Modifier.testTag("daily_secondary_event")
+                        .clickable(role = Role.Button) { show = true }
+                        .semantics { contentDescription = label },
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text("+", style = MaterialTheme.typography.labelSmall,
+                        fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Box(Modifier.width(28.dp).height(iconSize), contentAlignment = Alignment.Center) {
+                        SecondaryConditionBadge(secondaryCondition, size = 28.dp)
+                    }
                 }
                 if (show) ConditionExplanationDialog(fullDayDiagnostic.condition, fullDayDiagnostic, false) { show = false }
             }

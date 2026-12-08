@@ -5,6 +5,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -13,6 +15,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.meteocompare.app.R
 import com.meteocompare.app.domain.model.WeatherCondition
 import com.meteocompare.app.domain.util.ConditionDecision
+import com.meteocompare.app.domain.util.ConditionAgreementDetails
+import com.meteocompare.app.domain.util.PrecipitationEvidence
 import com.meteocompare.app.domain.util.ConditionOrigin
 import com.meteocompare.app.domain.util.ConditionReason
 import com.meteocompare.app.domain.util.ConditionStatus
@@ -22,6 +26,7 @@ import java.time.Instant
 import java.time.ZoneId
 import com.meteocompare.app.ui.theme.MeteoCompareTheme
 import org.junit.Rule
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Instrumented UI contract: run with :app:connectedDebugAndroidTest on an emulator. */
@@ -265,6 +270,7 @@ class ConditionStatusIconTest {
         }
         composeRule.onNodeWithTag("condition_icon_UNAVAILABLE").performClick()
         composeRule.onNodeWithTag("condition_time_window").assertDoesNotExist()
+        composeRule.onNodeWithTag("condition_weather_values").assertDoesNotExist()
     }
 
     @Test
@@ -292,6 +298,57 @@ class ConditionStatusIconTest {
         composeRule.onNodeWithTag("condition_parent_agreement").assertDoesNotExist()
         composeRule.onNodeWithTag("condition_agreement").assertDoesNotExist()
         composeRule.onNodeWithTag("condition_coverage").assertDoesNotExist()
+    }
+
+
+    private fun possibleRainDecision(): ConditionDecision {
+        val start = Instant.parse("2026-12-08T14:00:00Z")
+        return ConditionDecision(
+            null, ConditionStatus.AMBIGUOUS, ConditionOrigin.MODEL_CONSENSUS, coverage = 1.0,
+            alternatives = listOf(WeatherCondition.OVERCAST, WeatherCondition.RAIN),
+            precipitationEvidence = PrecipitationEvidence.UNCERTAIN, skyCondition = WeatherCondition.OVERCAST,
+            timeWindow = ConditionTimeWindow(start, start.plusSeconds(3600), ZoneId.of("Asia/Kuala_Lumpur"), ConditionWindowKind.HOURLY),
+            precipitationProbabilityRaw = 0.46, centralPrecipitationMm = 0.0,
+            agreementDetails = ConditionAgreementDetails(null, 1.0, 1.0, null, 0.0, 0.0, 0.5, 1.0, 0.5, 0.5, 1.0)
+        )
+    }
+
+    @Test
+    fun secondary_weather_has_a_distinct_readable_badge_and_accessible_label() {
+        val d = possibleRainDecision()
+        composeRule.setContent {
+            MeteoCompareTheme {
+                ConditionStatusIcon(null, d, size = 48.dp, modifier = Modifier.testTag("combined_condition"))
+            }
+        }
+        val primary = composeRule.onNodeWithTag("condition_dominant_icon", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        val secondary = composeRule.onNodeWithTag("condition_secondary_badge", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        assertTrue(primary.right - primary.left > secondary.right - secondary.left)
+        assertTrue(secondary.right - secondary.left >= 28.dp)
+        assertTrue(secondary.left > primary.left && secondary.top > primary.top)
+        composeRule.onNodeWithTag("combined_condition")
+            .assertContentDescriptionContains(context.getString(R.string.condition_secondary_possible,
+                context.getString(R.string.weather_liquid_uncertain)), substring = true)
+            .performClick()
+        composeRule.onNodeWithTag("condition_headline_panel").assertExists()
+        composeRule.onNodeWithTag("condition_public_explanation_panel").assertExists()
+        composeRule.onNodeWithTag("condition_weather_values").assertExists()
+        composeRule.onNodeWithTag("condition_precip_probability_value", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithTag("condition_precip_amount_value", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun no_amount_tile_is_created_for_missing_quantity() {
+        val d = possibleRainDecision().copy(centralPrecipitationMm = null)
+        composeRule.setContent {
+            MeteoCompareTheme {
+                ConditionExplanationDialog(null, d, isNight = false, onDismiss = {})
+            }
+        }
+        composeRule.onNodeWithTag("condition_precip_probability_value", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithTag("condition_precip_amount_value", useUnmergedTree = true).assertDoesNotExist()
     }
 
 }

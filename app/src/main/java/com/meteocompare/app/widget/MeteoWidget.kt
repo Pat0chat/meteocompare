@@ -2004,6 +2004,10 @@ private fun WeatherGlyph(
         provider = ImageProvider(bitmap),
         contentDescription = context.getString(forecastConditionLabelRes(condition, decision)) +
             (com.meteocompare.app.core.locale.conditionScenarioSummaryRes(decision)?.let { " · " + context.getString(it) } ?: "") +
+            (com.meteocompare.app.domain.util.publicForecastCondition(condition, decision).let { public ->
+                public.secondaryCondition?.takeIf { it != public.condition && decision?.significantEpisodes.orEmpty().none { episode -> episode.condition == it } }
+                    ?.let { " · " + context.getString(R.string.condition_secondary_possible, context.getString(weatherConditionLabelRes(it))) }
+            } ?: "") +
             (decision?.significantEpisodes?.map { it.condition }?.distinct()?.joinToString("") {
                 " · " + context.getString(R.string.condition_episode_icon, context.getString(weatherConditionLabelRes(it)))
             } ?: ""),

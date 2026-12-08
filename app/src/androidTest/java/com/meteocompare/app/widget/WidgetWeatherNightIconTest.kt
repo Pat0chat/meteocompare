@@ -2,6 +2,11 @@ package com.meteocompare.app.widget
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.meteocompare.app.domain.model.WeatherCondition
+import com.meteocompare.app.domain.util.ConditionDecision
+import com.meteocompare.app.domain.util.ConditionOrigin
+import com.meteocompare.app.domain.util.ConditionStatus
+import com.meteocompare.app.domain.util.SignificantPrecipitationEpisode
+import java.time.Instant
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -36,5 +41,24 @@ class WidgetWeatherNightIconTest {
         assertTrue(day.sameAs(night))
         day.recycle()
         night.recycle()
+    }
+
+    @Test fun widget_episode_is_visible_without_replacing_dominant_weather() {
+        val start = Instant.parse("2026-12-08T12:00:00Z")
+        val diagnostic = ConditionDecision(WeatherCondition.CLEAR, ConditionStatus.ESTIMATED,
+            ConditionOrigin.MODEL_CONSENSUS, coverage = 1.0,
+            significantEpisodes = listOf(SignificantPrecipitationEpisode(WeatherCondition.SNOW,
+                start, start.plusSeconds(3600), 0.75, 3, 1.0, null)))
+        val plain = WidgetWeatherIconRenderer.render(WeatherCondition.CLEAR, 96)
+        val combined = WidgetWeatherIconRenderer.render(WeatherCondition.CLEAR, 96, decision = diagnostic)
+        try {
+            assertFalse(plain.sameAs(combined))
+            // Upper-left sun pixels survive; a new opaque badge is present bottom-right.
+            assertTrue((20..40).any { x -> (20..40).any { y -> combined.getPixel(x, y) ushr 24 != 0 } })
+            assertTrue(combined.getPixel(75, 75) ushr 24 != 0)
+        } finally {
+            plain.recycle()
+            combined.recycle()
+        }
     }
 }

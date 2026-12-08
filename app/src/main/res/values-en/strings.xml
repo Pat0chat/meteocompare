@@ -1372,7 +1372,7 @@
     <string name="weather_frozen_uncertain">Snow</string>
     <string name="weather_precip_type_uncertain">Precipitation</string>
     <string name="condition_reason_precip_type_disagreement">Models support precipitation but disagree on its type.</string>
-    <string name="condition_episode_summary">Corroborated episode: %1$s · %2$s</string>
+    <string name="condition_episode_summary">Expected episodes</string>
     <string name="condition_variable_sky">Variable sky (divergent scenarios)</string>
     <string name="convergence_occurrence_dimension">Precipitation occurrence: %1$d %%</string>
     <string name="convergence_intensity_dimension">Intensity (amounts and gusts): %1$d %%</string>
@@ -1410,9 +1410,10 @@
     <string name="public_zero_amount_explanation">Precipitation is possible even with zero central accumulation.</string>
     <string name="public_sky_explanation">Models disagree on cloud cover.</string>
     <string name="public_partial_explanation">Some data is missing for this period.</string>
-    <string name="public_precip_probability">Precipitation chance: %1$d%%</string>
-    <string name="public_precip_amount">Central accumulation: %1$s mm</string>
+    <string name="public_precip_probability">Precipitation chance</string>
+    <string name="public_precip_amount">Forecast amount</string>
     <string name="home_scenario_trace_windows">A few drops possible: %1$s</string>
     <string name="public_scenario_clear_between_rain">Clear spells between rain</string>
     <string name="public_variable_rain">Variable weather with rain</string>
+    <string name="condition_secondary_possible">Also possible: %1$s</string>
 </resources>

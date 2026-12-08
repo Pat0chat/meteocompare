@@ -1261,7 +1261,7 @@
     <string name="weather_frozen_uncertain">Снег</string>
     <string name="weather_precip_type_uncertain">Осадки</string>
     <string name="condition_reason_precip_type_disagreement">Модели согласны в наличии осадков, но расходятся в их типе.</string>
-    <string name="condition_episode_summary">Подтверждённый эпизод: %1$s · %2$s</string>
+    <string name="condition_episode_summary">Ожидаемые явления</string>
     <string name="condition_variable_sky">Переменная облачность (разные сценарии)</string>
     <string name="convergence_occurrence_dimension">Наличие осадков: %1$d %%</string>
     <string name="convergence_intensity_dimension">Интенсивность (суммы и порывы): %1$d %%</string>
@@ -1299,9 +1299,10 @@
     <string name="public_zero_amount_explanation">Осадки возможны даже при нулевом центральном прогнозе количества.</string>
     <string name="public_sky_explanation">Модели расходятся в оценке облачности.</string>
     <string name="public_partial_explanation">Некоторые данные за этот период отсутствуют.</string>
-    <string name="public_precip_probability">Вероятность осадков: %1$d%%</string>
-    <string name="public_precip_amount">Центральная оценка: %1$s мм</string>
+    <string name="public_precip_probability">Вероятность осадков</string>
+    <string name="public_precip_amount">Ожидаемое количество</string>
     <string name="home_scenario_trace_windows">Возможны отдельные капли: %1$s</string>
     <string name="public_scenario_clear_between_rain">Прояснения между осадками</string>
     <string name="public_variable_rain">Переменчивая погода с дождём</string>
+    <string name="condition_secondary_possible">Также возможно: %1$s</string>
 </resources>

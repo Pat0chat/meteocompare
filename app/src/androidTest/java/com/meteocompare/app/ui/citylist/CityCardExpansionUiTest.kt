@@ -128,6 +128,21 @@ class CityCardExpansionUiTest {
         composeRule.runOnIdle { assertEquals(TestFixtures.paris.id, opened) }
     }
 
+    @Test fun home_cards_do_not_show_technical_divergence_sentences() {
+        val divergent = score.copy(tempMin = ConfidenceScore(30, 2.0, 12.0, 7.0, 3.0, 5))
+        assertTrue(divergent.strongDivergences.isNotEmpty())
+        val loaded = (paris.forecast as ForecastState.Loaded).copy(today = divergent)
+        composeRule.setContent {
+            MeteoCompareTheme {
+                CityList(items = listOf(paris.copy(forecast = loaded), lyon.copy(forecast = loaded)),
+                    onCityClick = {}, onRemove = {}, onRetry = {})
+            }
+        }
+        assertExpanded(TestFixtures.paris.id, false)
+        assertExpanded(TestFixtures.lyon.id, true)
+        composeRule.onNodeWithTag("forecast_divergence_summary", useUnmergedTree = true).assertDoesNotExist()
+    }
+
     @Test fun collapsed_city_shows_condition_temperatures_rain_wind_cloud_and_convergence() {
         composeRule.setContent {
             MeteoCompareTheme {

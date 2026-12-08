@@ -30,7 +30,7 @@ class ConditionPresentationV5Contract(unittest.TestCase):
         component = '\n'.join(kotlin('ui/components/' + file) for file in (
             'ConditionStatusIcon.kt', 'ConditionExplanationDialog.kt', 'ConditionInfoDialog.kt'))
         for term in (
-            'Dialog(', 'publicForecastCondition(condition, decision)', 'WeatherIconDecorative(it, size = 60.dp',
+            'Dialog(', 'publicForecastCondition(condition, decision)', 'WeatherIconDecorative(primary, size = 60.dp',
             'visibleConditionAlternatives(decision)', 'public_precip_probability',
             'public_precip_amount', 'condition_public_explanation',
             'condition_explanation_dialog', 'condition_dialog_close',

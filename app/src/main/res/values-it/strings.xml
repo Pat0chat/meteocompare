@@ -1361,7 +1361,7 @@ dato</string>
     <string name="weather_frozen_uncertain">Neve</string>
     <string name="weather_precip_type_uncertain">Precipitazioni</string>
     <string name="condition_reason_precip_type_disagreement">I modelli concordano sulle precipitazioni ma non sul tipo.</string>
-    <string name="condition_episode_summary">Episodio corroborato: %1$s · %2$s</string>
+    <string name="condition_episode_summary">Episodi previsti</string>
     <string name="condition_variable_sky">Cielo variabile (scenari divergenti)</string>
     <string name="convergence_occurrence_dimension">Occorrenza delle precipitazioni: %1$d %%</string>
     <string name="convergence_intensity_dimension">Intensità (accumuli e raffiche): %1$d %%</string>
@@ -1399,9 +1399,10 @@ dato</string>
     <string name="public_zero_amount_explanation">Sono possibili precipitazioni anche con accumulo centrale nullo.</string>
     <string name="public_sky_explanation">I modelli discordano sulla nuvolosità.</string>
     <string name="public_partial_explanation">Mancano alcuni dati per questo periodo.</string>
-    <string name="public_precip_probability">Probabilità di precipitazioni: %1$d%%</string>
-    <string name="public_precip_amount">Accumulo centrale: %1$s mm</string>
+    <string name="public_precip_probability">Probabilità di precipitazioni</string>
+    <string name="public_precip_amount">Quantità prevista</string>
     <string name="home_scenario_trace_windows">Possibili poche gocce: %1$s</string>
     <string name="public_scenario_clear_between_rain">Schiarite tra le piogge</string>
     <string name="public_variable_rain">Tempo variabile con pioggia</string>
+    <string name="condition_secondary_possible">Possibile anche: %1$s</string>
 </resources>

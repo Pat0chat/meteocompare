@@ -1361,7 +1361,7 @@ datos</string>
     <string name="weather_frozen_uncertain">Nieve</string>
     <string name="weather_precip_type_uncertain">Precipitación</string>
     <string name="condition_reason_precip_type_disagreement">Los modelos coinciden en la precipitación, pero discrepan sobre su tipo.</string>
-    <string name="condition_episode_summary">Episodio corroborado: %1$s · %2$s</string>
+    <string name="condition_episode_summary">Episodios previstos</string>
     <string name="condition_variable_sky">Cielo variable (escenarios divergentes)</string>
     <string name="convergence_occurrence_dimension">Ocurrencia de precipitación: %1$d %%</string>
     <string name="convergence_intensity_dimension">Intensidad (acumulados y rachas): %1$d %%</string>
@@ -1399,9 +1399,10 @@ datos</string>
     <string name="public_zero_amount_explanation">Puede haber precipitación aunque la cantidad central sea cero.</string>
     <string name="public_sky_explanation">Los modelos discrepan sobre la nubosidad.</string>
     <string name="public_partial_explanation">Faltan algunos datos de este período.</string>
-    <string name="public_precip_probability">Probabilidad de precipitación: %1$d%%</string>
-    <string name="public_precip_amount">Acumulación central: %1$s mm</string>
+    <string name="public_precip_probability">Probabilidad de precipitación</string>
+    <string name="public_precip_amount">Cantidad prevista</string>
     <string name="home_scenario_trace_windows">Posibles gotas aisladas: %1$s</string>
     <string name="public_scenario_clear_between_rain">Cielos despejados entre lluvias</string>
     <string name="public_variable_rain">Tiempo variable con lluvia</string>
+    <string name="condition_secondary_possible">También posible: %1$s</string>
 </resources>

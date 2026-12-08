@@ -1195,7 +1195,6 @@ private fun CompactCityCardContent(
                 com.meteocompare.app.domain.util.publicForecastCondition(loaded.currentCondition, loaded.currentConditionDecision).qualifier == com.meteocompare.app.domain.util.PublicForecastQualifier.TRACE_POSSIBLE)) {
             com.meteocompare.app.ui.components.ForecastScenarioSummary(loaded.currentConditionDecision)
         }
-        com.meteocompare.app.ui.components.ForecastDivergenceSummary(loaded?.today, compact = true)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1493,7 +1492,6 @@ private fun CityCardLoaded(
             UvIndexGauge(uvIndex, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(7.dp))
         }
-        com.meteocompare.app.ui.components.ForecastDivergenceSummary(today)
         TodayMetricGrid(today = today, windDirectionDeg = windDirectionDeg, dewPointC = dewPointC)
 
         vigilance?.takeIf { it.activeAlerts.isNotEmpty() }?.let { alertForecast ->

@@ -26,7 +26,10 @@ class PublicWeatherPresentationTest(unittest.TestCase):
                 for key in ('weather_liquid_uncertain', 'weather_frozen_uncertain', 'weather_precip_type_uncertain'):
                     self.assertLessEqual(len(strings[key]), 16)
                 self.assertNotEqual(strings['condition_explanation_no_condition'], strings['condition_forecast_unavailable'])
-                self.assertIn('%1$d', strings['public_precip_probability'])
+                for key in ('public_precip_probability', 'public_precip_amount', 'condition_episode_summary'):
+                    self.assertTrue(strings[key].strip())
+                    self.assertNotIn('%1$', strings[key])
+                self.assertIn('%1$s', strings['condition_secondary_possible'])
                 self.assertIn('%1$s', strings['divergence_more'])
                 self.assertIn('%2$d', strings['divergence_more'])
 
@@ -52,9 +55,33 @@ class PublicWeatherPresentationTest(unittest.TestCase):
         self.assertNotIn('DiagnosticProgress(', dialog)
         self.assertNotIn('condition_parent_agreement', dialog)
         self.assertIn('\"publicQualifier\"', export)
-        for name in ('ui/citylist/CityListScreen.kt', 'ui/citydetail/CityDetailScreen.kt',
+        self.assertNotIn('ForecastDivergenceSummary(', code('ui/citylist/CityListScreen.kt'))
+        for name in ('ui/citydetail/CityDetailScreen.kt',
                      'ui/citydetail/confidence/ConfidenceExplanationScreen.kt'):
             self.assertIn('ForecastDivergenceSummary(', code(name))
+
+    def test_public_dialog_highlights_weather_values_without_new_diagnostics(self):
+        dialog = code('ui/components/ConditionExplanationDialog.kt')
+        for token in ('condition_headline_panel', 'condition_public_explanation_panel', 'condition_weather_values',
+                      'condition_precip_probability_value', 'condition_precip_amount_value',
+                      'MaterialTheme.typography.headlineSmall', 'BoxWithConstraints', 'LocalWeatherUnits.current'):
+            self.assertIn(token, dialog)
+        self.assertIn('if (probability != null || amount != null)', dialog)
+        self.assertNotIn('DiagnosticProgress(', dialog)
+
+    def test_secondary_event_is_separate_and_accessible(self):
+        icon = code('ui/components/ConditionStatusIcon.kt')
+        self.assertIn('SecondaryConditionBadge(', icon)
+        self.assertIn('condition_dominant_icon', icon)
+        self.assertIn('condition_secondary_badge', icon)
+        self.assertIn('condition_secondary_possible', icon)
+        daily = code('ui/citydetail/DayNightConditionIcons.kt')
+        self.assertIn('daily_secondary_event', daily)
+        self.assertIn('size = 28.dp', daily)
+        self.assertNotIn('align(Alignment.TopEnd)', daily)
+        widget = code('widget/WidgetWeatherIconRenderer.kt')
+        self.assertIn('val diameter = sizePx * 0.62f', widget)
+        self.assertIn('drawCondition(canvas, glyphSize / 48f, secondary, isNight)', widget)
 
 
 if __name__ == '__main__':
