@@ -49,6 +49,8 @@ internal fun ConditionStatusIcon(
     tint: Color = Color.Unspecified,
     solarSlotPhase: com.meteocompare.app.domain.util.SolarSlotPhase? = null
 ) {
+    val public = com.meteocompare.app.domain.util.publicForecastCondition(condition, decision)
+    val displayCondition = public.condition
     val treatment = conditionVisualTreatment(condition, decision)
     val alternatives = visibleConditionAlternatives(decision)
     val label = com.meteocompare.app.core.locale.conditionScenarioSummaryRes(decision)?.let { stringResource(it) }
@@ -98,13 +100,15 @@ internal fun ConditionStatusIcon(
             }
             ConditionVisualTreatment.NO_DATA -> Text("—", color = MaterialTheme.colorScheme.onSurfaceVariant)
             else -> {
-                if (condition != null) {
-                    WeatherIconDecorative(condition, size = size, tint = tint, isNight = isNight)
+                if (displayCondition != null) {
+                    WeatherIconDecorative(displayCondition, size = size, tint = if (displayCondition == condition) tint else Color.Unspecified, isNight = isNight)
+                    public.secondaryCondition?.takeIf { it != displayCondition }?.let { secondary ->
+                        WeatherIconDecorative(secondary, modifier = Modifier.align(Alignment.BottomEnd), size = size * 0.46f, isNight = isNight)
+                    }
                 } else {
                     Text("—", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 when (treatment) {
-                    ConditionVisualTreatment.ESTIMATE_MARKER -> StatusMarker("≈", Modifier.align(Alignment.BottomEnd))
                     ConditionVisualTreatment.PARTIAL_MARKER -> StatusMarker("◔", Modifier.align(Alignment.BottomEnd))
                     else -> Unit
                 }

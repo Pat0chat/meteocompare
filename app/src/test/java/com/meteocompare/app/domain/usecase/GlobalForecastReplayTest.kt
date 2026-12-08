@@ -29,6 +29,13 @@ class GlobalForecastReplayTest {
         Spec("montreal_2026_12_08_v4", "Montreal", "Canada", 45.50884, -73.58781, "America/Toronto", "2026-12-08T09:21:36.440440Z", "2026-12-08T09:21:35.613Z"),
         Spec("paris_2026_12_08_v4", "Paris", "France", 48.85341, 2.3488, "Europe/Paris", "2026-12-08T09:21:35.190290Z", "2026-12-08T09:21:32.663Z")
     )
+    private val v5Specs = listOf(
+        Spec("kuala_lumpur_2026_12_08_v5", "Kuala Lumpur", "Malaysia", 3.1412, 101.68653, "Asia/Kuala_Lumpur", "2026-12-08T14:27:23.835335Z", "2026-12-08T14:27:23.006Z"),
+        Spec("marseille_2026_12_08_v5", "Marseille", "France", 43.29695, 5.38107, "Europe/Paris", "2026-12-08T14:28:14.658711Z", "2026-12-08T14:28:14.405Z"),
+        Spec("miami_2026_12_08_v5", "Miami", "United States", 25.77427, -80.19366, "America/New_York", "2026-12-08T14:25:37.254571Z", "2026-12-08T14:25:36.753Z"),
+        Spec("montreal_2026_12_08_v5", "Montreal", "Canada", 45.50884, -73.58781, "America/Toronto", "2026-12-08T14:27:45.772024Z", "2026-12-08T14:27:45.443Z"),
+        Spec("paris_2026_12_08_v5", "Paris", "France", 48.85341, 2.3488, "Europe/Paris", "2026-12-08T14:28:02.328954Z", "2026-12-08T14:28:02.041Z")
+    )
     private var spec = specs.first()
     private val fixture get() = spec.fixture
     private val now get() = Instant.parse(spec.now)
@@ -115,8 +122,8 @@ class GlobalForecastReplayTest {
         for (s in specs) { spec = s; verifyNumericOutputs() }
     }
 
-    @Test fun allFiveV4ExportsPreserveNumericAndCategoricalDecisions() {
-        for (s in v4Specs) {
+    @Test fun v4AndV5ExportsPreserveNumericAndTechnicalDecisions() {
+        for (s in v4Specs + v5Specs) {
             spec = s
             verifyNumericOutputs()
             val f = forecast()
@@ -143,6 +150,42 @@ class GlobalForecastReplayTest {
                         assertNotNull(tag, d.agreementDetails?.parentConditionAgreement)
                     }
                 }
+            }
+        }
+    }
+
+    @Test fun v5PublicDecisionsResolveMiamiAndKualaLumpurWithoutChangingTechnicalVotes() {
+        spec = v5Specs.first { it.name == "Miami" }
+        val miami = forecast()
+        val scenarios = WeatherScenarioBuilder.next12h(miami, now)
+        assertTrue(scenarios.isNotEmpty())
+        assertTrue(scenarios.all { it.kind in setOf(WeatherScenarioKind.CLEAR, WeatherScenarioKind.VARIABLE_SKY, WeatherScenarioKind.OVERCAST, WeatherScenarioKind.VEILED, WeatherScenarioKind.DRY_UNSPECIFIED) })
+        assertTrue(scenarios.any { it.traceWindows.isNotEmpty() })
+        assertEquals(6, scenarios.sumOf { it.modelCount })
+        assertTrue(scenarios.all { it.measurableWindows.isEmpty() })
+        val md = ForecastAggregates.currentConditionDecision(miami, now)
+        assertEquals(WeatherCondition.CLEAR, publicForecastCondition(md.condition, md).condition)
+        assertEquals(PublicForecastQualifier.TRACE_POSSIBLE, publicForecastCondition(md.condition, md).qualifier)
+        println("V5 MIAMI scenarios=" + scenarios.map { it.kind to it.voteSharePercent })
+        spec = v5Specs.first { it.name == "Kuala Lumpur" }
+        val kl = forecast()
+        val hourly = ForecastAggregates.next24h(kl, now, true)
+        val first = hourly.conditionDiagnostics.first()
+        assertEquals(ConditionStatus.AMBIGUOUS, first.status)
+        assertEquals(PrecipitationEvidence.UNCERTAIN, first.precipitationEvidence)
+        assertEquals(PublicForecastQualifier.PRECIPITATION_PROBABLE, publicForecastCondition(first.condition, first).qualifier)
+        assertEquals(WeatherCondition.LIQUID_PRECIPITATION_UNCERTAIN, publicForecastCondition(first.condition, first).condition)
+        assertEquals(PublicForecastQualifier.PRECIPITATION_PROBABLE, publicForecastCondition(hourly.conditions[1], hourly.conditionDiagnostics[1]).qualifier)
+        assertEquals(PublicForecastQualifier.PRECIPITATION_POSSIBLE, publicForecastCondition(hourly.conditions[3], hourly.conditionDiagnostics[3]).qualifier)
+        val daily = buildSimplifiedTimeline(kl, DisplayMode.DAILY, now, ForecastEngineContext.DEFAULT, dailyHorizonDays = 10)
+        assertTrue(daily.any { publicForecastCondition(it.condition, it.conditionDiagnostic).qualifier == PublicForecastQualifier.VARIABLE_WITH_PRECIPITATION })
+        for (s in v5Specs) {
+            spec = s; val f = forecast()
+            for (engine in ForecastEngine.entries) {
+                val context = ForecastEngineContext(engine)
+                val home = ForecastAggregates.next24h(f, now, true, context)
+                val timeline = buildSimplifiedTimeline(f, DisplayMode.HOURLY, now, context)
+                for (i in 0 until 24) assertEquals("${s.name} $engine $i", publicForecastCondition(home.conditions[i], home.conditionDiagnostics[i]), publicForecastCondition(timeline[i].condition, timeline[i].conditionDiagnostic))
             }
         }
     }

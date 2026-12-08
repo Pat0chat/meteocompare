@@ -93,7 +93,7 @@ class ForecastDiagnosticExportTest {
         val forecast = forecast()
         val loaded = loaded(forecast)
         val document = export(loaded)
-        assertEquals(JsonPrimitive(5), document["schemaVersion"])
+        assertEquals(JsonPrimitive(6), document["schemaVersion"])
         assertEquals(JsonPrimitive(now.toString()), document["calculatedAt"])
         assertEquals(JsonPrimitive("CALIBRATION"), document["selectedEngine"])
         val home = document.getValue("homeDisplayed").jsonObject

@@ -391,7 +391,8 @@ private fun buildDailyTimeline(
                 estimatedSunHours = estimatedSunshineHours(forecast, date),
                 condition = fullDayDecision.condition,
                 conditionDiagnostic = fullDayDecision.copy(centralPrecipitationMm = base?.precipitationMm,
-                    significantEpisodes = forecast.precipitationEpisodes(date, zone)),
+                    significantEpisodes = forecast.precipitationEpisodes(date, zone),
+                    precipitationProbabilityRaw = base?.precipitationProbabilityRaw, centralCloudPercent = base?.cloudCoverPercent?.toDouble()),
                 dayCondition = dayCondition,
                 dayConditionDiagnostic = dayDecision,
                 nightCondition = nightCondition,
@@ -889,7 +890,8 @@ private fun timelinePoint(
         windDirectionDeg = windDirection,
         condition = conditionConsensus.value,
         conditionDiagnostic = sharedDecision?.copy(timeWindow = meaningful.mapNotNull { it.conditionDecision?.timeWindow }.distinct().singleOrNull(),
-            centralPrecipitationMm = precipitationForecast.centralAmountMm)
+            centralPrecipitationMm = precipitationForecast.centralAmountMm,
+            precipitationProbabilityRaw = precipitationForecast.probabilityRaw, centralCloudPercent = cloud.forecastValue.central)
             ?: timelineConditionDiagnostic(meaningful, conditionConsensus),
         modelCount = meaningful.size,
         familyCount = familyCount,

@@ -45,6 +45,7 @@ import com.meteocompare.app.core.units.WeatherUnits
 import com.meteocompare.app.core.units.weatherStringResource as stringResource
 import com.meteocompare.app.domain.model.ScenarioWindow
 import com.meteocompare.app.domain.model.WeatherScenario
+import com.meteocompare.app.domain.model.WeatherScenarioKind
 import com.meteocompare.app.ui.theme.precipitationMetricAccent
 import com.meteocompare.app.ui.theme.temperatureMetricAccent
 import com.meteocompare.app.ui.theme.windMetricAccent
@@ -69,13 +70,18 @@ internal fun HomeScenarioHorizon(scenario: WeatherScenario, timezone: ZoneId) {
 @Composable
 internal fun HomeScenarioTimingSummary(scenario: WeatherScenario, timezone: ZoneId, compact: Boolean = true) {
     val clock = scenarioClock(scenario, timezone) ?: return
-    val windows = scenario.wetWindows
+    val tracesOnly = scenario.traceWindows.isNotEmpty() && scenario.kind in setOf(WeatherScenarioKind.CLEAR, WeatherScenarioKind.VARIABLE_SKY, WeatherScenarioKind.VEILED, WeatherScenarioKind.OVERCAST, WeatherScenarioKind.DRY_UNSPECIFIED)
+    val windows = if (tracesOnly) scenario.traceWindows else scenario.wetWindows
     val style = MaterialTheme.typography.labelSmall
     val color = MaterialTheme.colorScheme.onSurfaceVariant
+    if (scenario.kind in setOf(WeatherScenarioKind.RAIN, WeatherScenarioKind.SHOWERS) && scenario.dominantSkyKind == WeatherScenarioKind.CLEAR &&
+        scenario.measurableWindows.sumOf { it.endOffset - it.startOffset } in 1..5) {
+        Text(stringResource(R.string.public_scenario_clear_between_rain), style = style, color = color)
+    }
     if (windows.isNotEmpty()) {
         val visible = (if (compact) windows.take(2) else windows).joinToString(" · ", transform = clock::window)
         val label = if (compact && windows.size > 2) "$visible · +${windows.size - 2}" else visible
-        Text(stringResource(R.string.home_scenario_wet_windows, label),
+        Text(stringResource(if (tracesOnly) R.string.home_scenario_trace_windows else R.string.home_scenario_wet_windows, label),
             modifier = Modifier.testTag("home_scenario_windows"), style = style, color = color)
     }
     scenario.gustChange?.let { change ->

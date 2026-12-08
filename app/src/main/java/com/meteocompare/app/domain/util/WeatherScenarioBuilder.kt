@@ -3,6 +3,7 @@ package com.meteocompare.app.domain.util
 import com.meteocompare.app.domain.model.CityForecast
 import com.meteocompare.app.domain.model.ForecastSeries
 import com.meteocompare.app.domain.model.ForecastPhysicalLimits
+import com.meteocompare.app.domain.model.PrecipitationThresholds
 import com.meteocompare.app.domain.model.WeatherCondition
 import com.meteocompare.app.domain.model.WeatherModel
 import com.meteocompare.app.domain.model.WeatherScenario
@@ -97,6 +98,7 @@ object WeatherScenarioBuilder {
                         ),
                         // Sky/fog at H; precipitation code and amount at H+1.
                         condition = decision.condition,
+                        skyCondition = decision.skyCondition,
                         occurrence = decision.precipitationEvidence,
                         possibleWet = ConditionReason.POSSIBLE_PRECIPITATION in decision.reasons,
                         cloudCover = ForecastPhysicalLimits.percentage(series.hourly.cloudCover.getOrNull(index)),
@@ -125,26 +127,35 @@ object WeatherScenarioBuilder {
         }
 
         val wetSamples = samples.filter { it.occurrence == PrecipitationEvidence.WET }
+        // A trace can be a real drop, but is not a measurable hourly rain event.
+        // Do not suppress snow/ice/thunder or native wet evidence with missing amounts.
+        val primaryWet = wetSamples.filter { sample ->
+            sample.precipitation == null || sample.precipitation > PrecipitationThresholds.HOURLY_OCCURRENCE_MM ||
+                sample.condition in setOf(WeatherCondition.SNOW, WeatherCondition.SNOW_SHOWERS,
+                    WeatherCondition.FREEZING_RAIN, WeatherCondition.THUNDERSTORM)
+        }
         val possibleWetSamples = samples.filter { it.occurrence == PrecipitationEvidence.UNCERTAIN || it.possibleWet }
-        val wetConditions = wetSamples.mapNotNull { it.condition }
+        val wetConditions = primaryWet.mapNotNull { it.condition }
         val severeKind = when {
             WeatherCondition.THUNDERSTORM in wetConditions -> WeatherScenarioKind.THUNDERSTORM
             WeatherCondition.FREEZING_RAIN in wetConditions -> WeatherScenarioKind.FREEZING_RAIN
             wetConditions.any { it == WeatherCondition.SNOW || it == WeatherCondition.SNOW_SHOWERS } -> WeatherScenarioKind.SNOW
             else -> null
         }
+        val dominantSky = drySkyKind(samples, clouds)
         val kind = severeKind ?: when {
-            wetSamples.any { it.condition == null } -> WeatherScenarioKind.PRECIPITATION_UNCERTAIN
-            wetSamples.isNotEmpty() && wetConditions.all { it == WeatherCondition.RAIN_SHOWERS } -> WeatherScenarioKind.SHOWERS
-            wetSamples.isNotEmpty() -> WeatherScenarioKind.RAIN
-            possibleWetSamples.isNotEmpty() -> WeatherScenarioKind.PRECIPITATION_UNCERTAIN
-            else -> drySkyKind(samples, clouds)
+            primaryWet.any { it.condition == null } -> WeatherScenarioKind.PRECIPITATION_UNCERTAIN
+            primaryWet.isNotEmpty() && wetConditions.all { it == WeatherCondition.RAIN_SHOWERS } -> WeatherScenarioKind.SHOWERS
+            primaryWet.isNotEmpty() -> WeatherScenarioKind.RAIN
+            possibleWetSamples.any { it.precipitation == null || it.precipitation > PrecipitationThresholds.HOURLY_OCCURRENCE_MM } -> WeatherScenarioKind.PRECIPITATION_UNCERTAIN
+            else -> dominantSky
         }
-        val timing = rainTiming((wetSamples + possibleWetSamples).map { it.offset }.distinct())
+        val timing = rainTiming((primaryWet + possibleWetSamples.filter { it.precipitation == null || it.precipitation > PrecipitationThresholds.HOURLY_OCCURRENCE_MM }).map { it.offset }.distinct())
 
         return ModelScenario(
             model = model,
             kind = kind,
+            dominantSkyKind = dominantSky,
             timing = timing,
             temperatureMinC = temperatures.minOrNull(),
             temperatureMaxC = temperatures.maxOrNull(),
@@ -187,7 +198,7 @@ object WeatherScenarioBuilder {
             }
         }
 
-        val knownConditions = samples.mapNotNull { it.condition }
+        val knownConditions = samples.mapNotNull { it.skyCondition ?: it.condition }
         if (knownConditions.any { it == WeatherCondition.FOG }) return WeatherScenarioKind.OVERCAST
 
         // Sans cloud_cover, ne pas laisser une seule heure OVERCAST dominer les
@@ -253,7 +264,8 @@ object WeatherScenarioBuilder {
         gustMinKmh = mapNotNull { it.gustMaxKmh }.minOrNull(),
         gustMaxKmh = mapNotNull { it.gustMaxKmh }.maxOrNull(),
         startInstant = startInstant,
-        members = map { it.member }
+        members = map { it.member },
+        dominantSkyKind = map { it.dominantSkyKind }.distinct().singleOrNull()
     )
 
     private data class ScenarioKey(
@@ -264,6 +276,7 @@ object WeatherScenarioBuilder {
     private data class ModelScenario(
         val model: WeatherModel,
         val kind: WeatherScenarioKind,
+        val dominantSkyKind: WeatherScenarioKind,
         val timing: WeatherScenarioTiming,
         val temperatureMinC: Double?,
         val temperatureMaxC: Double?,
@@ -278,6 +291,7 @@ object WeatherScenarioBuilder {
         val temperature: Double?,
         val precipitation: Double?,
         val condition: WeatherCondition?,
+        val skyCondition: WeatherCondition?,
         val occurrence: PrecipitationEvidence,
         val possibleWet: Boolean,
         val cloudCover: Int?,

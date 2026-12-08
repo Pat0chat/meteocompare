@@ -178,7 +178,8 @@ internal object ForecastAggregates {
                 val window = ConditionTimeWindow(
                     target, target.plusSeconds(3_600L), cityZone, ConditionWindowKind.HOURLY
                 )
-                diagnostics?.add(result.copy(timeWindow = window, centralPrecipitationMm = precipitation.centralAmountMm))
+                diagnostics?.add(result.copy(timeWindow = window, centralPrecipitationMm = precipitation.centralAmountMm,
+                    precipitationProbabilityRaw = precipitation.probabilityRaw, centralCloudPercent = cloudCentral))
                 conditions += result.condition
             }
         }

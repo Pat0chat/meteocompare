@@ -26,7 +26,7 @@ class PublicWeatherPresentationTest(unittest.TestCase):
                 for key in ('weather_liquid_uncertain', 'weather_frozen_uncertain', 'weather_precip_type_uncertain'):
                     self.assertLessEqual(len(strings[key]), 16)
                 self.assertNotEqual(strings['condition_explanation_no_condition'], strings['condition_forecast_unavailable'])
-                self.assertIn('%1$d%%', strings['condition_parent_agreement'])
+                self.assertIn('%1$d', strings['public_precip_probability'])
                 self.assertIn('%1$s', strings['divergence_more'])
                 self.assertIn('%2$d', strings['divergence_more'])
 
@@ -43,12 +43,15 @@ class PublicWeatherPresentationTest(unittest.TestCase):
 
     def test_generic_diagnostics_and_divergences_are_exported(self):
         export = code('ui/citylist/ForecastDiagnosticExport.kt')
-        self.assertIn('"schemaVersion" to 5', export)
+        self.assertIn('"schemaVersion" to 6', export)
         self.assertIn('"parentConditionAgreement" to value.parentConditionAgreement', export)
         self.assertIn('"strongDivergences" to value.strongDivergences', export)
         dialog = code('ui/components/ConditionExplanationDialog.kt')
-        self.assertIn('condition_exact_not_applicable', dialog)
-        self.assertIn('condition_parent_agreement', dialog)
+        self.assertIn('publicForecastCondition(condition, decision)', dialog)
+        self.assertIn('public_precip_probability', dialog)
+        self.assertNotIn('DiagnosticProgress(', dialog)
+        self.assertNotIn('condition_parent_agreement', dialog)
+        self.assertIn('\"publicQualifier\"', export)
         for name in ('ui/citylist/CityListScreen.kt', 'ui/citydetail/CityDetailScreen.kt',
                      'ui/citydetail/confidence/ConfidenceExplanationScreen.kt'):
             self.assertIn('ForecastDivergenceSummary(', code(name))

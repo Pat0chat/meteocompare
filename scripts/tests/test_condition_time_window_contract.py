@@ -11,13 +11,9 @@ class ConditionTimeWindowContractTest(unittest.TestCase):
         for locale in ('values', 'values-en', 'values-de', 'values-es', 'values-it', 'values-tr', 'values-ru'):
             names = {e.get('name') for e in ET.parse(ROOT / 'app/src/main/res' / locale / 'strings.xml').findall('string')}
             self.assertTrue({'condition_explanation_window_title',
-                'condition_explanation_window_hourly_note',
                 'condition_explanation_window_hourly_precip_note',
                 'condition_explanation_window_hourly_mixed_note',
-                'condition_explanation_window_precipitation_label',
-                'condition_explanation_window_period_note',
-                'condition_explanation_window_unavailable_note',
-                'condition_explanation_window_daily_wmo_note'} <= names, locale)
+                'condition_explanation_window_precipitation_label'} <= names, locale)
 
     def test_windows_are_generated_where_data_exists(self):
         engine = (JAVA / 'domain/util/ConditionDecisionEngine.kt').read_text(encoding='utf-8')
@@ -43,7 +39,7 @@ class ConditionTimeWindowContractTest(unittest.TestCase):
 
     def test_popup_shows_time_window_and_respects_clock_format(self):
         content = (JAVA / 'ui/components/ConditionExplanationDialog.kt').read_text(encoding='utf-8')
-        self.assertIn('ConditionTimeWindowPanel(timeWindow, decision)', content)
+        self.assertIn('ConditionTimeWindowPanel(timeWindow)', content)
         self.assertIn('WeatherTimeFormat.clock(locale, preference)', content)
         self.assertIn('condition_time_window_value', content)
         self.assertIn('condition_time_window_precipitation', content)

@@ -20,8 +20,8 @@ class ConditionStatusV3ContractTest(unittest.TestCase):
         } | {
             'condition_legend_not_probability',
             'condition_explanation_close', 'condition_explanation_alternatives_title',
-            'condition_explanation_source_title', 'condition_explanation_time_coverage',
-            'condition_explanation_model_coverage', 'condition_explanation_agreement',
+            'public_partial_explanation', 'public_ambiguous_explanation',
+            'public_precip_probability', 'public_type_explanation',
         }
         for folder in ('values', 'values-en', 'values-de', 'values-es', 'values-it', 'values-tr', 'values-ru'):
             path = RESOURCE / folder / 'strings.xml'

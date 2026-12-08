@@ -21,7 +21,8 @@ data class PrecipitationConsensusMeta(
      * de la dispersion des quantités déterministes, y compris les 0 mm.
      */
     val amountConvergencePercent: Int? = null,
-    val familyCount: Int = 0
+    val familyCount: Int = 0,
+    val probabilityRaw: Double? = null
 )
 
 /**

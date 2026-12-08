@@ -89,7 +89,7 @@ class WeatherHierarchyDiagnosticsTest {
         assertNull(detail.nativeSupport)
         assertTrue(hasCorroboratedOccurrence(d))
         assertFalse(hasCorroboratedScenario(d))
-        assertEquals(ConditionVisualTreatment.ESTIMATE_MARKER, conditionVisualTreatment(d.condition, d))
+        assertEquals(ConditionVisualTreatment.NORMAL, conditionVisualTreatment(d.condition, d))
     }
 
     @Test fun mixedFrozenLiquidGenericDoesNotClaimEitherPhase() {

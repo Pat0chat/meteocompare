@@ -25,10 +25,10 @@ class ConditionStatusContractTest {
         return generateSequence(start) { it.plusSeconds(3600) }.takeWhile { it < end }.toList()
     }
 
-    @Test fun `all five statuses have different deterministic visual treatments`() {
+    @Test fun `ordinary estimated and reliable icons share the normal treatment`() {
         val cases = listOf(
             ConditionStatus.RELIABLE to ConditionVisualTreatment.NORMAL,
-            ConditionStatus.ESTIMATED to ConditionVisualTreatment.ESTIMATE_MARKER,
+            ConditionStatus.ESTIMATED to ConditionVisualTreatment.NORMAL,
             ConditionStatus.AMBIGUOUS to ConditionVisualTreatment.ALTERNATIVES,
             ConditionStatus.INCOMPLETE to ConditionVisualTreatment.PARTIAL_MARKER,
             ConditionStatus.UNAVAILABLE to ConditionVisualTreatment.NO_DATA
@@ -99,4 +99,26 @@ class ConditionStatusContractTest {
         assertEquals(WeatherCondition.RAIN, result.condition)
         assertEquals(ConditionStatus.RELIABLE, result.status)
     }
+
+    @Test fun `public precipitation decision respects quantitative evidence and missing data`() {
+        val start = times().first()
+        val tie = ConditionDecision(null, ConditionStatus.AMBIGUOUS, ConditionOrigin.MODEL_CONSENSUS,
+            coverage = 1.0, alternatives = listOf(WeatherCondition.OVERCAST, WeatherCondition.DRIZZLE),
+            timeWindow = ConditionTimeWindow(start, start.plusSeconds(3600), zone, ConditionWindowKind.HOURLY),
+            precipitationEvidence = PrecipitationEvidence.UNCERTAIN, skyCondition = WeatherCondition.OVERCAST,
+            centralPrecipitationMm = 0.75, precipitationProbabilityRaw = 0.60,
+            agreementDetails = ConditionAgreementDetails(null, 1.0, 1.0, null, 0.0, 0.0, 0.5, 1.0, 0.5, 0.5, 1.0))
+        fun public(d: ConditionDecision) = publicForecastCondition(d.condition, d)
+        assertEquals(PublicForecastQualifier.PRECIPITATION_PROBABLE, public(tie).qualifier)
+        assertEquals(PublicForecastQualifier.PRECIPITATION_POSSIBLE, public(tie.copy(precipitationProbabilityRaw = 0.599)).qualifier)
+        assertEquals(WeatherCondition.OVERCAST, public(tie.copy(precipitationProbabilityRaw = 0.599)).condition)
+        assertEquals(PublicForecastQualifier.NORMAL, public(tie.copy(coverage = 0.5)).qualifier)
+        assertEquals(PublicForecastQualifier.NORMAL, public(tie.copy(precipitationProbabilityRaw = Double.NaN)).qualifier)
+        val traces = tie.copy(precipitationProbabilityRaw = 0.10, centralPrecipitationMm = 0.0,
+            agreementDetails = checkNotNull(tie.agreementDetails).copy(traceShare = 0.5, measurableShare = 0.0))
+        assertEquals(PublicForecastQualifier.TRACE_POSSIBLE, public(traces).qualifier)
+        assertEquals(PublicForecastQualifier.NORMAL, public(traces.copy(alternatives = listOf(WeatherCondition.OVERCAST, WeatherCondition.FREEZING_RAIN))).qualifier)
+        assertEquals(PublicForecastQualifier.NORMAL, public(traces.copy(agreementDetails = checkNotNull(traces.agreementDetails).copy(amountCoverage = 0.5))).qualifier)
+    }
+
 }

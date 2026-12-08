@@ -26,9 +26,11 @@ internal object WidgetWeatherIconRenderer {
         val bitmap = createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val scale = sizePx / 48f
-        val palette = paletteFor(condition)
+        val public = com.meteocompare.app.domain.util.publicForecastCondition(condition, decision)
+        val displayCondition = public.condition
+        val palette = paletteFor(displayCondition)
 
-        when (condition) {
+        when (displayCondition) {
             WeatherCondition.CLEAR -> if (isNight) drawMoon(canvas, scale, palette, 24f, 24f, 10f)
                 else drawSun(canvas, scale, palette, 24f, 24f, 9f)
             WeatherCondition.MAINLY_CLEAR -> {
@@ -121,8 +123,8 @@ internal object WidgetWeatherIconRenderer {
             }
         }
         val marker = if (alternativesTreatment) "≠" else when (status) {
-            ConditionStatus.ESTIMATED -> if (treatment == com.meteocompare.app.domain.util.ConditionVisualTreatment.NORMAL) null else "≈"
-            ConditionStatus.AMBIGUOUS -> "≠"
+            ConditionStatus.ESTIMATED -> null
+            ConditionStatus.AMBIGUOUS -> if (alternativesTreatment) "≠" else null
             ConditionStatus.INCOMPLETE -> "◔"
             ConditionStatus.UNAVAILABLE -> "—"
             else -> null
@@ -141,12 +143,13 @@ internal object WidgetWeatherIconRenderer {
             canvas.drawText(marker, cx, cy - (paint.ascent() + paint.descent()) / 2f, paint)
         }
         // Preserve the dominant daily icon; a small secondary glyph signals a corroborated episode.
-        val episode = decision?.significantEpisodes?.firstOrNull { it.condition != condition }
-        if (episode != null && sizePx >= 24) {
+        val secondary = decision?.significantEpisodes?.firstOrNull { it.condition != condition }?.condition
+            ?: public.secondaryCondition?.takeIf { it != displayCondition }
+        if (secondary != null && sizePx >= 24) {
             val diameter = (sizePx * 0.46f).toInt().coerceAtLeast(1)
             canvas.drawCircle(diameter / 2f, diameter / 2f, diameter / 2f,
                 Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE6EDF3.toInt() })
-            canvas.drawBitmap(render(episode.condition, diameter, isNight), 0f, 0f, null)
+            canvas.drawBitmap(render(secondary, diameter, isNight), 0f, 0f, null)
         }
         return bitmap
     }

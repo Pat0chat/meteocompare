@@ -99,7 +99,8 @@ class ConditionWiringV4Contract(unittest.TestCase):
         self.assertGreaterEqual(ui.count("decision = data.currentConditionDecision"), 4)
         self.assertEqual(ui.count("conditionDiagnostics = data.next12hConditionDiagnostics"), 3)
         self.assertIn("decision = data.currentConditionDecision", value)
-        self.assertIn('ConditionStatus.AMBIGUOUS -> "≠"', bitmap)
+        self.assertIn('ConditionStatus.AMBIGUOUS -> if (alternativesTreatment) "≠" else null', bitmap)
+        self.assertIn('ConditionStatus.ESTIMATED -> null', bitmap)
         self.assertIn('ConditionStatus.UNAVAILABLE -> "—"', bitmap)
         for renderer in ("WidgetMiniForecastRenderer.kt", "WidgetHeatmapForecastRenderer.kt", "WidgetHeatmapTrendForecastRenderer.kt"):
             with self.subTest(renderer=renderer):

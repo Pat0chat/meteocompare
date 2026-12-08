@@ -30,6 +30,9 @@ import androidx.compose.ui.unit.sp
 import com.meteocompare.app.R
 import com.meteocompare.app.domain.model.WeatherCondition
 import com.meteocompare.app.domain.util.ConditionDecision
+import com.meteocompare.app.domain.util.publicForecastCondition
+import com.meteocompare.app.domain.util.PublicForecastQualifier
+import com.meteocompare.app.core.locale.forecastConditionLabelRes
 import com.meteocompare.app.ui.components.ConditionStatusIcon
 import com.meteocompare.app.ui.components.ConditionExplanationDialog
 import com.meteocompare.app.ui.components.WeatherIconDecorative
@@ -74,12 +77,16 @@ internal fun DayNightConditionIcons(
         }
         if (fullDayDiagnostic != null) {
             val episodes = fullDayDiagnostic.significantEpisodes
-            (episodes.firstOrNull { it.condition != day && it.condition != night } ?: episodes.firstOrNull())?.let { episode ->
+            val public = publicForecastCondition(fullDayDiagnostic.condition, fullDayDiagnostic)
+            val episode = episodes.firstOrNull { it.condition != day && it.condition != night } ?: episodes.firstOrNull()
+            val secondary = episode?.condition ?: public.secondaryCondition.takeIf { public.qualifier == PublicForecastQualifier.VARIABLE_WITH_PRECIPITATION }
+            secondary?.let { secondaryCondition ->
                 var show by remember(fullDayDiagnostic) { mutableStateOf(false) }
-                val label = stringResource(R.string.condition_episode_icon, stringResource(weatherConditionLabelRes(episode.condition)))
+                val label = if (episode != null) stringResource(R.string.condition_episode_icon, stringResource(weatherConditionLabelRes(secondaryCondition)))
+                    else stringResource(forecastConditionLabelRes(fullDayDiagnostic.condition, fullDayDiagnostic))
                 Box(Modifier.align(Alignment.TopEnd).background(MaterialTheme.colorScheme.surface, CircleShape)
                     .clickable(role = Role.Button) { show = true }.semantics { contentDescription = label }) {
-                    WeatherIconDecorative(episode.condition, size = 18.dp)
+                    WeatherIconDecorative(secondaryCondition, size = 18.dp)
                 }
                 if (show) ConditionExplanationDialog(fullDayDiagnostic.condition, fullDayDiagnostic, false) { show = false }
             }

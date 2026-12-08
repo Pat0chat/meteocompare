@@ -34,11 +34,24 @@ data class WeatherScenario(
     val hiddenModelCount: Int = 0,
     /** Same absolute hourly grid used by the home mini forecast. */
     val startInstant: Instant? = null,
-    val members: List<ScenarioMember> = emptyList()
+    val members: List<ScenarioMember> = emptyList(),
+    val dominantSkyKind: WeatherScenarioKind? = null
 ) {
     /** Union of wet slots, never an uninterrupted envelope over dry gaps. */
     val wetWindows: List<ScenarioWindow>
         get() = scenarioWindows(members.flatMap { it.wetOffsets() })
+
+    /** Trace-only windows are secondary, not a claim of measurable rainfall. */
+    val traceWindows: List<ScenarioWindow>
+        get() = scenarioWindows(members.flatMap { member -> member.hours.filter {
+            it.precipitationMm?.let { amount -> amount > 0.0 && amount <= PrecipitationThresholds.HOURLY_OCCURRENCE_MM } == true
+        }.map { it.offset } })
+
+    /** Measurable event windows; weak traces are separate. */
+    val measurableWindows: List<ScenarioWindow>
+        get() = scenarioWindows(members.flatMap { member -> member.hours.filter {
+            it.precipitationMm?.let { amount -> amount > PrecipitationThresholds.HOURLY_OCCURRENCE_MM } == true
+        }.map { it.offset } })
 
     val gustChange: ScenarioGustChange?
         get() {

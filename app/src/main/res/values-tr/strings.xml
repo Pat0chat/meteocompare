@@ -787,7 +787,7 @@
 
     <string name="historical_confidence_title">Yerel geçmişe dayalı güven</string>
     <string name="historical_confidence_meta">Gözlenen G+1 performansı · %1$d aile</string>
-    <string name="home_scenario_family_support">%1$d%%</string>
+    <string name="home_scenario_family_support">%1$d%% destek</string>
     <string name="metric_precip_probability_only">Yağış riski %1$d%%</string>
     <plurals name="summary_dispersion_models">
         <item quantity="one">%d model</item>
@@ -1207,16 +1207,14 @@
     <string name="condition_status_ambiguous">Alternatifler ≠</string>
     <string name="condition_status_incomplete">Kısmi kapsam ◔</string>
     <string name="condition_status_unavailable">Kullanılamıyor —</string>
-    <string name="condition_status_not_specified">Kaynak belirtilmedi</string>
+
     <string name="condition_status_reliable_desc">Hava durumu, özgün hava kodlarıyla veya tüm dönem boyunca tutarlı biçimde baskın olan koşulla desteklenir. Tahminin gerçekleşeceği garanti değildir.</string>
-    <string name="condition_status_estimated_desc">Hava durumu, meteorolojik değişkenlerden çıkarılır veya model aileleri tarafından yeterince doğrulanmaz. ≈, kesinleşmiş bir tahmin hatasını değil, tahmini veya sınırlı uyumu gösterir.</string>
+    <string name="condition_status_estimated_desc">Hava durumu, meteorolojik verilerden çıkarılır veya zayıf doğrulanır. Bu, tahminin hatalı olduğu anlamına gelmez.</string>
     <string name="condition_status_ambiguous_desc">Birden fazla koşul olasıdır; kesin bir baskın koşul yoktur. Küçük simgeler alternatifleri, ≠ ise görüş ayrılığını gösterir.</string>
     <string name="condition_status_incomplete_desc">Bazı saatler, dönem bölümleri veya beklenen model aileleri eksiktir. Mevcut veriler destekliyorsa hava durumu yine de gösterilebilir. ◔ kısmi kapsamı belirtir.</string>
     <string name="condition_status_unavailable_desc">Hava koşulunu belirlemek için yeterli veri yok. — kullanılabilir tahmin olmadığını gösterir.</string>
-    <string name="condition_explanation_model_coverage">Temsil edilen model aileleri: %1$d %%</string>
-    <string name="condition_explanation_time_coverage">Kapsanan dönem: %1$d %%</string>
-    <string name="condition_explanation_agreement">Kesin hava koşulu uyumu: %1$d %% (kalibre edilmemiş)</string>
-    <string name="condition_explanation_notable">Dikkat çeken olay: %1$s</string>
+
+
     <string name="condition_explanation_close">Kapat</string>
     <string name="condition_origin_wmo">Özgün saatlik WMO kodu</string>
     <string name="condition_origin_variables">Aynı modelin hava değişkenleri</string>
@@ -1238,22 +1236,18 @@
     <string name="condition_reason_disagreement">Modeller uyuşmuyor</string>
     <string name="condition_reason_daily_max">Günlük kod her zaman baskın hava durumunu göstermez</string>
     <string name="condition_legend_not_probability">Bu etiketler verilerin kaynağını ve kapsamını açıklar; tahminin tutma olasılığını göstermez. Kaynakları ve sınırlamaları görmek için bir simgeye dokunun.</string>
-    <string name="condition_status_not_specified_desc">Bu simge için kaynak bilgisi yoktur; tahminin doğruluğunu garanti etmez.</string>
+
     <!-- Themed condition explanation and contextual legend (V5). -->
     <string name="condition_detail_title">Tahmin ayrıntıları</string>
     <string name="condition_explanation_no_condition">Belirsiz hava</string>
     <string name="condition_explanation_window_title">Tahmin saati veya hesaplama dönemi</string>
-    <string name="condition_explanation_window_hourly_note">Gökyüzü ve sis kodları H anını açıklar. H+1 anındaki yağış kodları, miktarları ve olasılıkları H–H+1 aralığını açıklar.</string>
+
     <string name="condition_explanation_window_hourly_precip_note">Koşul, önceki saatteki (H−1 ile H arası) yağışı ve varsa H saatindeki sıcaklığı kullanır.</string>
     <string name="condition_explanation_window_hourly_mixed_note">Uzlaşma, H saatine ait veriler ile önceki saatin yağış verilerini birleştirir. Her iki zaman gösterilir.</string>
     <string name="condition_explanation_window_precipitation_label">Yağış dönemi</string>
-    <string name="condition_explanation_window_period_note">Hava durumu bu aralıktaki mevcut saatleri özetler. Kapsam aşağıda belirtilir.</string>
-    <string name="condition_explanation_window_unavailable_note">Bu aralık tahmin dönemini gösterir; yeterli veri bulunduğu anlamına gelmez. Mevcut verilerle bir hava durumu belirlenemiyor.</string>
-    <string name="condition_explanation_window_daily_wmo_note">Günlük hava durumu kodu, günün en şiddetli olayını gösterir; her saat için baskın hava durumunu göstermeyebilir.</string>
-    <string name="condition_explanation_data_title">Veriler ve kaynak</string>
-    <string name="condition_explanation_source_title">Hesaplama yöntemi</string>
+
     <string name="condition_explanation_alternatives_title">Olası senaryolar</string>
-    <string name="condition_explanation_reasons_title">Bu durumun nedeni nedir?</string>
+
     <!-- Home card ordering -->
     <string name="home_reorder_title">Konumları yeniden sırala</string>
     <string name="home_reorder_hint">Bir konumu taşımak için tutamacı basılı tutup sürükleyin veya okları kullanın.</string>
@@ -1355,7 +1349,7 @@
     <string name="condition_reason_wmo_precip_disagreement">Anlık hava durumu kodu ile zaman aralığındaki yağış farklı olabilir veya değişebilir. Hava durumu belirsizdir.</string>
     <string name="condition_reason_possible_precip">Düşük yağış miktarı veya olasılığı, yağmurun baskın hava durumu olduğunu doğrulamaz.</string>
     <string name="condition_reason_possible_fog">Sis olası (görüş mesafesi verisi yok)</string>
-    <string name="condition_wet_unknown_type">Yağış bekleniyor, türü belirsiz</string>
+
     <string name="home_scenario_precipitation_uncertain">Yağış olası veya türü belirsiz</string>
     <string name="sunshine_evidence_range">Veri ve varsayımlara dayalı aralık: %1$d–%2$d dk. Temsil edilen aileler: %3$d %%. Güven aralığı değildir.</string>
 
@@ -1365,18 +1359,11 @@
     <string name="forecast_export_unavailable">Dışa aktarılabilecek tahmin verisi yok.</string>
     <string name="forecast_export_success">Tahmin verileri kaydedildi.</string>
     <string name="forecast_export_error">Tahmin verileri kaydedilemedi.</string>
-    <string name="condition_occurrence_shares">Beklenen aile oyları: yağışlı %1$d %%, kuru %2$d %%, belirsiz %3$d %%.</string>
-    <string name="condition_sky_agreement">Gökyüzü uyumu: %1$d %% (kapsam: %2$d %%)</string>
-    <string name="condition_phase_agreement">Yağışlı oylar arasında yağış türü uyumu: %1$d %%</string>
-    <string name="condition_native_support">Seçilen duruma özgün WMO desteği: %1$d %%</string>
-    <string name="condition_amount_shares">Miktarlar: iz (0 üzeri, 0,1 mm dahil) %1$d %%, 0,1 mm üzeri %2$d %%, kapsam %3$d %%. Yağmur olasılığı 0,1 mm üzeri içindir.</string>
+
     <string name="condition_weak_amount_wet_signal">Yağış mümkün; ölçülebilir miktarlar çoğunluk desteğine sahip değil.</string>
     <string name="sunshine_family_dispersion">Merkezi tahminlerin dağılımı: %1$d–%2$d dk (%3$d tam aile).</string>
     <string name="condition_reason_sky_interpolation">Tahmin edilen kategoriler arasında, tam oy olmayan ara gökyüzü kategorisi.</string>
-    <string name="condition_occurrence_agreement">Yağışlı veya kuru koşul uyumu: %1$d %%</string>
-    <string name="condition_occurrence_corroborated">Yağış durumu güçlü biçimde destekleniyor; kesin kategori belirsiz kalabilir.</string>
-    <string name="condition_hierarchical_sky_agreement">Gökyüzü kategorisi veya komşu kategori uyumu: %1$d %%</string>
-    <string name="condition_amount_mixed">Modeller miktar kategorisinde ayrışıyor; veriler mutlaka eksik değildir.</string>
+
     <string name="condition_wet_zero_central">Merkezi birikim sıfır olsa da yağış senaryosu mümkündür. Merkezi miktar tüm senaryoları temsil etmez.</string>
     <string name="weather_liquid_uncertain">Yağmur</string>
     <string name="weather_frozen_uncertain">Kar</string>
@@ -1389,16 +1376,14 @@
     <string name="convergence_type_dimension">En yüksek yağış WMO türü: %1$d %%</string>
     <string name="convergence_comprehensive_explanation">Genel puan: sıcaklık, oluşum, miktar, rüzgâr, hamle ve en yüksek yağış WMO türü için mevcut uyum puanlarının ortalaması. Doğruluk olasılığı değildir.</string>
     <string name="condition_episode_icon">Olay: %1$s</string>
-    <string name="condition_episode_support">En düşük destek: %1$d %% · %2$d aile</string>
-    <string name="condition_episode_amount">Koşullu birikim (sıvı eşdeğeri): %1$s mm</string>
+
     <string name="solar_slot_sunrise">Güneş doğuşu aralığı</string>
     <string name="solar_slot_sunset">Güneş batışı aralığı</string>
     <string name="solar_slot_both">Güneş doğuşu ve batışı aralığı</string>
     <string name="condition_forecast_unavailable">Tahmin mevcut değil</string>
     <string name="condition_wet_agreement_short">Yağış konusunda güçlü uyum</string>
     <string name="condition_dry_agreement_short">Kuru hava konusunda güçlü uyum</string>
-    <string name="condition_parent_agreement">Genel kategori uyumu: %1$d%%</string>
-    <string name="condition_exact_not_applicable">Genel kategori: karşılık gelen kesin hava kodu yok.</string>
+
     <string name="divergence_temp_max">En yüksek sıcaklıklar çok farklı</string>
     <string name="divergence_temp_min">En düşük sıcaklıklar çok farklı</string>
     <string name="divergence_precip_occurrence">Yağış konusunda ayrılık</string>
@@ -1408,4 +1393,23 @@
     <string name="divergence_precip_type">Yağış türü konusunda ayrılık</string>
     <string name="divergence_more">%1$s (+%2$d)</string>
     <string name="condition_partial_data_short">Kısmi veri</string>
+    <string name="public_rain_likely">Yağmur olası</string>
+    <string name="public_precip_likely">Yağış olası</string>
+    <string name="public_cloudy_precip_possible">Kapalı, yağmur olabilir</string>
+    <string name="public_precip_possible">Yağış olabilir</string>
+    <string name="public_variable_precip">Değişken hava, yağışlı</string>
+    <string name="public_trace_possible">Birkaç damla olabilir</string>
+    <string name="public_trace_explanation">Gökyüzü durumu temel tahmindir. Çok hafif yağış olabilir.</string>
+    <string name="public_wet_disagreement_explanation">Modeller yağış konusunda farklı tahminler yapıyor. Belirtilen olasılık senaryoları ayırt etmeye yardımcı olur.</string>
+    <string name="public_variable_explanation">Gün içinde yağışlı ve kuru dönemler birbirini izleyebilir.</string>
+    <string name="public_type_explanation">Modeller yağış bekliyor ancak türü konusunda farklılaşıyor.</string>
+    <string name="public_ambiguous_explanation">Birden fazla hava durumu senaryosu mümkün.</string>
+    <string name="public_zero_amount_explanation">Merkezi miktar sıfır olsa da yağış olabilir.</string>
+    <string name="public_sky_explanation">Modeller bulutluluk konusunda farklılaşıyor.</string>
+    <string name="public_partial_explanation">Bu dönem için bazı veriler eksik.</string>
+    <string name="public_precip_probability">Yağış olasılığı: %1$d%%</string>
+    <string name="public_precip_amount">Merkezi birikim: %1$s mm</string>
+    <string name="home_scenario_trace_windows">Birkaç damla olabilir: %1$s</string>
+    <string name="public_scenario_clear_between_rain">Yağış aralarında açık gökyüzü</string>
+    <string name="public_variable_rain">Değişken hava, yağmur</string>
 </resources>

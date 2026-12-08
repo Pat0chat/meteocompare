@@ -32,11 +32,11 @@ class ConditionStatusIconTest {
     @Test
     fun every_status_is_accessible_and_opens_its_explanation() {
         val statuses = listOf(
-            ConditionStatus.RELIABLE to R.string.condition_status_reliable,
-            ConditionStatus.ESTIMATED to R.string.condition_status_estimated,
-            ConditionStatus.AMBIGUOUS to R.string.condition_status_ambiguous,
-            ConditionStatus.INCOMPLETE to R.string.condition_status_incomplete,
-            ConditionStatus.UNAVAILABLE to R.string.condition_status_unavailable
+            ConditionStatus.RELIABLE to R.string.weather_clear,
+            ConditionStatus.ESTIMATED to R.string.weather_clear,
+            ConditionStatus.AMBIGUOUS to R.string.condition_explanation_no_condition,
+            ConditionStatus.INCOMPLETE to R.string.weather_clear,
+            ConditionStatus.UNAVAILABLE to R.string.condition_forecast_unavailable
         )
         composeRule.setContent {
             MeteoCompareTheme {
@@ -74,7 +74,7 @@ class ConditionStatusIconTest {
     }
 
     @Test
-    fun partial_period_exposes_coverage_and_source() {
+    fun partial_period_explains_missing_data_without_technical_metrics() {
         composeRule.setContent {
             MeteoCompareTheme {
                 ConditionStatusIcon(
@@ -87,11 +87,9 @@ class ConditionStatusIconTest {
             }
         }
         composeRule.onNodeWithTag("condition_icon_INCOMPLETE").performClick()
-        composeRule.onNodeWithText(context.getString(R.string.condition_explanation_time_coverage, 63))
-            .assertIsDisplayed()
-        composeRule.onNodeWithTag("condition_coverage").assertExists()
-        composeRule.onNodeWithText(context.getString(R.string.condition_explanation_reasons_title))
-            .assertExists()
+        composeRule.onNodeWithText(context.getString(R.string.public_partial_explanation)).assertIsDisplayed()
+        composeRule.onNodeWithTag("condition_coverage").assertDoesNotExist()
+        composeRule.onNodeWithTag("condition_agreement").assertDoesNotExist()
     }
 
     @Test
@@ -159,7 +157,6 @@ class ConditionStatusIconTest {
         composeRule.onNodeWithTag("condition_icon_UNAVAILABLE").performClick()
         composeRule.onNodeWithText(context.getString(R.string.condition_forecast_unavailable))
             .assertExists()
-        composeRule.onNodeWithText(context.getString(R.string.condition_origin_none)).assertExists()
         composeRule.onNodeWithTag("condition_coverage").assertDoesNotExist()
     }
 
@@ -291,10 +288,10 @@ class ConditionStatusIconTest {
             .assertContentDescriptionContains(context.getString(R.string.condition_wet_agreement_short), substring = true)
             .performClick()
         composeRule.onNodeWithTag("condition_explanation_dialog").assertExists()
-        composeRule.onNodeWithText(context.getString(R.string.condition_status_estimated)).assertExists()
-        composeRule.onNodeWithTag("condition_parent_agreement").assertExists()
+        composeRule.onNodeWithText(context.getString(R.string.public_type_explanation)).assertExists()
+        composeRule.onNodeWithTag("condition_parent_agreement").assertDoesNotExist()
         composeRule.onNodeWithTag("condition_agreement").assertDoesNotExist()
-        composeRule.onNodeWithText(context.getString(R.string.condition_exact_not_applicable)).assertExists()
+        composeRule.onNodeWithTag("condition_coverage").assertDoesNotExist()
     }
 
 }

@@ -8,6 +8,8 @@ import com.meteocompare.app.domain.util.ConditionReason
 import com.meteocompare.app.domain.util.ConditionStatus
 import com.meteocompare.app.domain.util.PrecipitationEvidence
 import com.meteocompare.app.domain.util.hasCorroboratedOccurrence
+import com.meteocompare.app.domain.util.publicForecastCondition
+import com.meteocompare.app.domain.util.PublicForecastQualifier
 import com.meteocompare.app.domain.model.DivergentForecastDimension
 
 /**
@@ -41,19 +43,31 @@ internal fun weatherConditionLabelRes(condition: WeatherCondition?): Int = when 
 
 /** Main label shared by all surfaces, including missing and ambiguous forecasts. */
 @StringRes
-internal fun forecastConditionLabelRes(condition: WeatherCondition?, decision: ConditionDecision?): Int = when {
-    decision?.status == ConditionStatus.UNAVAILABLE -> R.string.condition_forecast_unavailable
-    decision?.reasons?.contains(ConditionReason.SKY_INTERPOLATION) == true -> R.string.condition_variable_sky
-    condition != null && condition != WeatherCondition.UNKNOWN -> weatherConditionLabelRes(condition)
-    decision?.precipitationEvidence == PrecipitationEvidence.WET -> R.string.weather_precip_type_uncertain
-    decision?.status == ConditionStatus.AMBIGUOUS -> R.string.condition_explanation_no_condition
-    else -> R.string.condition_forecast_unavailable
+internal fun forecastConditionLabelRes(condition: WeatherCondition?, decision: ConditionDecision?): Int {
+    val public = publicForecastCondition(condition, decision)
+    return when {
+        decision?.status == ConditionStatus.UNAVAILABLE -> R.string.condition_forecast_unavailable
+        public.qualifier == PublicForecastQualifier.PRECIPITATION_PROBABLE ->
+            if (public.condition == WeatherCondition.LIQUID_PRECIPITATION_UNCERTAIN) R.string.public_rain_likely else R.string.public_precip_likely
+        public.qualifier == PublicForecastQualifier.PRECIPITATION_POSSIBLE ->
+            if (public.condition == WeatherCondition.OVERCAST && public.secondaryCondition == WeatherCondition.LIQUID_PRECIPITATION_UNCERTAIN) R.string.public_cloudy_precip_possible else R.string.public_precip_possible
+        public.qualifier == PublicForecastQualifier.VARIABLE_WITH_PRECIPITATION ->
+            if (public.secondaryCondition in setOf(WeatherCondition.RAIN, WeatherCondition.RAIN_SHOWERS, WeatherCondition.DRIZZLE, WeatherCondition.LIQUID_PRECIPITATION_UNCERTAIN)) R.string.public_variable_rain else R.string.public_variable_precip
+        public.qualifier == PublicForecastQualifier.TRACE_POSSIBLE -> weatherConditionLabelRes(public.condition)
+        decision?.reasons?.contains(ConditionReason.SKY_INTERPOLATION) == true -> R.string.condition_variable_sky
+        public.condition != null && public.condition != WeatherCondition.UNKNOWN -> weatherConditionLabelRes(public.condition)
+        decision?.precipitationEvidence == PrecipitationEvidence.WET -> R.string.weather_precip_type_uncertain
+        decision?.status == ConditionStatus.AMBIGUOUS -> R.string.condition_explanation_no_condition
+        else -> R.string.condition_forecast_unavailable
+    }
 }
 
 /** Describes the corroborated occurrence, never the accuracy of the exact subtype. */
 @StringRes
 internal fun conditionScenarioSummaryRes(decision: ConditionDecision?): Int? = when {
     decision?.status == ConditionStatus.INCOMPLETE -> R.string.condition_partial_data_short
+    publicForecastCondition(decision?.condition, decision).qualifier == PublicForecastQualifier.TRACE_POSSIBLE -> R.string.public_trace_possible
+    publicForecastCondition(decision?.condition, decision).qualifier != PublicForecastQualifier.NORMAL -> null
     hasCorroboratedOccurrence(decision) && decision?.precipitationEvidence == PrecipitationEvidence.WET -> R.string.condition_wet_agreement_short
     hasCorroboratedOccurrence(decision) && decision?.precipitationEvidence == PrecipitationEvidence.DRY -> R.string.condition_dry_agreement_short
     else -> null

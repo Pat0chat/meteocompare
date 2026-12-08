@@ -773,7 +773,7 @@ Daten</string>
 
     <string name="historical_confidence_title">Lokale historische Zuverlässigkeit</string>
     <string name="historical_confidence_meta">Beobachtete D+1-Leistung · %1$d Familien</string>
-    <string name="home_scenario_family_support">%1$d%%</string>
+    <string name="home_scenario_family_support">%1$d%% Unterstützung</string>
     <string name="metric_precip_probability_only">Regenrisiko %1$d%%</string>
     <plurals name="summary_dispersion_models">
         <item quantity="one">%d Modell</item>
@@ -1193,16 +1193,14 @@ Daten</string>
     <string name="condition_status_ambiguous">Alternativen ≠</string>
     <string name="condition_status_incomplete">Teilweise abgedeckt ◔</string>
     <string name="condition_status_unavailable">Nicht verfügbar —</string>
-    <string name="condition_status_not_specified">Quelle unbekannt</string>
+
     <string name="condition_status_reliable_desc">Die Wetterlage wird durch originale Wettercodes oder eine eindeutige Dominanz über den gesamten Zeitraum gestützt. Das garantiert nicht, dass die Vorhersage eintritt.</string>
-    <string name="condition_status_estimated_desc">Die Wetterlage wird aus Wettervariablen abgeleitet oder von den Modellfamilien nicht ausreichend bestätigt. ≈ kennzeichnet eine Schätzung oder begrenzte Übereinstimmung, keinen nachgewiesenen Vorhersagefehler.</string>
+    <string name="condition_status_estimated_desc">Aus Wetterdaten abgeleitete oder schwach bestätigte Wetterlage. Das bedeutet keinen nachgewiesenen Vorhersagefehler.</string>
     <string name="condition_status_ambiguous_desc">Mehrere Wetterlagen sind plausibel; es gibt keine eindeutig dominante Bedingung. Die Symbole zeigen Alternativen, ≠ einen Widerspruch.</string>
     <string name="condition_status_incomplete_desc">Einige Stunden, Teile des Zeitraums oder erwartete Modellfamilien fehlen. Eine Wetterlage kann dennoch angezeigt werden, wenn die verfügbaren Daten sie stützen. ◔ kennzeichnet eine teilweise Abdeckung.</string>
     <string name="condition_status_unavailable_desc">Die Daten reichen nicht aus, um die Wetterlage zu bestimmen. — bedeutet, dass keine nutzbare Vorhersage vorliegt.</string>
-    <string name="condition_explanation_model_coverage">Vertretene Modellfamilien: %1$d %%</string>
-    <string name="condition_explanation_time_coverage">Abgedeckter Zeitraum: %1$d %%</string>
-    <string name="condition_explanation_agreement">Übereinstimmung der exakten Wetterbedingung: %1$d %% (nicht kalibriert)</string>
-    <string name="condition_explanation_notable">Auffälliges Phänomen: %1$s</string>
+
+
     <string name="condition_explanation_close">Schließen</string>
     <string name="condition_origin_wmo">Originaler stündlicher WMO-Code</string>
     <string name="condition_origin_variables">Wettervariablen desselben Modells</string>
@@ -1224,22 +1222,18 @@ Daten</string>
     <string name="condition_reason_disagreement">Modelle widersprechen sich</string>
     <string name="condition_reason_daily_max">Der Tagescode beschreibt nicht unbedingt die vorherrschende Wetterlage</string>
     <string name="condition_legend_not_probability">Diese Kennzeichnungen beschreiben Datenherkunft und Abdeckung, keine kalibrierte Trefferwahrscheinlichkeit. Tippen Sie auf ein Wettersymbol, um Quellen und Grenzen zu sehen.</string>
-    <string name="condition_status_not_specified_desc">Für dieses Symbol sind keine Quelldaten verfügbar; es garantiert keine Vorhersagegenauigkeit.</string>
+
     <!-- Themed condition explanation and contextual legend (V5). -->
     <string name="condition_detail_title">Vorhersagedetails</string>
     <string name="condition_explanation_no_condition">Unsichere Wetterlage</string>
     <string name="condition_explanation_window_title">Prognosezeitpunkt oder Berechnungszeitraum</string>
-    <string name="condition_explanation_window_hourly_note">Himmels- und Nebelcodes beschreiben H. Niederschlagscodes, -mengen und -wahrscheinlichkeiten bei H+1 beschreiben das Intervall H–H+1.</string>
+
     <string name="condition_explanation_window_hourly_precip_note">Die Bedingung nutzt den Niederschlag der vorherigen Stunde (H−1 bis H) und gegebenenfalls die Temperatur zum Zeitpunkt H.</string>
     <string name="condition_explanation_window_hourly_mixed_note">Dieser Konsens kombiniert Angaben zum Zeitpunkt H mit Niederschlag der vorherigen Stunde. Beide Zeitangaben werden angezeigt.</string>
     <string name="condition_explanation_window_precipitation_label">Niederschlagszeitraum</string>
-    <string name="condition_explanation_window_period_note">Die Wetterlage fasst die verfügbaren Stunden dieses Zeitraums zusammen. Die Abdeckung steht unten.</string>
-    <string name="condition_explanation_window_unavailable_note">Dies ist der Vorhersagezeitraum, kein nachweislich durch Daten abgedecktes Intervall: Die vorhandenen Daten reichen für keine Wetterlage aus.</string>
-    <string name="condition_explanation_window_daily_wmo_note">Der tägliche Wettercode bezeichnet das stärkste Wetterereignis des Tages, nicht unbedingt die über die Stunden vorherrschende Wetterlage.</string>
-    <string name="condition_explanation_data_title">Daten und Herkunft</string>
-    <string name="condition_explanation_source_title">Berechnungsmethode</string>
+
     <string name="condition_explanation_alternatives_title">Mögliche Szenarien</string>
-    <string name="condition_explanation_reasons_title">Warum dieser Status?</string>
+
     <!-- Home card ordering -->
     <string name="home_reorder_title">Orte neu anordnen</string>
     <string name="home_reorder_hint">Zum Verschieben den Griff gedrückt halten oder die Pfeile verwenden.</string>
@@ -1341,7 +1335,7 @@ Daten</string>
     <string name="condition_reason_wmo_precip_disagreement">Der momentane Wettercode und der Niederschlag im Zeitintervall können abweichen oder sich ändern. Die Wetterlage ist unsicher.</string>
     <string name="condition_reason_possible_precip">Eine geringe Niederschlagsmenge oder -wahrscheinlichkeit belegt Regen nicht als vorherrschende Wetterlage.</string>
     <string name="condition_reason_possible_fog">Nebel möglich (Sichtweite nicht verfügbar)</string>
-    <string name="condition_wet_unknown_type">Niederschlag erwartet, Art unklar</string>
+
     <string name="home_scenario_precipitation_uncertain">Niederschlag möglich oder Art unklar</string>
     <string name="sunshine_evidence_range">Bereich aus Daten und Annahmen: %1$d–%2$d min. Vertretene Familien: %3$d %%. Kein Konfidenzintervall.</string>
 
@@ -1351,18 +1345,11 @@ Daten</string>
     <string name="forecast_export_unavailable">Keine Vorhersagedaten zum Export verfügbar.</string>
     <string name="forecast_export_success">Vorhersagedaten gespeichert.</string>
     <string name="forecast_export_error">Vorhersagedaten konnten nicht gespeichert werden.</string>
-    <string name="condition_occurrence_shares">Stimmen erwarteter Modellfamilien: nass %1$d %%, trocken %2$d %%, unsicher %3$d %%.</string>
-    <string name="condition_sky_agreement">Übereinstimmung des Himmelszustands: %1$d %% (Abdeckung: %2$d %%)</string>
-    <string name="condition_phase_agreement">Übereinstimmung der Niederschlagsart unter nassen Stimmen: %1$d %%</string>
-    <string name="condition_native_support">Native WMO-Unterstützung des gewählten Zustands: %1$d %%</string>
-    <string name="condition_amount_shares">Mengen: Spuren (über 0 bis 0,1 mm) %1$d %%, über 0,1 mm %2$d %%, Abdeckung %3$d %%. Die Regenwahrscheinlichkeit bezieht sich auf mehr als 0,1 mm.</string>
+
     <string name="condition_weak_amount_wet_signal">Niederschlag möglich; messbare Mengen ohne Mehrheit.</string>
     <string name="sunshine_family_dispersion">Streuung der zentralen Schätzungen: %1$d–%2$d Min. (%3$d vollständige Familien).</string>
     <string name="condition_reason_sky_interpolation">Geschätzte Zwischenkategorie des Himmels ohne exakte Modellstimme.</string>
-    <string name="condition_occurrence_agreement">Übereinstimmung über Niederschlag oder Trockenheit: %1$d %%</string>
-    <string name="condition_occurrence_corroborated">Das Auftreten ist gut gestützt; die genaue Kategorie kann unsicher bleiben.</string>
-    <string name="condition_hierarchical_sky_agreement">Übereinstimmung der Himmelskategorie oder einer benachbarten Kategorie: %1$d %%</string>
-    <string name="condition_amount_mixed">Die Modelle unterscheiden sich bei der Mengenklasse; Daten fehlen nicht unbedingt.</string>
+
     <string name="condition_wet_zero_central">Ein Niederschlagsszenario ist trotz zentraler Menge von null möglich. Die zentrale Menge steht nicht für alle Szenarien.</string>
     <string name="weather_liquid_uncertain">Regen</string>
     <string name="weather_frozen_uncertain">Schnee</string>
@@ -1375,16 +1362,14 @@ Daten</string>
     <string name="convergence_type_dimension">Maximaler nasser WMO-Typ: %1$d %%</string>
     <string name="convergence_comprehensive_explanation">Gesamtwert: Mittel der verfügbaren Übereinstimmungen für Temperaturen, Auftreten, Mengen, Wind, Böen und maximalen nassen WMO-Typ. Keine Trefferwahrscheinlichkeiten.</string>
     <string name="condition_episode_icon">Episode: %1$s</string>
-    <string name="condition_episode_support">Mindestunterstützung: %1$d %% · %2$d Familien</string>
-    <string name="condition_episode_amount">Bedingte Menge (Wasseräquivalent): %1$s mm</string>
+
     <string name="solar_slot_sunrise">Zeitraum des Sonnenaufgangs</string>
     <string name="solar_slot_sunset">Zeitraum des Sonnenuntergangs</string>
     <string name="solar_slot_both">Zeitraum von Sonnenauf- und -untergang</string>
     <string name="condition_forecast_unavailable">Vorhersage nicht verfügbar</string>
     <string name="condition_wet_agreement_short">Hohe Übereinstimmung bei Niederschlag</string>
     <string name="condition_dry_agreement_short">Hohe Übereinstimmung bei trockenem Wetter</string>
-    <string name="condition_parent_agreement">Übereinstimmung der Oberkategorie: %1$d%%</string>
-    <string name="condition_exact_not_applicable">Oberkategorie: kein entsprechender genauer Wettercode.</string>
+
     <string name="divergence_temp_max">Höchstwerte stark unterschiedlich</string>
     <string name="divergence_temp_min">Tiefstwerte stark unterschiedlich</string>
     <string name="divergence_precip_occurrence">Uneinigkeit über Niederschlag</string>
@@ -1394,4 +1379,23 @@ Daten</string>
     <string name="divergence_precip_type">Uneinigkeit über Niederschlagsart</string>
     <string name="divergence_more">%1$s (+%2$d)</string>
     <string name="condition_partial_data_short">Teilweise Daten</string>
+    <string name="public_rain_likely">Regen wahrscheinlich</string>
+    <string name="public_precip_likely">Niederschlag wahrscheinlich</string>
+    <string name="public_cloudy_precip_possible">Bedeckt, Regen möglich</string>
+    <string name="public_precip_possible">Niederschlag möglich</string>
+    <string name="public_variable_precip">Wechselhaft mit Niederschlag</string>
+    <string name="public_trace_possible">Einzelne Tropfen möglich</string>
+    <string name="public_trace_explanation">Die Bewölkung bleibt das Hauptmerkmal. Sehr leichter Niederschlag ist möglich.</string>
+    <string name="public_wet_disagreement_explanation">Die Modelle sind sich beim Niederschlag uneinig. Die angegebene Wahrscheinlichkeit hilft bei der Einordnung.</string>
+    <string name="public_variable_explanation">Trockene Phasen und Niederschlag können sich abwechseln.</string>
+    <string name="public_type_explanation">Die Modelle erwarten Niederschlag, sind sich aber über die genaue Art uneinig.</string>
+    <string name="public_ambiguous_explanation">Mehrere Wetterverläufe bleiben möglich.</string>
+    <string name="public_zero_amount_explanation">Niederschlag ist auch bei einer zentralen Menge von null möglich.</string>
+    <string name="public_sky_explanation">Die Modelle unterscheiden sich bei der Bewölkung.</string>
+    <string name="public_partial_explanation">Für diesen Zeitraum fehlen einige Daten.</string>
+    <string name="public_precip_probability">Niederschlagswahrscheinlichkeit: %1$d%%</string>
+    <string name="public_precip_amount">Zentrale Menge: %1$s mm</string>
+    <string name="home_scenario_trace_windows">Einzelne Tropfen möglich: %1$s</string>
+    <string name="public_scenario_clear_between_rain">Auflockerungen zwischen Regenphasen</string>
+    <string name="public_variable_rain">Wechselhaft mit Regen</string>
 </resources>

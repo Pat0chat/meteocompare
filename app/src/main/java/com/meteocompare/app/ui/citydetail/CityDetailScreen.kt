@@ -409,7 +409,9 @@ private fun CityDetailScaffold(
     loadedContent: @Composable (CityDetailUiState.Loaded, PaddingValues) -> Unit
 ) {
     WeatherAccentTheme(
-        condition = (state as? CityDetailUiState.Loaded)?.currentCondition
+        condition = (state as? CityDetailUiState.Loaded)?.let {
+            com.meteocompare.app.domain.util.publicForecastCondition(it.currentCondition, it.currentConditionDecision).condition
+        }
     ) {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
@@ -1842,7 +1844,7 @@ internal fun TodaySummaryCard(
         (solarDescription?.let { ". $it" } ?: "") +
         (if (expanded && sunshineHours != null) ". ${resources.getString(R.string.compare_sunshine)}: $sunshineText" else "")
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val weatherAccent = WeatherAccent.of(currentCondition, isDark)
+    val weatherAccent = WeatherAccent.of(com.meteocompare.app.domain.util.publicForecastCondition(currentCondition, currentConditionDecision).condition, isDark)
     val dateLocale = LocalConfiguration.current.locales[0]
     // Préparer la direction ici, où la prévision et la locale sont disponibles.
     // La grille reçoit un libellé prêt à afficher et ne recalcule rien.

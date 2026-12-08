@@ -30,15 +30,17 @@ class ConditionPresentationV5Contract(unittest.TestCase):
         component = '\n'.join(kotlin('ui/components/' + file) for file in (
             'ConditionStatusIcon.kt', 'ConditionExplanationDialog.kt', 'ConditionInfoDialog.kt'))
         for term in (
-            'Dialog(', 'ConditionHero(', 'WeatherIconDecorative(condition, size = 60.dp',
-            'visibleConditionAlternatives(decision)', 'DiagnosticProgress(',
-            'condition_explanation_data_title', 'condition_explanation_reasons_title',
+            'Dialog(', 'publicForecastCondition(condition, decision)', 'WeatherIconDecorative(it, size = 60.dp',
+            'visibleConditionAlternatives(decision)', 'public_precip_probability',
+            'public_precip_amount', 'condition_public_explanation',
             'condition_explanation_dialog', 'condition_dialog_close',
             'DialogProperties(usePlatformDefaultWidth = false)'
         ):
             with self.subTest(term=term):
                 self.assertIn(term, component)
         self.assertNotIn('AlertDialog(', component)
+        self.assertNotIn('DiagnosticProgress(', component)
+        self.assertNotIn('LinearProgressIndicator', component)
 
     def test_legend_kept_in_context_outside_home(self):
         for relative in (
@@ -55,8 +57,8 @@ class ConditionPresentationV5Contract(unittest.TestCase):
     def test_new_strings_are_localized(self):
         required = {
             'condition_detail_title', 'condition_explanation_no_condition',
-            'condition_explanation_data_title', 'condition_explanation_source_title',
-            'condition_explanation_alternatives_title', 'condition_explanation_reasons_title'
+            'public_precip_probability', 'public_precip_amount',
+            'condition_explanation_alternatives_title', 'public_type_explanation'
         }
         for language in ('values', 'values-en', 'values-de', 'values-es', 'values-it', 'values-tr', 'values-ru'):
             entries = {node.attrib['name']: (node.text or '').strip()

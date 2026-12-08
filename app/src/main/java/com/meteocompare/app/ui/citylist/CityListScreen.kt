@@ -772,9 +772,10 @@ internal fun CityCard(
     val a11yTapHint = stringResource(
         if (expanded) R.string.home_city_card_open_details else R.string.home_city_card_expand
     )
-    WeatherAccentTheme(condition = loaded?.currentCondition) {
+    val publicCondition = com.meteocompare.app.domain.util.publicForecastCondition(loaded?.currentCondition, loaded?.currentConditionDecision).condition
+    WeatherAccentTheme(condition = publicCondition) {
         val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-        val accentColor = WeatherAccent.of(condition = loaded?.currentCondition, isDark = isDark)
+        val accentColor = WeatherAccent.of(condition = publicCondition, isDark = isDark)
         val selectionVisuals = cityCardSelectionVisuals(
             selectionEnabled = selectionEnabled,
             isSelected = isSelected
@@ -1190,7 +1191,8 @@ private fun CompactCityCardContent(
                 }
             }
         }
-        if (loaded?.currentCondition?.isGenericPrecipitation == true) {
+        if (loaded != null && (loaded.currentCondition?.isGenericPrecipitation == true ||
+                com.meteocompare.app.domain.util.publicForecastCondition(loaded.currentCondition, loaded.currentConditionDecision).qualifier == com.meteocompare.app.domain.util.PublicForecastQualifier.TRACE_POSSIBLE)) {
             com.meteocompare.app.ui.components.ForecastScenarioSummary(loaded.currentConditionDecision)
         }
         com.meteocompare.app.ui.components.ForecastDivergenceSummary(loaded?.today, compact = true)
@@ -1617,11 +1619,12 @@ private fun CurrentWeatherHero(
                 }
 
                 com.meteocompare.app.ui.components.ForecastScenarioSummary(currentConditionDecision)
-                if (com.meteocompare.app.domain.util.hasWetZeroCentralAmount(currentConditionDecision)) {
+                val ordinaryPresentation = com.meteocompare.app.domain.util.publicForecastCondition(currentCondition, currentConditionDecision).qualifier == com.meteocompare.app.domain.util.PublicForecastQualifier.NORMAL
+                if (ordinaryPresentation && com.meteocompare.app.domain.util.hasWetZeroCentralAmount(currentConditionDecision)) {
                     Text(stringResource(R.string.condition_wet_zero_central),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else if (com.meteocompare.app.domain.util.hasWeakAmountWetSignal(currentConditionDecision)) {
+                } else if (ordinaryPresentation && com.meteocompare.app.domain.util.hasWeakAmountWetSignal(currentConditionDecision)) {
                     Text(stringResource(R.string.condition_weak_amount_wet_signal),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -2208,7 +2211,7 @@ internal fun HomeWeatherScenarioRow(
 
 @Composable
 internal fun weatherScenarioTitle(scenario: WeatherScenario): String = when (scenario.kind) {
-    WeatherScenarioKind.CLEAR -> stringResource(R.string.home_scenario_clear)
+    WeatherScenarioKind.CLEAR -> stringResource(if (scenario.traceWindows.isNotEmpty()) R.string.weather_clear else R.string.home_scenario_clear)
     WeatherScenarioKind.VARIABLE_SKY -> stringResource(R.string.home_scenario_variable_sky)
     WeatherScenarioKind.VEILED -> stringResource(R.string.weather_veiled)
     WeatherScenarioKind.OVERCAST -> stringResource(R.string.home_scenario_overcast)

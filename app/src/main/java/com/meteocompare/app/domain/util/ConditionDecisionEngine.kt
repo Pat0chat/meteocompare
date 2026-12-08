@@ -128,7 +128,10 @@ data class ConditionDecision(
     val skyCondition: WeatherCondition? = condition?.takeIf { it.isSky },
     /** Consolidated amount for this same slot, not a model-local input. */
     val centralPrecipitationMm: Double? = null,
-    val significantEpisodes: List<SignificantPrecipitationEpisode> = emptyList()
+    val significantEpisodes: List<SignificantPrecipitationEpisode> = emptyList(),
+    /** Numeric evidence for the same interval; never rounded for decision thresholds. */
+    val precipitationProbabilityRaw: Double? = null,
+    val centralCloudPercent: Double? = null
 ) {
     init {
         require(coverage.isFinite() && coverage in 0.0..1.0)

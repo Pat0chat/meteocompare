@@ -771,7 +771,8 @@ class ConfidenceCalculator @Inject constructor(
             convergencePercent = result.convergencePercent,
             // Accord sur la quantité de pluie.
             amountConvergencePercent = result.amountConvergencePercent,
-            familyCount = result.familyCount
+            familyCount = result.familyCount,
+            probabilityRaw = engineResult.probabilityRaw
         )
         val wetAmounts = rows.mapNotNull { row ->
             row.amountMm?.takeIf { it.isFinite() && it > PrecipitationConfidence.PRECIP_THRESHOLD_MM }

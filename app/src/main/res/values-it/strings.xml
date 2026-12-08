@@ -777,7 +777,7 @@ dato</string>
 
     <string name="historical_confidence_title">Affidabilità storica locale</string>
     <string name="historical_confidence_meta">Prestazioni D+1 osservate · %1$d famiglie</string>
-    <string name="home_scenario_family_support">%1$d%%</string>
+    <string name="home_scenario_family_support">%1$d%% di supporto</string>
     <string name="metric_precip_probability_only">Rischio pioggia %1$d%%</string>
     <plurals name="summary_dispersion_models">
         <item quantity="one">%d modello</item>
@@ -1199,16 +1199,14 @@ dato</string>
     <string name="condition_status_ambiguous">Alternative ≠</string>
     <string name="condition_status_incomplete">Copertura parziale ◔</string>
     <string name="condition_status_unavailable">Non disponibile —</string>
-    <string name="condition_status_not_specified">Origine sconosciuta</string>
+
     <string name="condition_status_reliable_desc">Condizione supportata da codici meteo originali o da una dominante coerente per tutto il periodo. Non garantisce che la previsione si avveri.</string>
-    <string name="condition_status_estimated_desc">Condizione ricavata da variabili meteorologiche o non sufficientemente confermata dalle famiglie di modelli. ≈ indica una stima o un accordo limitato, non un errore di previsione accertato.</string>
+    <string name="condition_status_estimated_desc">Condizione ricavata dai dati meteo o poco corroborata. Ciò non significa che la previsione sia errata.</string>
     <string name="condition_status_ambiguous_desc">Più condizioni sono plausibili, senza una dominante certa. Le piccole icone mostrano alternative e ≠ segnala il disaccordo.</string>
     <string name="condition_status_incomplete_desc">Mancano alcune ore, parti del periodo o famiglie di modelli attese. La condizione può comunque essere mostrata se i dati disponibili la supportano. ◔ indica copertura parziale.</string>
     <string name="condition_status_unavailable_desc">Dati insufficienti per identificare la condizione meteo. — significa che non ci sono previsioni utilizzabili.</string>
-    <string name="condition_explanation_model_coverage">Famiglie di modelli rappresentate: %1$d %%</string>
-    <string name="condition_explanation_time_coverage">Periodo coperto: %1$d %%</string>
-    <string name="condition_explanation_agreement">Accordo sulla condizione esatta: %1$d %% (non calibrato)</string>
-    <string name="condition_explanation_notable">Fenomeno rilevante: %1$s</string>
+
+
     <string name="condition_explanation_close">Chiudi</string>
     <string name="condition_origin_wmo">Codice WMO orario originale</string>
     <string name="condition_origin_variables">Variabili dello stesso modello</string>
@@ -1230,22 +1228,18 @@ dato</string>
     <string name="condition_reason_disagreement">I modelli non concordano</string>
     <string name="condition_reason_daily_max">Il codice giornaliero non rappresenta necessariamente la condizione dominante</string>
     <string name="condition_legend_not_probability">Queste etichette descrivono origine e copertura dei dati, non una probabilità calibrata di correttezza. Tocca un’icona per conoscere fonti e limiti.</string>
-    <string name="condition_status_not_specified_desc">Questa icona non include dettagli sulla fonte e non garantisce l’accuratezza della previsione.</string>
+
     <!-- Themed condition explanation and contextual legend (V5). -->
     <string name="condition_detail_title">Dettagli delle previsioni</string>
     <string name="condition_explanation_no_condition">Tempo incerto</string>
     <string name="condition_explanation_window_title">Ora prevista o periodo di calcolo</string>
-    <string name="condition_explanation_window_hourly_note">I codici di cielo e nebbia descrivono H. I codici di precipitazione, quantità e probabilità a H+1 descrivono l’intervallo H–H+1.</string>
+
     <string name="condition_explanation_window_hourly_precip_note">La condizione usa le precipitazioni accumulate nell’ora precedente (H−1–H) e la temperatura all’ora H, se disponibile.</string>
     <string name="condition_explanation_window_hourly_mixed_note">Il consenso combina dati validi all’ora H e precipitazioni dell’ora precedente. Sono mostrati entrambi gli orari.</string>
     <string name="condition_explanation_window_precipitation_label">Periodo delle precipitazioni</string>
-    <string name="condition_explanation_window_period_note">La condizione riassume le ore disponibili nell’intervallo. La copertura è indicata sotto.</string>
-    <string name="condition_explanation_window_unavailable_note">Questo è l’intervallo della previsione, non un periodo con dati sufficienti: non è possibile determinare una condizione meteo.</string>
-    <string name="condition_explanation_window_daily_wmo_note">Il codice meteo giornaliero indica il fenomeno più intenso della giornata, non necessariamente il tempo dominante ora per ora.</string>
-    <string name="condition_explanation_data_title">Dati e provenienza</string>
-    <string name="condition_explanation_source_title">Metodo di calcolo</string>
+
     <string name="condition_explanation_alternatives_title">Scenari possibili</string>
-    <string name="condition_explanation_reasons_title">Perché questo stato?</string>
+
     <!-- Home card ordering -->
     <string name="home_reorder_title">Riordina località</string>
     <string name="home_reorder_hint">Tieni premuta la maniglia per trascinare una località oppure usa le frecce.</string>
@@ -1347,7 +1341,7 @@ dato</string>
     <string name="condition_reason_wmo_precip_disagreement">Il codice meteo istantaneo e le precipitazioni del periodo possono differire o cambiare. La condizione è incerta.</string>
     <string name="condition_reason_possible_precip">Una quantità o probabilità bassa di precipitazioni non conferma la pioggia come condizione dominante.</string>
     <string name="condition_reason_possible_fog">Possibile nebbia (visibilità non disponibile)</string>
-    <string name="condition_wet_unknown_type">Precipitazioni previste, tipo incerto</string>
+
     <string name="home_scenario_precipitation_uncertain">Precipitazioni possibili o di tipo incerto</string>
     <string name="sunshine_evidence_range">Intervallo da dati e ipotesi: %1$d–%2$d min. Famiglie rappresentate: %3$d %%. Non è un intervallo di confidenza.</string>
 
@@ -1357,18 +1351,11 @@ dato</string>
     <string name="forecast_export_unavailable">Nessun dato di previsione disponibile da esportare.</string>
     <string name="forecast_export_success">Dati di previsione salvati.</string>
     <string name="forecast_export_error">Impossibile salvare i dati di previsione.</string>
-    <string name="condition_occurrence_shares">Voti delle famiglie attese: umidi %1$d %%, secchi %2$d %%, incerti %3$d %%.</string>
-    <string name="condition_sky_agreement">Accordo sul cielo: %1$d %% (copertura: %2$d %%)</string>
-    <string name="condition_phase_agreement">Accordo sul tipo di precipitazione tra i voti umidi: %1$d %%</string>
-    <string name="condition_native_support">Sostegno WMO nativo alla condizione scelta: %1$d %%</string>
-    <string name="condition_amount_shares">Quantità: tracce (oltre 0 e fino a 0,1 mm) %1$d %%, oltre 0,1 mm %2$d %%, copertura %3$d %%. La probabilità di pioggia si riferisce al superamento di 0,1 mm.</string>
+
     <string name="condition_weak_amount_wet_signal">Precipitazioni possibili; quantità misurabili senza sostegno maggioritario.</string>
     <string name="sunshine_family_dispersion">Dispersione delle stime centrali: %1$d–%2$d min (%3$d famiglie complete).</string>
     <string name="condition_reason_sky_interpolation">Categoria intermedia del cielo stimata tra le categorie previste, senza voto esatto.</string>
-    <string name="condition_occurrence_agreement">Accordo su presenza o assenza di precipitazioni: %1$d %%</string>
-    <string name="condition_occurrence_corroborated">Occorrenza ben corroborata; la categoria esatta può rimanere incerta.</string>
-    <string name="condition_hierarchical_sky_agreement">Accordo sulla categoria del cielo o una categoria vicina: %1$d %%</string>
-    <string name="condition_amount_mixed">I modelli discordano sulla categoria di accumulo; i dati non sono necessariamente mancanti.</string>
+
     <string name="condition_wet_zero_central">Scenario umido possibile nonostante un accumulo centrale nullo. Il valore centrale non rappresenta tutti gli scenari.</string>
     <string name="weather_liquid_uncertain">Pioggia</string>
     <string name="weather_frozen_uncertain">Neve</string>
@@ -1381,16 +1368,14 @@ dato</string>
     <string name="convergence_type_dimension">Tipo WMO umido massimo: %1$d %%</string>
     <string name="convergence_comprehensive_explanation">Punteggio globale: media degli accordi disponibili su temperature, occorrenza, accumuli, vento, raffiche e tipo WMO umido massimo. Non sono probabilità di accuratezza.</string>
     <string name="condition_episode_icon">Episodio: %1$s</string>
-    <string name="condition_episode_support">Supporto minimo: %1$d %% · %2$d famiglie</string>
-    <string name="condition_episode_amount">Accumulo condizionato (equivalente liquido): %1$s mm</string>
+
     <string name="solar_slot_sunrise">Intervallo del sorgere del sole</string>
     <string name="solar_slot_sunset">Intervallo del tramonto</string>
     <string name="solar_slot_both">Intervallo di alba e tramonto</string>
     <string name="condition_forecast_unavailable">Previsione non disponibile</string>
     <string name="condition_wet_agreement_short">Forte accordo sulle precipitazioni</string>
     <string name="condition_dry_agreement_short">Forte accordo sul tempo asciutto</string>
-    <string name="condition_parent_agreement">Accordo sulla categoria generale: %1$d%%</string>
-    <string name="condition_exact_not_applicable">Categoria generale: nessun codice meteo esatto corrispondente.</string>
+
     <string name="divergence_temp_max">Massime molto discordanti</string>
     <string name="divergence_temp_min">Minime molto discordanti</string>
     <string name="divergence_precip_occurrence">Disaccordo sulle precipitazioni</string>
@@ -1400,4 +1385,23 @@ dato</string>
     <string name="divergence_precip_type">Disaccordo sul tipo di precipitazione</string>
     <string name="divergence_more">%1$s (+%2$d)</string>
     <string name="condition_partial_data_short">Dati parziali</string>
+    <string name="public_rain_likely">Pioggia probabile</string>
+    <string name="public_precip_likely">Precipitazioni probabili</string>
+    <string name="public_cloudy_precip_possible">Coperto, possibile pioggia</string>
+    <string name="public_precip_possible">Possibili precipitazioni</string>
+    <string name="public_variable_precip">Tempo variabile con precipitazioni</string>
+    <string name="public_trace_possible">Possibili poche gocce</string>
+    <string name="public_trace_explanation">Il cielo resta la condizione principale. Sono possibili precipitazioni molto deboli.</string>
+    <string name="public_wet_disagreement_explanation">I modelli discordano sulle precipitazioni. La probabilità indicata aiuta a distinguere gli scenari.</string>
+    <string name="public_variable_explanation">Durante la giornata possono alternarsi periodi asciutti e precipitazioni.</string>
+    <string name="public_type_explanation">I modelli prevedono precipitazioni, ma discordano sul tipo preciso.</string>
+    <string name="public_ambiguous_explanation">Sono possibili diverse evoluzioni del tempo.</string>
+    <string name="public_zero_amount_explanation">Sono possibili precipitazioni anche con accumulo centrale nullo.</string>
+    <string name="public_sky_explanation">I modelli discordano sulla nuvolosità.</string>
+    <string name="public_partial_explanation">Mancano alcuni dati per questo periodo.</string>
+    <string name="public_precip_probability">Probabilità di precipitazioni: %1$d%%</string>
+    <string name="public_precip_amount">Accumulo centrale: %1$s mm</string>
+    <string name="home_scenario_trace_windows">Possibili poche gocce: %1$s</string>
+    <string name="public_scenario_clear_between_rain">Schiarite tra le piogge</string>
+    <string name="public_variable_rain">Tempo variabile con pioggia</string>
 </resources>
