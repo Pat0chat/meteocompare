@@ -72,6 +72,13 @@ private fun unrelated() { NotPreviewedComposable() }
         self.assertIn('TimelineThermalCell', calls)
         self.assertIn('rememberTimelineThermalReadingWidth', calls)
 
+    def test_forecast_summaries_both_have_real_debug_previews(self):
+        preview = (ROOT / 'app/src/debug/java/com/meteocompare/app/ui/'
+                   'components/ForecastPresentationSummariesPreviews.kt')
+        calls = self.previews.preview_invocations([preview])
+        self.assertIn('ForecastScenarioSummary', calls)
+        self.assertIn('ForecastDivergenceSummary', calls)
+
     def test_a_preview_annotation_definition_is_not_a_preview_function(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'Annotation.kt'
