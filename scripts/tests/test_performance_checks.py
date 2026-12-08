@@ -157,10 +157,34 @@ class PerformanceChecksTest(unittest.TestCase):
         self.assertIn('isDebuggable = false', app)
         self.assertNotIn('checkTestedAppObfuscation', app)
 
+    def test_cold_start_isolation_is_benchmark_only(self):
+        app = (ROOT / 'app/src/main/java/com/meteocompare/app/MeteoCompareApplication.kt').read_text(encoding='utf-8')
+        guard = 'if (BuildConfig.BUILD_TYPE == "benchmark") return'
+        self.assertIn(guard, app)
+        self.assertLess(app.index('initializePersistedLocaleCache(this)'), app.index(guard))
+        for scheduler in ('applicationScope.launch {', 'BiasRefreshScheduler.schedule(',
+                          'WeatherNotificationScheduler.ensureScheduled(', 'WidgetRefreshScheduler.schedule('):
+            self.assertLess(app.index(guard), app.index(scheduler))
+        android = '{http://schemas.android.com/apk/res/android}'
+        tools = '{http://schemas.android.com/tools}'
+        name = '.widget.WidgetRefreshRepairReceiver'
+        for variant, enabled in (('main', 'true'), ('benchmark', 'false')):
+            manifest = ET.parse(ROOT / f'app/src/{variant}/AndroidManifest.xml')
+            receiver, = [r for r in manifest.findall('./application/receiver')
+                         if r.get(android + 'name') == name]
+            self.assertEqual(enabled, receiver.get(android + 'enabled'))
+            if variant == 'benchmark':
+                self.assertEqual('android:enabled', receiver.get(tools + 'replace'))
+        macro = (ROOT / 'benchmark/src/main/java/com/meteocompare/benchmark/AppMacrobenchmark.kt').read_text(encoding='utf-8')
+        for contract in ('StartupMode.COLD', 'iterations = 8', 'CompilationMode.None()',
+                         'BaselineProfileMode.Require', 'StartupTimingMetric()', 'FrameTimingMetric()'):
+            self.assertIn(contract, macro)
+
     @unittest.skipUnless(shutil.which('bash') and os.name == 'posix', 'requires POSIX Bash')
-    def test_apk_signature_preflight_blocks_instrumentation(self):
+    def test_apk_signature_and_isolation_preflight_blocks_instrumentation(self):
         # Exercise the actual shell script with fake build/SDK commands; no Android needed.
-        for invalid in ('none', 'app-benchmark.apk', 'benchmark-benchmark.apk', 'missing'):
+        for invalid in ('none', 'already-absent', 'app-benchmark.apk', 'benchmark-benchmark.apk',
+                        'missing', 'uninstall-fails', 'retained', 'list-fails', 'physical'):
             with self.subTest(invalid=invalid), tempfile.TemporaryDirectory() as temp:
                 root = Path(temp)
                 scripts = root / 'scripts'
@@ -176,7 +200,8 @@ printf '%s\\n' "$*" >> calls.log
 case "$*" in
   *generateReleaseBaselineProfile*)
     mkdir -p app/src/release/generated/baselineProfiles
-    echo profile > app/src/release/generated/baselineProfiles/baseline-prof.txt ;;
+    echo profile > app/src/release/generated/baselineProfiles/baseline-prof.txt
+    if [[ "$INVALID_APK" != already-absent ]]; then touch installed; fi ;;
   *assembleBenchmark*)
     mkdir -p app/build/outputs/apk/benchmark benchmark/build/outputs/apk/benchmark
     echo apk > app/build/outputs/apk/benchmark/app-benchmark.apk
@@ -185,7 +210,25 @@ case "$*" in
     fi ;;
 esac
 """,
-                    tools / 'adb': '#!/usr/bin/env bash\nexit 0\n',
+                    tools / 'adb': """#!/usr/bin/env bash
+set -eu
+printf 'adb %s\\n' "$*" >> calls.log
+case "$*" in
+  'shell getprop')
+    if [[ "$INVALID_APK" == physical ]]; then echo '[ro.boot.qemu]: [0]'
+    else echo '[ro.kernel.qemu]: [1]'; fi ;;
+  'shell pm list packages com.meteocompare.app')
+    [[ "$INVALID_APK" != list-fails ]] || exit 1
+    # A similarly named package must never trigger uninstall.
+    echo 'package:com.meteocompare.app.debug'
+    if [[ -f installed ]]; then printf 'package:com.meteocompare.app\\r\\n'; fi ;;
+  'uninstall com.meteocompare.app')
+    [[ "$INVALID_APK" != uninstall-fails ]] || exit 1
+    if [[ "$INVALID_APK" != retained ]]; then rm installed; fi
+    echo Success ;;
+  *) exit 2 ;;
+esac
+""",
                     tools / 'apksigner': """#!/usr/bin/env bash
 set -eu
 printf '%s\\n' "$*" >> signatures.log
@@ -201,17 +244,36 @@ printf '%s\\n' "$*" >> signatures.log
                 result = subprocess.run(['bash', str(scripts / 'run.sh')], cwd=root, env=env,
                                         capture_output=True, text=True, timeout=30)
                 calls = (root / 'calls.log').read_text(encoding='utf-8')
+                if invalid == 'physical':
+                    self.assertNotEqual(0, result.returncode)
+                    self.assertNotIn('generateReleaseBaselineProfile', calls)
+                    self.assertNotIn('uninstall', calls)
+                    continue
                 signatures = (root / 'signatures.log').read_text(encoding='utf-8')
                 self.assertIn(':app:assembleBenchmark :benchmark:assembleBenchmark', calls)
                 self.assertIn('verify --verbose --print-certs', signatures)
                 self.assertTrue((root / 'performance-signatures.log').is_file())
-                if invalid == 'none':
+                if invalid in ('none', 'already-absent'):
                     self.assertEqual(0, result.returncode, result.stdout + result.stderr)
                     self.assertIn(':benchmark:connectedBenchmarkAndroidTest', calls)
                     self.assertEqual(2, len(signatures.splitlines()))
+                    self.assertFalse((root / 'installed').exists())
+                    self.assertEqual('profile', (root / 'app/src/benchmark/baselineProfiles/ci-baseline-prof.txt').read_text(encoding='utf-8').strip())
+                    self.assertEqual(2, calls.count('adb shell pm list packages com.meteocompare.app'))
+                    self.assertIn('clean installation required', (root / 'performance-isolation.log').read_text(encoding='utf-8'))
+                    if invalid == 'none':
+                        self.assertEqual(1, calls.count('adb uninstall com.meteocompare.app'))
+                        self.assertLess(calls.index(':app:assembleBenchmark'), calls.index('adb uninstall'))
+                        self.assertLess(calls.index('adb uninstall'), calls.index(':benchmark:connectedBenchmarkAndroidTest'))
+                    else:
+                        self.assertNotIn('adb uninstall', calls)
                 else:
                     self.assertNotEqual(0, result.returncode)
                     self.assertNotIn(':benchmark:connectedBenchmarkAndroidTest', calls)
+                    if invalid in ('app-benchmark.apk', 'benchmark-benchmark.apk', 'missing'):
+                        self.assertNotIn('adb uninstall', calls)
+                    else:
+                        self.assertTrue((root / 'performance-isolation.log').is_file())
 
     def test_workflow_uses_real_benchmarks_and_is_independent(self):
         workflows = ROOT / '.github/workflows'

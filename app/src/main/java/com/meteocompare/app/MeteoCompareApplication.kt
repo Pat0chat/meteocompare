@@ -91,6 +91,13 @@ class MeteoCompareApplication : Application() {
             Log.i("MeteoCompare/16KiB", "pageSizeBytes=$pageSize $state")
         }
 
+        // Les macrobenchmarks COLD arrêtent le processus entre les itérations.
+        // Aucun travail automatique ne doit pouvoir le réveiller avant la
+        // mesure suivante. Le profil de démarrage, Hilt, la locale et le reste
+        // de l'application restent initialisés normalement. Ce garde concerne
+        // exclusivement l'APK benchmark, jamais debug ou release.
+        if (BuildConfig.BUILD_TYPE == "benchmark") return
+
         // Les gardes de fraîcheur utilisent SharedPreferences et WorkManager
         // peut consulter sa base interne. Ces opérations ne participent pas au
         // premier rendu : les exécuter sur IO évite toute lecture disque sur

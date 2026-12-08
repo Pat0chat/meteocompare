@@ -4,6 +4,12 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 chmod +x ./gradlew
 adb shell getprop > performance-device.log
+# This script later deletes the profile-generation installation and its data.
+# Refuse physical devices before any build/installation or destructive command.
+if ! grep -Eq '^\[ro\.(kernel|boot)\.qemu\]: \[1\][[:space:]]*$' performance-device.log; then
+  echo "Performance checks require a disposable Android emulator" >&2
+  exit 1
+fi
 # The source archive has no app-specific frozen profile. Generate a fresh one
 # before building the custom benchmark variant, which does not inherit the
 # release source set. Keep the generated files local to the CI checkout.
@@ -31,6 +37,26 @@ test -x "$apksigner"
     "$apksigner" verify --verbose --print-certs "$apk"
   done
 } 2>&1 | tee performance-signatures.log
+# The profile generator uses the same package as the benchmark target and can
+# leave a WorkManager database, jobs and alarms behind. A force-stop alone is
+# insufficient: WorkManager can reschedule that persisted work on the next
+# launch. Remove the profile-generation APK AND its data before the connected
+# task installs the benchmark APK. The copied, embedded profile is unaffected.
+# This script is intentionally restricted to a disposable CI emulator.
+{
+  target_package=com.meteocompare.app
+  installed_packages="$(adb shell pm list packages "$target_package" | tr -d '\r')"
+  if grep -Fxq "package:$target_package" <<< "$installed_packages"; then
+    echo "Removing profile-generation installation and its background work: $target_package"
+    adb uninstall "$target_package"
+  fi
+  installed_packages="$(adb shell pm list packages "$target_package" | tr -d '\r')"
+  if grep -Fxq "package:$target_package" <<< "$installed_packages"; then
+    echo "Benchmark isolation failed: $target_package is still installed" >&2
+    exit 1
+  fi
+  echo "Benchmark isolation verified: clean installation required for $target_package"
+} 2>&1 | tee performance-isolation.log
 # Only the emulator warning is suppressed; no dry-run or skip-on-emulator.
 ./gradlew --no-daemon :benchmark:connectedBenchmarkAndroidTest \
   -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR \

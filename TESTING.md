@@ -517,8 +517,24 @@ garantit pas que les tests instrumentés ont réellement démarré.
 
 Le runner génère un Baseline Profile applicatif, le copie dans le source
 set `benchmark` temporaire, assemble et vérifie les APK, puis exécute douze
-macrobenchmarks (8 itérations chacun, 96 itérations au total). Les six parcours
-historiques restent comparables à la v1.25.0.
+macrobenchmarks (8 itérations chacun, 96 itérations au total). Avant l'installation
+par la tâche connected, le script désinstalle l'APK utilisé pour générer le profil
+(s'il est encore présent), sans conserver ses données, et vérifie son absence.
+Le profil déjà copié et embarqué dans l'APK de mesure reste intact. Le journal
+`performance-isolation.log` est conservé dans l'artefact. Cette opération est
+réservée à un émulateur CI jetable, jamais à un appareil utilisateur.
+
+Dans la seule variante `benchmark`, l'application ne planifie pas les travaux
+périodiques au démarrage et le receiver de réparation système est désactivé :
+WorkManager ne doit pas réveiller le processus entre deux démarrages à froid.
+WorkManager reste initialisé normalement ; les tâches automatiques restent
+actives en debug/release et pendant la génération du profil. Les mesures de
+démarrage portent donc sur le parcours UI contrôlé, pas sur le coût concurrent
+des workers. Les comparaisons avec les anciennes mesures de démarrage (dont
+v1.25.0) sont indicatives, car le contexte de planification a changé. Pour
+mesurer aussi le coût réel des travaux en arrière-plan, utiliser une build release
+sur un appareil de test dédié. Pour un lancement manuel du macrobenchmark,
+partir également d'une installation propre sur un appareil de test jetable.
 Les deux tests historiques démarrent l'application réelle avec/sans profil ;
 les quatre autres parcours historiques ouvrent `PerformanceActivity`, exclusivement dans la variante
 benchmark, sans inclure cette activité dans `src/main` : défilement d'une liste de 25 cartes

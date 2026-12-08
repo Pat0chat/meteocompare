@@ -3,6 +3,13 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <application>
+        <!-- The controlled benchmark must not repair or enqueue work on boot,
+             APK replacement or clock changes between cold-start iterations.
+             The production receiver stays enabled in src/main. -->
+        <receiver
+            android:name=".widget.WidgetRefreshRepairReceiver"
+            android:enabled="false"
+            tools:replace="android:enabled" />
         <activity android:name="com.meteocompare.app.performance.PerformanceActivity" android:exported="true" />
         <profileable
             android:shell="true"
