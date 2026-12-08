@@ -1250,4 +1250,11 @@
     <string name="condition_wet_unknown_type">Ожидаются осадки, тип не определён</string>
     <string name="home_scenario_precipitation_uncertain">Возможны осадки или их тип неясен</string>
     <string name="sunshine_evidence_range">Диапазон по данным и допущениям: %1$d–%2$d мин. Представленные семейства: %3$d %%. Это не доверительный интервал.</string>
+
+    <!-- Home forecast diagnostic export -->
+    <string name="forecast_export_action">Экспорт данных (JSON)</string>
+    <string name="forecast_export_busy">Экспорт данных прогноза…</string>
+    <string name="forecast_export_unavailable">Нет данных прогноза для экспорта.</string>
+    <string name="forecast_export_success">Данные прогноза сохранены.</string>
+    <string name="forecast_export_error">Не удалось сохранить данные прогноза.</string>
 </resources>

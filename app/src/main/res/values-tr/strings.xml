@@ -1358,4 +1358,11 @@
     <string name="condition_wet_unknown_type">Yağış bekleniyor, türü belirsiz</string>
     <string name="home_scenario_precipitation_uncertain">Yağış olası veya türü belirsiz</string>
     <string name="sunshine_evidence_range">Veri ve varsayımlara dayalı aralık: %1$d–%2$d dk. Temsil edilen aileler: %3$d %%. Güven aralığı değildir.</string>
+
+    <!-- Home forecast diagnostic export -->
+    <string name="forecast_export_action">Verileri dışa aktar (JSON)</string>
+    <string name="forecast_export_busy">Tahmin verileri dışa aktarılıyor…</string>
+    <string name="forecast_export_unavailable">Dışa aktarılabilecek tahmin verisi yok.</string>
+    <string name="forecast_export_success">Tahmin verileri kaydedildi.</string>
+    <string name="forecast_export_error">Tahmin verileri kaydedilemedi.</string>
 </resources>

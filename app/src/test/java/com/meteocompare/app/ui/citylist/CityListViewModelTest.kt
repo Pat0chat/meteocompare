@@ -413,6 +413,36 @@ class CityListViewModelTest {
     }
 
     @Test
+    fun `forecast export retains source and cancel permits another export without refresh`() = runViewModelTest {
+        val forecast = buildForecast(paris, dailyMaxTemp = 22.0)
+        coEvery {
+            forecastRepo.getCityForecastStream(eq(paris), any(), any(), any(), any())
+        } returns flowOf(ApiResult.Success(forecast))
+        assertNull(viewModel.prepareForecastExport(paris.id))
+        viewModel.uiState.test {
+            awaitItem()
+            favoritesFlow.value = listOf(paris)
+            var state = awaitItem()
+            while (state.items.firstOrNull()?.forecast !is ForecastState.Loaded) state = awaitItem()
+            val loaded = state.items.first().forecast as ForecastState.Loaded
+            assertEquals(forecast, loaded.exportSnapshot?.forecast)
+            assertEquals(ForecastEngine.DEFAULT, loaded.exportSnapshot?.engineContext?.engine)
+            val fileName = requireNotNull(viewModel.prepareForecastExport(paris.id))
+            assertTrue(fileName.startsWith("meteocompare-Paris-"))
+            assertNull(viewModel.prepareForecastExport(paris.id))
+            viewModel.completeForecastExport(null)
+            assertEquals(fileName, viewModel.prepareForecastExport(paris.id))
+            viewModel.onForecastExportPickerError()
+            assertEquals(fileName, viewModel.prepareForecastExport(paris.id))
+            viewModel.completeForecastExport(null)
+            coVerify(exactly = 1) {
+                forecastRepo.getCityForecastStream(eq(paris), any(), any(), any(), any())
+            }
+            coVerify(exactly = 0) { forecastRepo.refreshCityForecast(any(), any(), any()) }
+        }
+    }
+
+    @Test
     fun `changement de moteur recalcule la CityCard sans refetch`() = runViewModelTest {
         val forecast = buildScenarioForecast(paris)
         coEvery {

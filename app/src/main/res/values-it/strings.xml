@@ -1350,4 +1350,11 @@ dato</string>
     <string name="condition_wet_unknown_type">Precipitazioni previste, tipo incerto</string>
     <string name="home_scenario_precipitation_uncertain">Precipitazioni possibili o di tipo incerto</string>
     <string name="sunshine_evidence_range">Intervallo da dati e ipotesi: %1$d–%2$d min. Famiglie rappresentate: %3$d %%. Non è un intervallo di confidenza.</string>
+
+    <!-- Home forecast diagnostic export -->
+    <string name="forecast_export_action">Esporta dati (JSON)</string>
+    <string name="forecast_export_busy">Esportazione dei dati di previsione…</string>
+    <string name="forecast_export_unavailable">Nessun dato di previsione disponibile da esportare.</string>
+    <string name="forecast_export_success">Dati di previsione salvati.</string>
+    <string name="forecast_export_error">Impossibile salvare i dati di previsione.</string>
 </resources>

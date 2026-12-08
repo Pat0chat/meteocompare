@@ -1344,4 +1344,11 @@ Daten</string>
     <string name="condition_wet_unknown_type">Niederschlag erwartet, Art unklar</string>
     <string name="home_scenario_precipitation_uncertain">Niederschlag möglich oder Art unklar</string>
     <string name="sunshine_evidence_range">Bereich aus Daten und Annahmen: %1$d–%2$d min. Vertretene Familien: %3$d %%. Kein Konfidenzintervall.</string>
+
+    <!-- Home forecast diagnostic export -->
+    <string name="forecast_export_action">Daten exportieren (JSON)</string>
+    <string name="forecast_export_busy">Vorhersagedaten werden exportiert…</string>
+    <string name="forecast_export_unavailable">Keine Vorhersagedaten zum Export verfügbar.</string>
+    <string name="forecast_export_success">Vorhersagedaten gespeichert.</string>
+    <string name="forecast_export_error">Vorhersagedaten konnten nicht gespeichert werden.</string>
 </resources>

@@ -1361,4 +1361,11 @@
     <string name="condition_wet_unknown_type">Precipitation forecast, type uncertain</string>
     <string name="home_scenario_precipitation_uncertain">Possible precipitation or uncertain type</string>
     <string name="sunshine_evidence_range">Range from data and assumptions: %1$d–%2$d min. Families represented: %3$d %%. This is not a confidence interval.</string>
+
+    <!-- Home forecast diagnostic export -->
+    <string name="forecast_export_action">Export data (JSON)</string>
+    <string name="forecast_export_busy">Exporting forecast data…</string>
+    <string name="forecast_export_unavailable">No forecast data available to export.</string>
+    <string name="forecast_export_success">Forecast data saved.</string>
+    <string name="forecast_export_error">Unable to save forecast data.</string>
 </resources>

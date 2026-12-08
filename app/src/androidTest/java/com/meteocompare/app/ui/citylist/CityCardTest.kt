@@ -5,6 +5,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -15,6 +16,8 @@ import com.meteocompare.app.R
 import com.meteocompare.app.core.units.LocalWeatherUnits
 import com.meteocompare.app.core.units.WeatherUnits
 import com.meteocompare.app.domain.model.ConfidenceScore
+import com.meteocompare.app.domain.model.CityForecast
+import com.meteocompare.app.domain.model.ForecastEngineContext
 import com.meteocompare.app.domain.model.DayConfidence
 import com.meteocompare.app.domain.model.PrecipitationConfidence
 import com.meteocompare.app.domain.model.UnitSystem
@@ -22,6 +25,7 @@ import com.meteocompare.app.testutil.TestFixtures
 import com.meteocompare.app.ui.theme.MeteoCompareTheme
 import java.util.Locale
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
@@ -46,6 +50,37 @@ class CityCardTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun export_menu_is_disabled_without_data_and_dispatches_for_loaded_snapshot() {
+        var calls = 0
+        val forecast = mutableStateOf<ForecastState>(ForecastState.Loading)
+        composeRule.setContent {
+            MeteoCompareTheme {
+                Surface {
+                    CityCard(
+                        state = CityCardState(TestFixtures.paris, forecast.value),
+                        onClick = {}, onRemove = {}, onRetry = {}, onExport = { calls++ }
+                    )
+                }
+            }
+        }
+        val more = context.getString(R.string.action_more_options)
+        val tag = "$TAG_CITY_EXPORT_MENU${TestFixtures.paris.id}"
+        composeRule.onNodeWithContentDescription(more).performClick()
+        composeRule.onNodeWithTag(tag).assertIsDisplayed().assertIsNotEnabled()
+        composeRule.runOnIdle {
+            assertEquals(0, calls)
+            forecast.value = ForecastState.Loaded(
+                today = DayConfidence(TestFixtures.today, null, null, null, null),
+                currentTemp = 10.0, calculatedAt = TestFixtures.now,
+                exportSnapshot = HomeForecastExportSnapshot(CityForecast(TestFixtures.paris, emptyMap()),
+                    ForecastEngineContext.DEFAULT)
+            )
+        }
+        composeRule.onNodeWithTag(tag).performClick()
+        composeRule.runOnIdle { assertEquals(1, calls) }
     }
 
     @Test

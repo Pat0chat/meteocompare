@@ -1,6 +1,7 @@
 package com.meteocompare.app.ui.citylist
 
 import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.meteocompare.app.BuildConfig
@@ -36,6 +37,7 @@ import com.meteocompare.app.domain.util.forecastPresentationTicks
 import com.meteocompare.app.domain.util.hasForecastPresentationChanged
 import com.meteocompare.app.notification.WeatherNotificationScheduler
 import com.meteocompare.app.ui.components.AppToastEvent
+import kotlinx.coroutines.CancellationException
 import com.meteocompare.app.domain.model.isForecastStale
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -744,6 +746,78 @@ class CityListViewModel @Inject constructor(
 
     // ─── Actions utilisateur ────────────────────────────────────────────────
 
+    // The pending immutable snapshot survives configuration changes in this ViewModel.
+    // Never re-read the city's forecast after the document picker returns.
+    private var pendingExport: ForecastState.Loaded? = null
+    private var exportJob: Job? = null
+
+    fun prepareForecastExport(
+        cityId: String,
+        displayed: ForecastState.Loaded? = forecastsById.value[cityId] as? ForecastState.Loaded
+    ): String? {
+        if (pendingExport != null || exportJob?.isActive == true) {
+            _actionFeedback.trySend(AppToastEvent.info(R.string.forecast_export_busy))
+            return null
+        }
+        val loaded = displayed
+        val snapshot = loaded?.exportSnapshot
+        if (loaded == null || snapshot == null || snapshot.forecast.city.id != cityId || loaded.calculatedAt == null) {
+            _actionFeedback.trySend(AppToastEvent.error(R.string.forecast_export_unavailable))
+            return null
+        }
+        pendingExport = loaded
+        return ForecastDiagnosticExport.fileName(snapshot.forecast.city.name, loaded.calculatedAt)
+    }
+
+    fun onForecastExportPickerError() {
+        pendingExport = null
+        _actionFeedback.trySend(AppToastEvent.error(R.string.forecast_export_error))
+    }
+
+    fun completeForecastExport(uri: Uri?) {
+        val loaded = pendingExport
+        pendingExport = null
+        if (uri == null) return // user cancelled the document picker
+        if (loaded == null) {
+            _actionFeedback.trySend(AppToastEvent.error(R.string.forecast_export_unavailable))
+            return
+        }
+        exportJob = viewModelScope.launch {
+            _actionFeedback.send(AppToastEvent.info(R.string.forecast_export_busy))
+            try {
+                val document = withContext(computationDispatcher) {
+                    val snapshot = checkNotNull(loaded.exportSnapshot)
+                    val now = checkNotNull(loaded.calculatedAt)
+                    val context = snapshot.engineContext
+                    // The two calibrated engines consume the same profiles. Reuse the
+                    // exact displayed profiles when available; otherwise read local Room
+                    // once, only for this export. No forecast refresh or network call.
+                    val calibrated = if (context.engine == ForecastEngine.ADAPTIVE ||
+                        context.engine == ForecastEngine.CALIBRATION) context
+                    else engineContextProvider.build(snapshot.forecast, ForecastEngine.ADAPTIVE, now)
+                    ForecastDiagnosticExport.build(
+                        loaded = loaded,
+                        calibratedContext = calibrated,
+                        exportedAt = clock.instant(),
+                        appVersion = BuildConfig.VERSION_NAME,
+                        confidenceCalculator = confidenceCalculator
+                    ).toString()
+                }
+                withContext(Dispatchers.IO) {
+                    val stream = appContext.contentResolver.openOutputStream(uri, "wt")
+                        ?: error("Document provider did not return an output stream")
+                    stream.bufferedWriter(Charsets.UTF_8).use { it.write(document) }
+                }
+                _actionFeedback.send(AppToastEvent.success(R.string.forecast_export_success))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                android.util.Log.w("MeteoCompare/Home", "Unable to export forecast diagnostics", error)
+                _actionFeedback.send(AppToastEvent.error(R.string.forecast_export_error))
+            }
+        }
+    }
+
     fun onSearchQueryChanged(query: String) {
         _searchQuery.value = query
     }
@@ -1374,7 +1448,8 @@ class CityListViewModel @Inject constructor(
                         .toLocalDateTime(),
                     sunrise = sunrise,
                     sunset = sunset,
-                    windDirectionDeg = forecastDailyWindDirection(result.data, today)
+                    windDirectionDeg = forecastDailyWindDirection(result.data, today),
+                    exportSnapshot = HomeForecastExportSnapshot(result.data, engineContext)
                 )
             } else {
                 if (BuildConfig.DEBUG) {

@@ -60,6 +60,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Radar
+import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Settings
@@ -209,6 +210,10 @@ fun CityListScreen(
         initialValue = CurrentLocationSnapshot()
     )
     val permissionScope = rememberCoroutineScope()
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+        viewModel::completeForecastExport
+    )
     var permissionUiBusy by remember { mutableStateOf(false) }
     var refreshLocationOnlyAfterPermission by remember { mutableStateOf(false) }
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -306,6 +311,17 @@ fun CityListScreen(
             onReorderClick = { showReorderSheet = true },
             onSettingsClick = onSettingsClick,
             onRemoveCity = viewModel::onRemoveCity,
+            onExportCity = { card ->
+                viewModel.prepareForecastExport(card.city.id, card.forecast as? ForecastState.Loaded)?.let { fileName ->
+                    try {
+                        exportLauncher.launch(fileName)
+                    } catch (_: android.content.ActivityNotFoundException) {
+                        viewModel.onForecastExportPickerError()
+                    } catch (_: SecurityException) {
+                        viewModel.onForecastExportPickerError()
+                    }
+                }
+            },
             onRetry = viewModel::onRetry,
             onRefresh = { locationVm.refreshActive(viewModel::onRefreshAll) },
             showManualRefresh = manualRefreshNeeded,
@@ -421,7 +437,8 @@ internal fun CityListContent(
     homeExpandedCityId: String? = null,
     onHomeCityExpanded: ((String) -> Unit)? = null,
     showManualRefresh: Boolean = false,
-    onManualRefresh: () -> Unit = {}
+    onManualRefresh: () -> Unit = {},
+    onExportCity: ((CityCardState) -> Unit)? = null
 ) {
     // Les actions flottantes ordinaires de Home partagent la même palette que
     // « Ajouter une ville », y compris avec Material You et le thème sombre.
@@ -544,6 +561,7 @@ internal fun CityListContent(
                         onGraphicViewClick = onGraphicViewClick,
                         onRadarClick = onRadarClick,
                         onRemove = onRemoveCity,
+                        onExport = onExportCity,
                         onRetry = onRetry,
                         onMarineAction = onMarineAction,
                         currentLocationUpdatedAt = currentLocationUpdatedAt,
@@ -576,7 +594,8 @@ internal fun CityList(
     selectedCityId: String? = null,
     selectionEnabled: Boolean = false,
     homeExpandedCityId: String? = null,
-    onHomeCityExpanded: ((String) -> Unit)? = null
+    onHomeCityExpanded: ((String) -> Unit)? = null,
+    onExport: ((CityCardState) -> Unit)? = null
 ) {
     val cityIds = items.map { it.city.id }
     var knownCityIds by rememberSaveable { mutableStateOf<List<String>>(arrayListOf()) }
@@ -646,6 +665,7 @@ internal fun CityList(
                 onGraphicViewClick = { onGraphicViewClick(state.city.id) },
                 onRadarClick = { onRadarClick(state.city.id) },
                 onRemove = { onRemove(state.city.id) },
+                onExport = onExport?.let { action -> { action(state) } },
                 onRetry = { onRetry(state.city) },
                 onMarineAction = { onMarineAction(state.city) },
                 currentLocationUpdatedAt = currentLocationUpdatedAt,
@@ -733,7 +753,8 @@ internal fun CityCard(
     isSelected: Boolean = false,
     selectionEnabled: Boolean = false,
     expanded: Boolean = true,
-    units: WeatherUnits = LocalWeatherUnits.current
+    units: WeatherUnits = LocalWeatherUnits.current,
+    onExport: (() -> Unit)? = null
 ) {
     val resources = LocalResources.current
     val loaded = state.forecast as? ForecastState.Loaded
@@ -913,7 +934,9 @@ internal fun CityCard(
                                 onMarineAction = onMarineAction,
                                 onGraphicViewClick = onGraphicViewClick,
                                 onRadarClick = onRadarClick,
-                                onRemove = onRemove
+                                onRemove = onRemove,
+                                onExport = onExport,
+                                exportEnabled = loaded?.exportSnapshot != null
                             )
 
                             AnimatedContent(
@@ -1274,6 +1297,8 @@ private fun CityCardHeader(
     onRadarClick: () -> Unit,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
+    onExport: (() -> Unit)? = null,
+    exportEnabled: Boolean = false
 ) {
     Row(
         modifier = modifier.padding(start = 24.dp).fillMaxWidth(),
@@ -1329,7 +1354,9 @@ private fun CityCardHeader(
             onMarineAction = onMarineAction,
             onGraphicViewClick = onGraphicViewClick,
             onRadarClick = onRadarClick,
-            onRemove = onRemove
+            onRemove = onRemove,
+            onExport = onExport,
+            exportEnabled = exportEnabled
         )
     }
 }
@@ -2264,7 +2291,9 @@ private fun CityCardMenu(
     onMarineAction: () -> Unit,
     onGraphicViewClick: () -> Unit,
     onRadarClick: () -> Unit,
-    onRemove: () -> Unit
+    onRemove: () -> Unit,
+    onExport: (() -> Unit)?,
+    exportEnabled: Boolean
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box {
@@ -2335,6 +2364,18 @@ private fun CityCardMenu(
                     onRadarClick()
                 }
             )
+            if (onExport != null) {
+                DropdownMenuItem(
+                    modifier = menuItemModifier.testTag("$TAG_CITY_EXPORT_MENU$cityId"),
+                    text = { Text(stringResource(R.string.forecast_export_action)) },
+                    leadingIcon = { Icon(Icons.Filled.FileDownload, contentDescription = null) },
+                    enabled = exportEnabled,
+                    onClick = {
+                        expanded = false
+                        onExport()
+                    }
+                )
+            }
             DropdownMenuItem(
                 modifier = menuItemModifier,
                 text = { Text(stringResource(R.string.action_remove_from_favorites)) },
@@ -2409,6 +2450,7 @@ internal const val TAG_CITY_LIST = "city_list"
 internal const val TAG_CITY_CARD = "city_card_"
 internal const val TAG_CITY_MARINE_ENABLED = "city_marine_enabled_"
 internal const val TAG_CITY_GRAPHIC_VIEW_MENU = "city_graphic_view_menu_"
+internal const val TAG_CITY_EXPORT_MENU = "city_export_menu_"
 internal const val TAG_CITY_RADAR_MENU = "city_radar_menu_"
 internal const val TAG_CITY_MARINE_MENU = "city_marine_menu_"
 internal const val TAG_CITY_MARINE_MENU_ICON = "city_marine_menu_icon_"

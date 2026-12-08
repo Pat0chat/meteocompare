@@ -2,6 +2,8 @@ package com.meteocompare.app.ui.citylist
 
 import androidx.annotation.StringRes
 import com.meteocompare.app.domain.model.City
+import com.meteocompare.app.domain.model.CityForecast
+import com.meteocompare.app.domain.model.ForecastEngineContext
 import com.meteocompare.app.domain.model.DayConfidence
 import com.meteocompare.app.domain.model.VigilanceForecast
 import com.meteocompare.app.domain.model.VigilanceColor
@@ -70,6 +72,13 @@ internal fun CityCardState.compactVigilanceLevel(): VigilanceColor? =
     if (city.isFrenchLocation) {
         vigilance?.maxAlertColor?.takeIf { it != VigilanceColor.GREEN }
     } else null
+
+/** References to the exact immutable inputs used for this Home calculation.
+ * No copy of the source arrays and no export computation on the display path. */
+data class HomeForecastExportSnapshot(
+    val forecast: CityForecast,
+    val engineContext: ForecastEngineContext
+)
 
 sealed interface ForecastState {
     data object Loading : ForecastState
@@ -141,7 +150,8 @@ sealed interface ForecastState {
         val sunset: LocalTime? = null,
         val windDirectionDeg: Int? = null,
         /** Consensus for the presentation hour; absent in legacy caches. */
-        val currentDewPointC: Double? = null
+        val currentDewPointC: Double? = null,
+        val exportSnapshot: HomeForecastExportSnapshot? = null
     ) : ForecastState
     data class Error(
         val message: String? = null,
