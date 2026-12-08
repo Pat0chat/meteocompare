@@ -76,4 +76,30 @@ class WeatherHierarchyDiagnosticsTest {
         assertFalse(hasWetZeroCentralAmount(d.copy(centralPrecipitationMm = null)))
         assertFalse(hasWetZeroCentralAmount(d.copy(centralPrecipitationMm = 0.2)))
     }
+    @Test fun genericParentAgreementIncludesMissingFamiliesAndNeverAssignsStormToLiquid() {
+        val entries = models.take(3).zip(listOf(WeatherCondition.RAIN, WeatherCondition.DRIZZLE,
+            WeatherCondition.THUNDERSTORM)) { m, c -> ForecastConsensus.Entry(m, c) }
+        val d = WeatherConditionConsensus.resolveDecision(entries, supportModels = models)
+        assertEquals(WeatherCondition.LIQUID_PRECIPITATION_UNCERTAIN, d.condition)
+        assertNull(d.agreement)
+        val detail = checkNotNull(d.agreementDetails)
+        assertEquals(0.5, checkNotNull(detail.parentConditionAgreement), 1e-12)
+        assertEquals(0.75, checkNotNull(detail.occurrenceAgreement), 1e-12)
+        assertNull(detail.nativeSupport)
+        assertTrue(hasCorroboratedOccurrence(d))
+        assertFalse(hasCorroboratedScenario(d))
+        assertEquals(ConditionVisualTreatment.ESTIMATE_MARKER, conditionVisualTreatment(d.condition, d))
+    }
+
+    @Test fun mixedFrozenLiquidGenericDoesNotClaimEitherPhase() {
+        val entries = models.zip(listOf(WeatherCondition.RAIN, WeatherCondition.DRIZZLE,
+            WeatherCondition.SNOW, WeatherCondition.SNOW_SHOWERS)) { m, c -> ForecastConsensus.Entry(m, c) }
+        val d = WeatherConditionConsensus.resolveDecision(entries, supportModels = models)
+        assertEquals(WeatherCondition.PRECIPITATION_TYPE_UNCERTAIN, d.condition)
+        assertEquals(1.0, checkNotNull(d.agreementDetails?.parentConditionAgreement), 1e-12)
+        assertEquals(0.25, checkNotNull(d.agreementDetails?.phaseAgreement), 1e-12)
+        assertNull(d.agreement)
+        assertEquals(ConditionVisualTreatment.ALTERNATIVES, conditionVisualTreatment(d.condition, d))
+    }
+
 }

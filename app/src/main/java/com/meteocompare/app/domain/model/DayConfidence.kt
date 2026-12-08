@@ -2,6 +2,8 @@ package com.meteocompare.app.domain.model
 
 import java.time.LocalDate
 
+enum class DivergentForecastDimension { TEMP_MAX, TEMP_MIN, PRECIPITATION_OCCURRENCE, PRECIPITATION_AMOUNT, WIND, GUSTS, PRECIPITATION_TYPE }
+
 /**
  * Bundle des confidences pour un jour donné — c'est l'unité d'affichage
  * principale pour le résumé d'une ville.
@@ -46,6 +48,19 @@ data class DayConfidence(
             occurrenceConvergencePercent, precipitation?.amountConvergencePercent,
             windMax?.convergencePercent, windGustMax?.convergencePercent, dailyWetTypeConvergencePercent)
             .takeIf { it.isNotEmpty() }?.average()?.toInt()
+
+    /** Descriptive warning threshold, not calibrated risk. Missing scores never trigger a warning. */
+    val strongDivergences: List<DivergentForecastDimension>
+        get() = listOf(
+            DivergentForecastDimension.TEMP_MAX to tempMax?.convergencePercent,
+            DivergentForecastDimension.TEMP_MIN to tempMin?.convergencePercent,
+            DivergentForecastDimension.PRECIPITATION_OCCURRENCE to occurrenceConvergencePercent,
+            DivergentForecastDimension.PRECIPITATION_AMOUNT to precipitation?.amountConvergencePercent,
+            DivergentForecastDimension.WIND to windMax?.convergencePercent,
+            DivergentForecastDimension.GUSTS to windGustMax?.convergencePercent,
+            DivergentForecastDimension.PRECIPITATION_TYPE to dailyWetTypeConvergencePercent
+        ).filter { (_, score) -> score != null && score <= 40 }
+            .sortedBy { it.second }.map { it.first }
 
     /** Nom explicite consensus robuste : dispersion actuelle, pas probabilité de justesse. */
     val convergencePercent: Int? get() = overallPercent

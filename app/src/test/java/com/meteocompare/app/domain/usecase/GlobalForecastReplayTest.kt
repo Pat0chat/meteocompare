@@ -22,6 +22,13 @@ class GlobalForecastReplayTest {
         Spec("montreal_2026_12_08_v3", "Montreal", "Canada", 45.50884, -73.58781, "America/Toronto", "2026-12-08T08:39:35.527563Z", "2026-12-08T08:37:28.126Z"),
         Spec("paris_2026_12_08_v3", "Paris", "France", 48.85341, 2.3488, "Europe/Paris", "2026-12-08T08:37:26.406256Z", "2026-12-08T08:37:20.968Z")
     )
+    private val v4Specs = listOf(
+        Spec("kuala_lumpur_2026_12_08_v4", "Kuala Lumpur", "Malaysia", 3.1412, 101.68653, "Asia/Kuala_Lumpur", "2026-12-08T09:21:36.351203Z", "2026-12-08T09:21:35.294Z"),
+        Spec("marseille_2026_12_08_v4", "Marseille", "France", 43.29695, 5.38107, "Europe/Paris", "2026-12-08T09:21:35.190730Z", "2026-12-08T09:21:32.649Z"),
+        Spec("miami_2026_12_08_v4", "Miami", "United States", 25.77427, -80.19366, "America/New_York", "2026-12-08T09:21:35.108457Z", "2026-12-08T09:21:32.655Z"),
+        Spec("montreal_2026_12_08_v4", "Montreal", "Canada", 45.50884, -73.58781, "America/Toronto", "2026-12-08T09:21:36.440440Z", "2026-12-08T09:21:35.613Z"),
+        Spec("paris_2026_12_08_v4", "Paris", "France", 48.85341, 2.3488, "Europe/Paris", "2026-12-08T09:21:35.190290Z", "2026-12-08T09:21:32.663Z")
+    )
     private var spec = specs.first()
     private val fixture get() = spec.fixture
     private val now get() = Instant.parse(spec.now)
@@ -106,6 +113,66 @@ class GlobalForecastReplayTest {
 
     @Test fun allFiveExportsPreserveNonTargetNumericOutputs() {
         for (s in specs) { spec = s; verifyNumericOutputs() }
+    }
+
+    @Test fun allFiveV4ExportsPreserveNumericAndCategoricalDecisions() {
+        for (s in v4Specs) {
+            spec = s
+            verifyNumericOutputs()
+            val f = forecast()
+            val reference = rows("conditions")
+            for (engine in ForecastEngine.entries) for (mode in DisplayMode.entries) {
+                val modeKey = if (mode == DisplayMode.HOURLY) "hourlyTimeline" else "dailyTimeline"
+                val expected = reference.filter { it["engine"] == engine.name && it["mode"] == modeKey }
+                val actual = buildSimplifiedTimeline(f, mode, now, ForecastEngineContext(engine),
+                    hourlyHorizonHours = 240, dailyHorizonDays = 10)
+                assertEquals(expected.size, actual.size)
+                for ((row, point) in expected.zip(actual)) {
+                    val d = checkNotNull(point.conditionDiagnostic)
+                    val tag = "${s.name} $engine $mode ${row["key"]}"
+                    assertEquals(tag, row["condition"], point.condition?.name ?: "NA")
+                    assertEquals(tag, row["status"], d.status.name)
+                    assertEquals(tag, row["occurrence"], d.precipitationEvidence.name)
+                    assertEquals(tag, row["episodeCount"]?.toInt(), d.significantEpisodes.size)
+                    val sun = row["sunHours"]?.toDoubleOrNull()
+                    if (sun == null) assertNull(tag, point.estimatedSunHours)
+                    else assertEquals(tag, sun, checkNotNull(point.estimatedSunHours), 1e-9)
+                    if (point.condition?.isGenericPrecipitation == true) {
+                        assertNull(tag, d.agreement)
+                        assertNull(tag, d.agreementDetails?.nativeSupport)
+                        assertNotNull(tag, d.agreementDetails?.parentConditionAgreement)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test fun kualaLumpurV4SeparatesParentFromExactSubtypeAndOccurrence() {
+        spec = v4Specs.first { it.name == "Kuala Lumpur" }
+        val d = checkNotNull(buildSimplifiedTimeline(forecast(), DisplayMode.HOURLY, now,
+            ForecastEngineContext.DEFAULT).first().conditionDiagnostic)
+        assertEquals(WeatherCondition.LIQUID_PRECIPITATION_UNCERTAIN, d.condition)
+        assertEquals(ConditionStatus.ESTIMATED, d.status)
+        assertNull(d.agreement)
+        val detail = checkNotNull(d.agreementDetails)
+        assertEquals(1.0, checkNotNull(detail.occurrenceAgreement), 1e-12)
+        assertEquals(0.75, checkNotNull(detail.parentConditionAgreement), 1e-12)
+        assertEquals(0.375, checkNotNull(detail.phaseAgreement), 1e-12)
+        assertTrue(hasCorroboratedScenario(d))
+        assertEquals(ConditionVisualTreatment.NORMAL, conditionVisualTreatment(d.condition, d))
+    }
+
+    @Test fun v4DivergenceWarningsDoNotDisappearBehindHighGlobalScore() {
+        spec = v4Specs.first { it.name == "Paris" }
+        val paris = ConfidenceCalculator(EqualWeighting()).dayConfidence(forecast(), LocalDate.parse("2026-12-08"))
+        assertTrue(DivergentForecastDimension.PRECIPITATION_OCCURRENCE in paris.strongDivergences)
+        spec = v4Specs.first { it.name == "Kuala Lumpur" }
+        val tropical = ConfidenceCalculator(EqualWeighting()).dayConfidence(forecast(), LocalDate.parse("2026-12-08"))
+        assertEquals(DivergentForecastDimension.PRECIPITATION_AMOUNT, tropical.strongDivergences.first())
+        assertTrue(DivergentForecastDimension.GUSTS in tropical.strongDivergences)
+        assertTrue(DivergentForecastDimension.PRECIPITATION_TYPE in tropical.strongDivergences)
+        val missing = DayConfidence(LocalDate.parse("2026-12-08"), null, null, null, null)
+        assertTrue(missing.strongDivergences.isEmpty())
     }
 
     @Test fun allFiveExportsUseContainingSlotAndPreserveWetDryOccurrenceAndSolar() {

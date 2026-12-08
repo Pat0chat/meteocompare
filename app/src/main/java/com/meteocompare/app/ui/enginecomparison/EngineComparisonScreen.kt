@@ -83,7 +83,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.meteocompare.app.R
-import com.meteocompare.app.core.locale.weatherConditionLabelRes
+import com.meteocompare.app.core.locale.forecastConditionLabelRes
 import com.meteocompare.app.ui.components.ConditionStatusIcon
 import com.meteocompare.app.domain.model.ForecastEngine
 import com.meteocompare.app.domain.model.WeatherCondition
@@ -1067,7 +1067,7 @@ private fun EngineConditionTableRow(day: EngineComparisonDay, selectedEngine: Fo
                 )
                 Spacer(Modifier.width(3.dp))
                 Text(
-                    text = condition?.let { stringResource(weatherConditionLabelRes(it)) } ?: "—",
+                    text = stringResource(forecastConditionLabelRes(condition, value?.conditionDecision)),
                     style = MaterialTheme.typography.labelSmall,
                     color = color ?: MaterialTheme.colorScheme.onSurface,
                     maxLines = 2

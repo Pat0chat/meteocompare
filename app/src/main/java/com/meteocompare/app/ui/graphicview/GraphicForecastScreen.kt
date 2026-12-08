@@ -96,7 +96,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.meteocompare.app.R
-import com.meteocompare.app.core.locale.weatherConditionLabelRes
+import com.meteocompare.app.core.locale.forecastConditionLabelRes
 import com.meteocompare.app.domain.model.VigilanceColor
 import com.meteocompare.app.domain.model.VigilanceForecast
 import com.meteocompare.app.domain.model.VigilancePhenomenon
@@ -669,7 +669,8 @@ private fun GraphicSelectionHeader(
     val dateLabel = instant?.atZone(zone)?.format(dateTimeFormatter).orEmpty()
     var showModels by remember(instant) { mutableStateOf(false) }
     val condition = point.condition
-    val conditionLabel = if (condition != null) stringResource(weatherConditionLabelRes(condition)) else null
+    val conditionLabel = if (condition == null && point.conditionDiagnostic == null) null
+        else stringResource(forecastConditionLabelRes(condition, point.conditionDiagnostic))
     val gustShort = stringResource(R.string.graphic_view_gust_short)
 
     Column(modifier = modifier.fillMaxWidth().testTag(TAG_GRAPHIC_SELECTION_HEADER)) {

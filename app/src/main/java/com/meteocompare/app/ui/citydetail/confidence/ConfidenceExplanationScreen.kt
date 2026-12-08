@@ -208,6 +208,7 @@ private fun HeaderCard(state: ConfidenceExplanationUiState.Loaded) {
             ).forEach { (label, score) ->
                 if (score != null) Text(stringResource(label, score), style = MaterialTheme.typography.bodySmall)
             }
+            com.meteocompare.app.ui.components.ForecastDivergenceSummary(convergence)
             if (overall != null) {
                 Text(stringResource(R.string.convergence_comprehensive_explanation), style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(12.dp))

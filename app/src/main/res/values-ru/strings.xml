@@ -1134,7 +1134,7 @@
     <string name="condition_legend_not_probability">Эти метки описывают происхождение и полноту данных, а не калиброванную вероятность точности. Коснитесь значка, чтобы увидеть источники и ограничения.</string>
     <string name="condition_status_not_specified_desc">К этому значку не приложена диагностика источника; он не означает калиброванную точность прогноза.</string>
     <string name="condition_detail_title">Подробности прогноза</string>
-    <string name="condition_explanation_no_condition">Неопределённые условия</string>
+    <string name="condition_explanation_no_condition">Неопределённая погода</string>
     <string name="condition_explanation_window_title">Время прогноза или период расчёта</string>
     <string name="condition_explanation_window_hourly_note">Коды облачности и тумана относятся к H. Коды, количество и вероятность осадков в H+1 описывают интервал H–H+1.</string>
     <string name="condition_explanation_window_hourly_precip_note">Условия определены по осадкам за предыдущий час (H−1…H) с температурой в H, если она доступна.</string>
@@ -1270,9 +1270,9 @@
     <string name="condition_hierarchical_sky_agreement">Согласие по категории облачности или соседней категории: %1$d %%</string>
     <string name="condition_amount_mixed">Модели расходятся в категории количества осадков; данные не обязательно отсутствуют.</string>
     <string name="condition_wet_zero_central">Возможны осадки при нулевом центральном количестве. Центральное значение не отражает все сценарии.</string>
-    <string name="weather_liquid_uncertain">Жидкие осадки — тип неясен</string>
-    <string name="weather_frozen_uncertain">Снежные осадки — тип неясен</string>
-    <string name="weather_precip_type_uncertain">Осадки — тип неясен</string>
+    <string name="weather_liquid_uncertain">Дождь</string>
+    <string name="weather_frozen_uncertain">Снег</string>
+    <string name="weather_precip_type_uncertain">Осадки</string>
     <string name="condition_reason_precip_type_disagreement">Модели согласны в наличии осадков, но расходятся в их типе.</string>
     <string name="condition_episode_summary">Подтверждённый эпизод: %1$s · %2$s</string>
     <string name="condition_variable_sky">Переменная облачность (разные сценарии)</string>
@@ -1286,4 +1286,18 @@
     <string name="solar_slot_sunrise">Интервал восхода солнца</string>
     <string name="solar_slot_sunset">Интервал захода солнца</string>
     <string name="solar_slot_both">Интервал восхода и захода солнца</string>
+    <string name="condition_forecast_unavailable">Прогноз недоступен</string>
+    <string name="condition_wet_agreement_short">Высокое согласие по осадкам</string>
+    <string name="condition_dry_agreement_short">Высокое согласие по сухой погоде</string>
+    <string name="condition_parent_agreement">Согласие по общей категории: %1$d%%</string>
+    <string name="condition_exact_not_applicable">Общая категория: точного кода погоды нет.</string>
+    <string name="divergence_temp_max">Большой разброс максимумов</string>
+    <string name="divergence_temp_min">Большой разброс минимумов</string>
+    <string name="divergence_precip_occurrence">Разногласия по осадкам</string>
+    <string name="divergence_precip_amount">Большой разброс количества осадков</string>
+    <string name="divergence_wind">Большой разброс скорости ветра</string>
+    <string name="divergence_gusts">Большой разброс порывов</string>
+    <string name="divergence_precip_type">Разногласия по типу осадков</string>
+    <string name="divergence_more">%1$s (+%2$d)</string>
+    <string name="condition_partial_data_short">Неполные данные</string>
 </resources>

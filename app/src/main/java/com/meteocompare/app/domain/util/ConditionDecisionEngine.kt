@@ -52,7 +52,9 @@ data class ConditionAgreementDetails(
     val zeroShare: Double? = null,
     val snowWithAmountShare: Double? = null,
     val thunderstormWithAmountShare: Double? = null,
-    val freezingWithAmountShare: Double? = null
+    val freezingWithAmountShare: Double? = null,
+    /** Raw family support for the selected parent, among all expected families. */
+    val parentConditionAgreement: Double? = null
 )
 
 /** Only retained for an explicitly requested diagnostic export. */

@@ -123,7 +123,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.meteocompare.app.R
 import com.meteocompare.app.data.worker.BiasHistoryRefreshState
-import com.meteocompare.app.core.locale.weatherConditionLabelRes
+import com.meteocompare.app.core.locale.forecastConditionLabelRes
 import com.meteocompare.app.domain.model.BiasVariable
 import com.meteocompare.app.domain.model.CityDetailContentTab
 import com.meteocompare.app.domain.model.CityDetailSection
@@ -1924,13 +1924,14 @@ internal fun TodaySummaryCard(
                                     )
                                 }
                             }
-                            currentCondition?.let { condition ->
+                            if (currentCondition != null || currentConditionDecision != null) {
                                 Text(
-                                    text = stringResource(weatherConditionLabelRes(condition)),
+                                    text = stringResource(forecastConditionLabelRes(currentCondition, currentConditionDecision)),
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Medium
                                 )
                             }
+                            com.meteocompare.app.ui.components.ForecastScenarioSummary(currentConditionDecision)
                             if (currentCloudCover != null) {
                                 Text(
                                     text = stringResource(R.string.home_cloud_cover, currentCloudCover),
@@ -1945,6 +1946,7 @@ internal fun TodaySummaryCard(
                         }
                     }
 
+                    com.meteocompare.app.ui.components.ForecastDivergenceSummary(today)
                     if (moistureHour.first != null || moistureHour.second != null) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(top = 9.dp, bottom = 3.dp),

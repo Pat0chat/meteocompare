@@ -29,14 +29,12 @@ import com.meteocompare.app.MainActivity
 import com.meteocompare.app.R
 import com.meteocompare.app.core.locale.applyPersistedLocale
 import com.meteocompare.app.core.locale.evolutionHighlightTitleRes
-import com.meteocompare.app.core.locale.weatherConditionLabelRes
+import com.meteocompare.app.core.locale.forecastConditionLabelRes
 import com.meteocompare.app.domain.model.ForecastEvolutionTrend
 import com.meteocompare.app.domain.model.ForecastEvolutionVariable
 import com.meteocompare.app.domain.model.WeatherCondition
 import com.meteocompare.app.domain.model.WeatherNotification
 import com.meteocompare.app.domain.util.ConditionDecision
-import com.meteocompare.app.domain.util.ConditionStatus
-import com.meteocompare.app.ui.components.statusLabelRes
 import com.meteocompare.app.widget.WidgetWeatherIconRenderer
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -195,9 +193,8 @@ internal class WeatherNotifier(
             else R.string.notification_daily_title_tomorrow,
             summary.city.name
         )
-        val condition = summary.condition
-            ?.takeUnless { it == WeatherCondition.UNKNOWN }
-            ?.let { res.getString(weatherConditionLabelRes(it)) }
+        val condition = if (summary.condition != null || summary.conditionDecision != null)
+            res.getString(forecastConditionLabelRes(summary.condition, summary.conditionDecision)) else null
         val temperatures = res.getString(
             R.string.notification_daily_temperatures,
             summary.tempMin.formatDegrees(units = units),
@@ -503,13 +500,9 @@ internal class WeatherNotifier(
     ): RemotePresentation = when (notification) {
         is WeatherNotification.DailySummary -> {
             val locale = res.currentLocale()
-            val condition = notification.condition
-                ?.takeUnless { it == WeatherCondition.UNKNOWN }
-                ?.let { res.getString(weatherConditionLabelRes(it)) }
-                ?: res.getString(R.string.notification_channel_daily)
-            val qualifiedCondition = notification.conditionDecision?.status?.takeUnless {
-                it == ConditionStatus.RELIABLE
-            }?.let { status -> "$condition · ${res.getString(statusLabelRes(status))}" } ?: condition
+            val condition = res.getString(forecastConditionLabelRes(notification.condition, notification.conditionDecision))
+            val qualifiedCondition = com.meteocompare.app.core.locale.conditionScenarioSummaryRes(notification.conditionDecision)
+                ?.let { "$condition · ${res.getString(it)}" } ?: condition
             val precipitation = precipitationText(res, notification, locale)
             val wind = windText(res, notification)
             val temperatureLine = res.getString(

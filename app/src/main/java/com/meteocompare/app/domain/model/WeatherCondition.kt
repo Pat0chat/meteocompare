@@ -38,6 +38,11 @@ enum class WeatherCondition {
     FROZEN_PRECIPITATION_UNCERTAIN,
     PRECIPITATION_TYPE_UNCERTAIN;
 
+    /** Synthetic parent category, not an exact native WMO leaf. */
+    val isGenericPrecipitation: Boolean
+        get() = this == LIQUID_PRECIPITATION_UNCERTAIN || this == FROZEN_PRECIPITATION_UNCERTAIN ||
+            this == PRECIPITATION_TYPE_UNCERTAIN
+
     /** Vrai pour les quatre états qui décrivent uniquement la nébulosité du ciel. */
     val isSky: Boolean
         get() = when (this) {

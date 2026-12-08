@@ -31,13 +31,13 @@ import com.meteocompare.app.core.locale.WeatherTimeFormat
 import com.meteocompare.app.core.locale.formatConditionTimeWindow
 import com.meteocompare.app.domain.util.ConditionTimeWindow
 import com.meteocompare.app.domain.util.ConditionWindowKind
+import com.meteocompare.app.core.locale.forecastConditionLabelRes
 import com.meteocompare.app.core.locale.weatherConditionLabelRes
 import com.meteocompare.app.domain.model.WeatherCondition
 import com.meteocompare.app.domain.util.ConditionDecision
 import com.meteocompare.app.domain.util.ConditionOrigin
 import com.meteocompare.app.domain.util.ConditionReason
 import com.meteocompare.app.domain.util.ConditionStatus
-import com.meteocompare.app.domain.util.PrecipitationEvidence
 import com.meteocompare.app.domain.util.visibleConditionAlternatives
 import com.meteocompare.app.domain.util.hasWeakAmountWetSignal
 import com.meteocompare.app.domain.util.hasWetZeroCentralAmount
@@ -62,7 +62,7 @@ internal fun ConditionExplanationDialog(
         closeButtonTag = "condition_dialog_close",
         onDismiss = onDismiss
     ) {
-        ConditionHero(condition, status, isNight, decision?.precipitationEvidence == PrecipitationEvidence.WET)
+        ConditionHero(condition, decision, status, isNight)
         decision?.timeWindow?.let { timeWindow ->
             ConditionTimeWindowPanel(timeWindow, decision)
         }
@@ -73,6 +73,9 @@ internal fun ConditionExplanationDialog(
             color = scheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium
         )
+        if (condition == null && decision?.precipitationEvidence == com.meteocompare.app.domain.util.PrecipitationEvidence.WET) {
+            Text(stringResource(R.string.condition_wet_unknown_type), style = MaterialTheme.typography.bodySmall)
+        }
         if (decision?.reasons?.contains(ConditionReason.SKY_INTERPOLATION) == true) {
             Text(stringResource(R.string.condition_variable_sky), style = MaterialTheme.typography.bodyMedium)
         }
@@ -139,19 +142,15 @@ internal fun ConditionExplanationDialog(
                             tag = "condition_coverage"
                         )
                     }
-                    decision.agreement?.let { agreement ->
-                        DiagnosticProgress(
-                            label = stringResource(R.string.condition_explanation_agreement,
-                                (agreement * 100).roundToInt()),
-                            progress = agreement.toFloat(),
-                            tag = "condition_agreement"
-                        )
-                    }
                     decision.agreementDetails?.let { detail ->
                         if (detail.wetShare != null && detail.dryShare != null && detail.uncertainShare != null) {
                             Text(stringResource(R.string.condition_occurrence_shares,
                                 (detail.wetShare * 100).roundToInt(), (detail.dryShare * 100).roundToInt(),
                                 (detail.uncertainShare * 100).roundToInt()), style = MaterialTheme.typography.bodySmall)
+                        }
+                        detail.parentConditionAgreement?.let { value ->
+                            DiagnosticProgress(stringResource(R.string.condition_parent_agreement, (value * 100).roundToInt()),
+                                value.toFloat(), "condition_parent_agreement")
                         }
                         detail.occurrenceAgreement?.let { value ->
                             DiagnosticProgress(stringResource(R.string.condition_occurrence_agreement, (value * 100).roundToInt()),
@@ -172,7 +171,7 @@ internal fun ConditionExplanationDialog(
                             DiagnosticProgress(stringResource(R.string.condition_phase_agreement, (value * 100).roundToInt()),
                                 value.toFloat(), "condition_phase_agreement")
                         }
-                        detail.nativeSupport?.let { value ->
+                        detail.nativeSupport?.takeUnless { condition?.isGenericPrecipitation == true }?.let { value ->
                             DiagnosticProgress(stringResource(R.string.condition_native_support, (value * 100).roundToInt()),
                                 value.toFloat(), "condition_native_support")
                         }
@@ -180,6 +179,18 @@ internal fun ConditionExplanationDialog(
                             Text(stringResource(R.string.condition_amount_shares,
                                 (detail.traceShare * 100).roundToInt(), (detail.measurableShare * 100).roundToInt(),
                                 (detail.amountCoverage * 100).roundToInt()), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    if (condition?.isGenericPrecipitation == true) {
+                        Text(stringResource(R.string.condition_exact_not_applicable), style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        decision.agreement?.let { agreement ->
+                            DiagnosticProgress(
+                                label = stringResource(R.string.condition_explanation_agreement,
+                                    (agreement * 100).roundToInt()),
+                                progress = agreement.toFloat(),
+                                tag = "condition_agreement"
+                            )
                         }
                     }
                     if (decision.amountEvidence == com.meteocompare.app.domain.util.PrecipitationAmountEvidence.MIXED) {
@@ -241,9 +252,9 @@ internal fun ConditionExplanationDialog(
 @Composable
 private fun ConditionHero(
     condition: WeatherCondition?,
+    decision: ConditionDecision?,
     status: ConditionStatus?,
-    isNight: Boolean,
-    wetWithoutType: Boolean
+    isNight: Boolean
 ) {
     val scheme = MaterialTheme.colorScheme
     Box(
@@ -270,13 +281,13 @@ private fun ConditionHero(
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text(
-                    condition?.let { stringResource(weatherConditionLabelRes(it)) }
-                        ?: stringResource(if (wetWithoutType) R.string.condition_wet_unknown_type else R.string.condition_explanation_no_condition),
+                    stringResource(forecastConditionLabelRes(condition, decision)),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = scheme.onSurface,
                     maxLines = 3
                 )
+                ForecastScenarioSummary(decision)
                 if (status != null) StatusPill(status)
                 else Text(
                     stringResource(R.string.condition_status_not_specified),

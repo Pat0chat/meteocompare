@@ -1244,7 +1244,7 @@
     <string name="condition_status_not_specified_desc">No source diagnosis is attached to this icon; it does not imply calibrated forecast accuracy.</string>
     <!-- Themed condition explanation and contextual legend (V5). -->
     <string name="condition_detail_title">Forecast details</string>
-    <string name="condition_explanation_no_condition">Undetermined condition</string>
+    <string name="condition_explanation_no_condition">Uncertain weather</string>
     <string name="condition_explanation_window_title">Forecast time or calculation period</string>
     <string name="condition_explanation_window_hourly_note">Sky and fog codes describe H. Precipitation codes, amounts and probabilities at H+1 describe the displayed interval H–H+1.</string>
     <string name="condition_explanation_window_hourly_precip_note">The condition uses precipitation accumulated in the preceding hour (H−1 to H), with temperature at H when available.</string>
@@ -1381,9 +1381,9 @@
     <string name="condition_hierarchical_sky_agreement">Agreement on the sky category or an adjacent category: %1$d %%</string>
     <string name="condition_amount_mixed">Models disagree on the amount category; data are not necessarily missing.</string>
     <string name="condition_wet_zero_central">A wet scenario is possible despite zero central accumulation. The central amount does not represent every scenario.</string>
-    <string name="weather_liquid_uncertain">Liquid precipitation — uncertain type</string>
-    <string name="weather_frozen_uncertain">Snow precipitation — uncertain type</string>
-    <string name="weather_precip_type_uncertain">Precipitation — uncertain type</string>
+    <string name="weather_liquid_uncertain">Rain</string>
+    <string name="weather_frozen_uncertain">Snow</string>
+    <string name="weather_precip_type_uncertain">Precipitation</string>
     <string name="condition_reason_precip_type_disagreement">Models support precipitation but disagree on its type.</string>
     <string name="condition_episode_summary">Corroborated episode: %1$s · %2$s</string>
     <string name="condition_variable_sky">Variable sky (divergent scenarios)</string>
@@ -1397,4 +1397,18 @@
     <string name="solar_slot_sunrise">Sunrise slot</string>
     <string name="solar_slot_sunset">Sunset slot</string>
     <string name="solar_slot_both">Sunrise and sunset slot</string>
+    <string name="condition_forecast_unavailable">Forecast unavailable</string>
+    <string name="condition_wet_agreement_short">Strong agreement on precipitation</string>
+    <string name="condition_dry_agreement_short">Strong agreement on dry weather</string>
+    <string name="condition_parent_agreement">Broad category agreement: %1$d%%</string>
+    <string name="condition_exact_not_applicable">Broad category: no corresponding exact weather code.</string>
+    <string name="divergence_temp_max">Highs vary widely</string>
+    <string name="divergence_temp_min">Lows vary widely</string>
+    <string name="divergence_precip_occurrence">Disagreement on precipitation</string>
+    <string name="divergence_precip_amount">Amounts vary widely</string>
+    <string name="divergence_wind">Wind varies widely</string>
+    <string name="divergence_gusts">Gusts vary widely</string>
+    <string name="divergence_precip_type">Disagreement on precipitation type</string>
+    <string name="divergence_more">%1$s (+%2$d)</string>
+    <string name="condition_partial_data_short">Partial data</string>
 </resources>

@@ -134,7 +134,7 @@ import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.meteocompare.app.R
-import com.meteocompare.app.core.locale.weatherConditionLabelRes
+import com.meteocompare.app.core.locale.forecastConditionLabelRes
 import com.meteocompare.app.domain.model.City
 import com.meteocompare.app.domain.model.ConfidenceScore
 import com.meteocompare.app.domain.model.DayConfidence
@@ -1027,10 +1027,7 @@ private fun CompactCityCardContent(
         is ForecastState.Error -> forecast.message
             ?: forecast.messageRes?.let { stringResource(it) }
             ?: stringResource(R.string.error_unknown)
-        is ForecastState.Loaded -> if (forecast.currentConditionDecision?.reasons?.contains(com.meteocompare.app.domain.util.ConditionReason.SKY_INTERPOLATION) == true)
-            stringResource(R.string.condition_variable_sky) else forecast.currentCondition?.let {
-            stringResource(weatherConditionLabelRes(it))
-        } ?: stringResource(R.string.weather_unknown)
+        is ForecastState.Loaded -> stringResource(forecastConditionLabelRes(forecast.currentCondition, forecast.currentConditionDecision))
     }
     val agreement = loaded?.today?.comprehensiveConvergencePercent
     val upcomingTemperature = remember(loaded?.currentTemp, loaded?.next24hTemps) {
@@ -1193,6 +1190,10 @@ private fun CompactCityCardContent(
                 }
             }
         }
+        if (loaded?.currentCondition?.isGenericPrecipitation == true) {
+            com.meteocompare.app.ui.components.ForecastScenarioSummary(loaded.currentConditionDecision)
+        }
+        com.meteocompare.app.ui.components.ForecastDivergenceSummary(loaded?.today, compact = true)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1490,6 +1491,7 @@ private fun CityCardLoaded(
             UvIndexGauge(uvIndex, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(7.dp))
         }
+        com.meteocompare.app.ui.components.ForecastDivergenceSummary(today)
         TodayMetricGrid(today = today, windDirectionDeg = windDirectionDeg, dewPointC = dewPointC)
 
         vigilance?.takeIf { it.activeAlerts.isNotEmpty() }?.let { alertForecast ->
@@ -1606,15 +1608,15 @@ private fun CurrentWeatherHero(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                currentCondition?.let {
+                if (currentCondition != null || currentConditionDecision != null) {
                     Text(
-                        text = if (currentConditionDecision?.reasons?.contains(com.meteocompare.app.domain.util.ConditionReason.SKY_INTERPOLATION) == true)
-                            stringResource(R.string.condition_variable_sky) else stringResource(weatherConditionLabelRes(it)),
+                        text = stringResource(forecastConditionLabelRes(currentCondition, currentConditionDecision)),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium
                     )
                 }
 
+                com.meteocompare.app.ui.components.ForecastScenarioSummary(currentConditionDecision)
                 if (com.meteocompare.app.domain.util.hasWetZeroCentralAmount(currentConditionDecision)) {
                     Text(stringResource(R.string.condition_wet_zero_central),
                         style = MaterialTheme.typography.labelSmall,

@@ -1,9 +1,11 @@
 package com.meteocompare.app.ui.components
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -53,14 +55,15 @@ class ConditionStatusIconTest {
                                     listOf(WeatherCondition.CLEAR, WeatherCondition.RAIN) else emptyList(),
                                 reasons = if (status == ConditionStatus.INCOMPLETE)
                                     setOf(ConditionReason.PARTIAL_PERIOD) else emptySet()
-                            )
+                            ),
+                            modifier = Modifier.testTag("condition_icon_$status")
                         )
                     }
                 }
             }
         }
-        statuses.forEach { (_, title) ->
-            composeRule.onNodeWithContentDescription(context.getString(title), substring = true)
+        statuses.forEach { (status, title) ->
+            composeRule.onNodeWithTag("condition_icon_$status")
                 .assertIsDisplayed().performClick()
             composeRule.onNodeWithTag("condition_explanation_dialog").assertIsDisplayed()
             composeRule.onNodeWithText(context.getString(title), substring = true, useUnmergedTree = true)
@@ -78,12 +81,12 @@ class ConditionStatusIconTest {
                     WeatherCondition.RAIN,
                     ConditionDecision(WeatherCondition.RAIN, ConditionStatus.INCOMPLETE,
                         ConditionOrigin.HOURLY_DOMINANT, coverage = .625,
-                        reasons = setOf(ConditionReason.PARTIAL_PERIOD))
+                        reasons = setOf(ConditionReason.PARTIAL_PERIOD)),
+                    modifier = Modifier.testTag("condition_icon_INCOMPLETE")
                 )
             }
         }
-        composeRule.onNodeWithContentDescription(context.getString(R.string.condition_status_incomplete),
-            substring = true).performClick()
+        composeRule.onNodeWithTag("condition_icon_INCOMPLETE").performClick()
         composeRule.onNodeWithText(context.getString(R.string.condition_explanation_time_coverage, 63))
             .assertIsDisplayed()
         composeRule.onNodeWithTag("condition_coverage").assertExists()
@@ -97,15 +100,16 @@ class ConditionStatusIconTest {
             MeteoCompareTheme {
                 ConditionStatusIcon(null, ConditionDecision(null, ConditionStatus.AMBIGUOUS,
                     ConditionOrigin.MODEL_CONSENSUS, alternatives = listOf(
-                        WeatherCondition.CLEAR, WeatherCondition.RAIN)))
+                        WeatherCondition.CLEAR, WeatherCondition.RAIN)),
+                    modifier = Modifier.testTag("condition_icon_AMBIGUOUS")
+                )
             }
         }
         composeRule.onNodeWithTag("condition_alternative_primary", useUnmergedTree = true)
             .assertExists()
         composeRule.onNodeWithTag("condition_alternative_secondary", useUnmergedTree = true)
             .assertExists()
-        composeRule.onNodeWithContentDescription(context.getString(R.string.condition_status_ambiguous),
-            substring = true).performClick()
+        composeRule.onNodeWithTag("condition_icon_AMBIGUOUS").performClick()
         composeRule.onNodeWithText(context.getString(R.string.condition_explanation_alternatives_title))
             .assertIsDisplayed()
         composeRule.onNodeWithText(context.getString(
@@ -130,13 +134,12 @@ class ConditionStatusIconTest {
                         agreement = 0.58,
                         reasons = ConditionReason.entries.toSet(),
                         notablePhenomenon = WeatherCondition.THUNDERSTORM
-                    )
+                    ),
+                    modifier = Modifier.testTag("condition_icon_INCOMPLETE")
                 )
             }
         }
-        composeRule.onNodeWithContentDescription(
-            context.getString(R.string.condition_status_incomplete), substring = true
-        ).performClick()
+        composeRule.onNodeWithTag("condition_icon_INCOMPLETE").performClick()
         composeRule.onNodeWithTag("condition_explanation_dialog").assertIsDisplayed()
         composeRule.onNodeWithTag("condition_dialog_close").performClick()
         composeRule.onNodeWithTag("condition_explanation_dialog").assertDoesNotExist()
@@ -148,14 +151,13 @@ class ConditionStatusIconTest {
             MeteoCompareTheme {
                 ConditionStatusIcon(
                     null,
-                    ConditionDecision(null, ConditionStatus.UNAVAILABLE, ConditionOrigin.NONE)
+                    ConditionDecision(null, ConditionStatus.UNAVAILABLE, ConditionOrigin.NONE),
+                    modifier = Modifier.testTag("condition_icon_UNAVAILABLE")
                 )
             }
         }
-        composeRule.onNodeWithContentDescription(
-            context.getString(R.string.condition_status_unavailable), substring = true
-        ).performClick()
-        composeRule.onNodeWithText(context.getString(R.string.condition_explanation_no_condition))
+        composeRule.onNodeWithTag("condition_icon_UNAVAILABLE").performClick()
+        composeRule.onNodeWithText(context.getString(R.string.condition_forecast_unavailable))
             .assertExists()
         composeRule.onNodeWithText(context.getString(R.string.condition_origin_none)).assertExists()
         composeRule.onNodeWithTag("condition_coverage").assertDoesNotExist()
@@ -165,11 +167,12 @@ class ConditionStatusIconTest {
     @Test
     fun missing_condition_without_decision_is_explained_as_unavailable() {
         composeRule.setContent {
-            MeteoCompareTheme { ConditionStatusIcon(condition = null, decision = null) }
+            MeteoCompareTheme {
+                ConditionStatusIcon(condition = null, decision = null,
+                    modifier = Modifier.testTag("condition_icon_UNAVAILABLE"))
+            }
         }
-        composeRule.onNodeWithContentDescription(
-            context.getString(R.string.condition_status_unavailable), substring = true
-        ).assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("condition_icon_UNAVAILABLE").assertIsDisplayed().performClick()
         composeRule.onNodeWithText(context.getString(R.string.condition_status_unavailable_desc))
             .assertIsDisplayed()
         composeRule.onNodeWithTag("condition_coverage").assertDoesNotExist()
@@ -187,13 +190,12 @@ class ConditionStatusIconTest {
                         ConditionOrigin.HOURLY_WMO, coverage = 1.0,
                         timeWindow = ConditionTimeWindow(
                             start, start.plusSeconds(3600), paris, ConditionWindowKind.HOURLY
-                        ))
+                        )),
+                    modifier = Modifier.testTag("condition_icon_RELIABLE")
                 )
             }
         }
-        composeRule.onNodeWithContentDescription(
-            context.getString(R.string.condition_status_reliable), substring = true
-        ).performClick()
+        composeRule.onNodeWithTag("condition_icon_RELIABLE").performClick()
         composeRule.onNodeWithTag("condition_time_window").assertExists()
         composeRule.onNodeWithTag("condition_time_window_value", useUnmergedTree = true)
             .assertIsDisplayed()
@@ -212,13 +214,12 @@ class ConditionStatusIconTest {
                         timeWindow = ConditionTimeWindow(
                             h.minusSeconds(3600), h, ZoneId.of("Europe/Paris"),
                             ConditionWindowKind.HOURLY_PRECEDING
-                        ))
+                        )),
+                    modifier = Modifier.testTag("condition_icon_ESTIMATED")
                 )
             }
         }
-        composeRule.onNodeWithContentDescription(
-            context.getString(R.string.condition_status_estimated), substring = true
-        ).performClick()
+        composeRule.onNodeWithTag("condition_icon_ESTIMATED").performClick()
         composeRule.onNodeWithTag("condition_time_window_value", useUnmergedTree = true)
             .assertIsDisplayed()
         composeRule.onNodeWithText(
@@ -240,13 +241,12 @@ class ConditionStatusIconTest {
                         timeWindow = ConditionTimeWindow(
                             h, h.plusSeconds(3600), ZoneId.of("Europe/Paris"),
                             ConditionWindowKind.HOURLY_MIXED
-                        ))
+                        )),
+                    modifier = Modifier.testTag("condition_icon_ESTIMATED")
                 )
             }
         }
-        composeRule.onNodeWithContentDescription(
-            context.getString(R.string.condition_status_estimated), substring = true
-        ).performClick()
+        composeRule.onNodeWithTag("condition_icon_ESTIMATED").performClick()
         composeRule.onNodeWithTag("condition_time_window_value", useUnmergedTree = true)
             .assertIsDisplayed()
         composeRule.onNodeWithTag("condition_time_window_precipitation", useUnmergedTree = true)
@@ -261,13 +261,40 @@ class ConditionStatusIconTest {
     fun unknown_time_window_is_not_fabricated() {
         composeRule.setContent {
             MeteoCompareTheme {
-                ConditionStatusIcon(null, ConditionDecision(null, ConditionStatus.UNAVAILABLE, ConditionOrigin.NONE))
+                ConditionStatusIcon(null, ConditionDecision(null, ConditionStatus.UNAVAILABLE, ConditionOrigin.NONE),
+                    modifier = Modifier.testTag("condition_icon_UNAVAILABLE")
+                )
             }
         }
-        composeRule.onNodeWithContentDescription(
-            context.getString(R.string.condition_status_unavailable), substring = true
-        ).performClick()
+        composeRule.onNodeWithTag("condition_icon_UNAVAILABLE").performClick()
         composeRule.onNodeWithTag("condition_time_window").assertDoesNotExist()
+    }
+
+    @Test
+    fun generic_liquid_uses_public_label_and_broad_agreement_without_fake_exact_vote() {
+        val d = ConditionDecision(WeatherCondition.LIQUID_PRECIPITATION_UNCERTAIN,
+            ConditionStatus.ESTIMATED, ConditionOrigin.MODEL_CONSENSUS, coverage = 1.0,
+            agreement = null, alternatives = listOf(WeatherCondition.RAIN_SHOWERS, WeatherCondition.DRIZZLE),
+            reasons = setOf(ConditionReason.PRECIPITATION_TYPE_DISAGREEMENT),
+            agreementDetails = com.meteocompare.app.domain.util.ConditionAgreementDetails(
+                occurrenceAgreement = 1.0, skyAgreement = 1.0, phaseAgreement = 0.375,
+                nativeSupport = null, uncertainShare = 0.0, traceShare = 0.0,
+                measurableShare = 1.0, amountCoverage = 1.0, wetShare = 1.0, dryShare = 0.0,
+                skyCoverage = 1.0, occurrenceCorroborated = true, parentConditionAgreement = 0.75))
+        composeRule.setContent {
+            MeteoCompareTheme {
+                ConditionStatusIcon(d.condition, d, modifier = Modifier.testTag("generic_liquid_icon"))
+            }
+        }
+        composeRule.onNodeWithTag("generic_liquid_icon")
+            .assertContentDescriptionContains(context.getString(R.string.weather_rain), substring = true)
+            .assertContentDescriptionContains(context.getString(R.string.condition_wet_agreement_short), substring = true)
+            .performClick()
+        composeRule.onNodeWithTag("condition_explanation_dialog").assertExists()
+        composeRule.onNodeWithText(context.getString(R.string.condition_status_estimated)).assertExists()
+        composeRule.onNodeWithTag("condition_parent_agreement").assertExists()
+        composeRule.onNodeWithTag("condition_agreement").assertDoesNotExist()
+        composeRule.onNodeWithText(context.getString(R.string.condition_exact_not_applicable)).assertExists()
     }
 
 }

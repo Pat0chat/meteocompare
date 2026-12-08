@@ -1227,7 +1227,7 @@ Daten</string>
     <string name="condition_status_not_specified_desc">Für dieses Symbol sind keine Quelldaten verfügbar; es garantiert keine Vorhersagegenauigkeit.</string>
     <!-- Themed condition explanation and contextual legend (V5). -->
     <string name="condition_detail_title">Vorhersagedetails</string>
-    <string name="condition_explanation_no_condition">Wetterlage unbestimmt</string>
+    <string name="condition_explanation_no_condition">Unsichere Wetterlage</string>
     <string name="condition_explanation_window_title">Prognosezeitpunkt oder Berechnungszeitraum</string>
     <string name="condition_explanation_window_hourly_note">Himmels- und Nebelcodes beschreiben H. Niederschlagscodes, -mengen und -wahrscheinlichkeiten bei H+1 beschreiben das Intervall H–H+1.</string>
     <string name="condition_explanation_window_hourly_precip_note">Die Bedingung nutzt den Niederschlag der vorherigen Stunde (H−1 bis H) und gegebenenfalls die Temperatur zum Zeitpunkt H.</string>
@@ -1364,9 +1364,9 @@ Daten</string>
     <string name="condition_hierarchical_sky_agreement">Übereinstimmung der Himmelskategorie oder einer benachbarten Kategorie: %1$d %%</string>
     <string name="condition_amount_mixed">Die Modelle unterscheiden sich bei der Mengenklasse; Daten fehlen nicht unbedingt.</string>
     <string name="condition_wet_zero_central">Ein Niederschlagsszenario ist trotz zentraler Menge von null möglich. Die zentrale Menge steht nicht für alle Szenarien.</string>
-    <string name="weather_liquid_uncertain">Flüssiger Niederschlag — Art unsicher</string>
-    <string name="weather_frozen_uncertain">Schneeniederschlag — Art unsicher</string>
-    <string name="weather_precip_type_uncertain">Niederschlag — Art unsicher</string>
+    <string name="weather_liquid_uncertain">Regen</string>
+    <string name="weather_frozen_uncertain">Schnee</string>
+    <string name="weather_precip_type_uncertain">Niederschlag</string>
     <string name="condition_reason_precip_type_disagreement">Die Modelle bestätigen Niederschlag, sind sich über die Art aber uneinig.</string>
     <string name="condition_episode_summary">Bestätigte Episode: %1$s · %2$s</string>
     <string name="condition_variable_sky">Wechselnde Bewölkung (abweichende Szenarien)</string>
@@ -1380,4 +1380,18 @@ Daten</string>
     <string name="solar_slot_sunrise">Zeitraum des Sonnenaufgangs</string>
     <string name="solar_slot_sunset">Zeitraum des Sonnenuntergangs</string>
     <string name="solar_slot_both">Zeitraum von Sonnenauf- und -untergang</string>
+    <string name="condition_forecast_unavailable">Vorhersage nicht verfügbar</string>
+    <string name="condition_wet_agreement_short">Hohe Übereinstimmung bei Niederschlag</string>
+    <string name="condition_dry_agreement_short">Hohe Übereinstimmung bei trockenem Wetter</string>
+    <string name="condition_parent_agreement">Übereinstimmung der Oberkategorie: %1$d%%</string>
+    <string name="condition_exact_not_applicable">Oberkategorie: kein entsprechender genauer Wettercode.</string>
+    <string name="divergence_temp_max">Höchstwerte stark unterschiedlich</string>
+    <string name="divergence_temp_min">Tiefstwerte stark unterschiedlich</string>
+    <string name="divergence_precip_occurrence">Uneinigkeit über Niederschlag</string>
+    <string name="divergence_precip_amount">Niederschlagsmengen stark unterschiedlich</string>
+    <string name="divergence_wind">Wind stark unterschiedlich</string>
+    <string name="divergence_gusts">Böen stark unterschiedlich</string>
+    <string name="divergence_precip_type">Uneinigkeit über Niederschlagsart</string>
+    <string name="divergence_more">%1$s (+%2$d)</string>
+    <string name="condition_partial_data_short">Teilweise Daten</string>
 </resources>

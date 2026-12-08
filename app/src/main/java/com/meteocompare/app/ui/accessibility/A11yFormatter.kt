@@ -8,7 +8,7 @@ import com.meteocompare.app.core.units.spokenUnit
 
 import android.content.res.Resources
 import com.meteocompare.app.R
-import com.meteocompare.app.core.locale.weatherConditionLabelRes
+import com.meteocompare.app.core.locale.forecastConditionLabelRes
 import com.meteocompare.app.domain.model.ConfidenceLevel
 import com.meteocompare.app.domain.model.ConfidenceScore
 import com.meteocompare.app.domain.model.DayConfidence
@@ -113,9 +113,9 @@ object A11yFormatter {
                 // Condition actuelle en premier : "ensoleillé" + "20°" se
                 // suivent dans la lecture TalkBack, ce qui mime la perception
                 // visuelle de l'icône + température côte à côte.
-                f.currentCondition?.let {
-                    parts += resources.getString(weatherConditionLabelRes(it))
-                }
+                parts += resources.getString(forecastConditionLabelRes(f.currentCondition, f.currentConditionDecision))
+                com.meteocompare.app.core.locale.conditionScenarioSummaryRes(f.currentConditionDecision)?.let { parts += resources.getString(it) }
+                f.today.strongDivergences.forEach { parts += resources.getString(com.meteocompare.app.core.locale.divergenceLabelRes(it)) }
                 f.currentTemp?.let { parts += weatherString(resources, units, R.string.a11y_now_temp, it) }
                 f.today.tempMax?.let {
                     parts += resources.getString(R.string.a11y_temperature_prefix) + " " +

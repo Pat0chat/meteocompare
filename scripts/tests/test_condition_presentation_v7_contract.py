@@ -32,7 +32,7 @@ class ConditionPresentationV7Contract(unittest.TestCase):
         self.assertIn('createAndroidComposeRule<ComponentActivity>()', code)
         self.assertIn('activity.window.decorView.isAttachedToWindow', code)
         self.assertIn('Lifecycle.State.RESUMED', code)
-        self.assertIn('R.string.condition_status_unavailable', code)
+        self.assertIn('R.string.condition_forecast_unavailable', code)
         self.assertNotIn('runWithoutImplicitWait', code)
         self.assertNotIn('mainClock.autoAdvance = false', code)
         # The dialog's localized explanation is tested by the dedicated component

@@ -1241,7 +1241,7 @@
     <string name="condition_status_not_specified_desc">Bu simge için kaynak bilgisi yoktur; tahminin doğruluğunu garanti etmez.</string>
     <!-- Themed condition explanation and contextual legend (V5). -->
     <string name="condition_detail_title">Tahmin ayrıntıları</string>
-    <string name="condition_explanation_no_condition">Belirlenemeyen hava durumu</string>
+    <string name="condition_explanation_no_condition">Belirsiz hava</string>
     <string name="condition_explanation_window_title">Tahmin saati veya hesaplama dönemi</string>
     <string name="condition_explanation_window_hourly_note">Gökyüzü ve sis kodları H anını açıklar. H+1 anındaki yağış kodları, miktarları ve olasılıkları H–H+1 aralığını açıklar.</string>
     <string name="condition_explanation_window_hourly_precip_note">Koşul, önceki saatteki (H−1 ile H arası) yağışı ve varsa H saatindeki sıcaklığı kullanır.</string>
@@ -1378,9 +1378,9 @@
     <string name="condition_hierarchical_sky_agreement">Gökyüzü kategorisi veya komşu kategori uyumu: %1$d %%</string>
     <string name="condition_amount_mixed">Modeller miktar kategorisinde ayrışıyor; veriler mutlaka eksik değildir.</string>
     <string name="condition_wet_zero_central">Merkezi birikim sıfır olsa da yağış senaryosu mümkündür. Merkezi miktar tüm senaryoları temsil etmez.</string>
-    <string name="weather_liquid_uncertain">Sıvı yağış — tür belirsiz</string>
-    <string name="weather_frozen_uncertain">Kar yağışı — tür belirsiz</string>
-    <string name="weather_precip_type_uncertain">Yağış — tür belirsiz</string>
+    <string name="weather_liquid_uncertain">Yağmur</string>
+    <string name="weather_frozen_uncertain">Kar</string>
+    <string name="weather_precip_type_uncertain">Yağış</string>
     <string name="condition_reason_precip_type_disagreement">Modeller yağışta hemfikir ancak türünde ayrışıyor.</string>
     <string name="condition_episode_summary">Desteklenen olay: %1$s · %2$s</string>
     <string name="condition_variable_sky">Değişken gökyüzü (farklı senaryolar)</string>
@@ -1394,4 +1394,18 @@
     <string name="solar_slot_sunrise">Güneş doğuşu aralığı</string>
     <string name="solar_slot_sunset">Güneş batışı aralığı</string>
     <string name="solar_slot_both">Güneş doğuşu ve batışı aralığı</string>
+    <string name="condition_forecast_unavailable">Tahmin mevcut değil</string>
+    <string name="condition_wet_agreement_short">Yağış konusunda güçlü uyum</string>
+    <string name="condition_dry_agreement_short">Kuru hava konusunda güçlü uyum</string>
+    <string name="condition_parent_agreement">Genel kategori uyumu: %1$d%%</string>
+    <string name="condition_exact_not_applicable">Genel kategori: karşılık gelen kesin hava kodu yok.</string>
+    <string name="divergence_temp_max">En yüksek sıcaklıklar çok farklı</string>
+    <string name="divergence_temp_min">En düşük sıcaklıklar çok farklı</string>
+    <string name="divergence_precip_occurrence">Yağış konusunda ayrılık</string>
+    <string name="divergence_precip_amount">Yağış miktarları çok farklı</string>
+    <string name="divergence_wind">Rüzgâr çok farklı</string>
+    <string name="divergence_gusts">Rüzgâr hamleleri çok farklı</string>
+    <string name="divergence_precip_type">Yağış türü konusunda ayrılık</string>
+    <string name="divergence_more">%1$s (+%2$d)</string>
+    <string name="condition_partial_data_short">Kısmi veri</string>
 </resources>

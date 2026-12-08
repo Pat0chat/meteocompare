@@ -144,7 +144,7 @@ internal object ForecastDiagnosticExport {
         val hourStart = now.atZone(zone).withMinute(0).withSecond(0).withNano(0).toInstant()
         val hours = instants.filter { it >= hourStart && it < hourStart.plusSeconds(ForecastDisplayHorizon.GRAPHIC_HOURS * 3600L) }
         return obj(
-            "schemaVersion" to 4,
+            "schemaVersion" to 5,
             "appVersion" to appVersion,
             "exportedAt" to exportedAt,
             "calculatedAt" to now,
@@ -160,11 +160,13 @@ internal object ForecastDiagnosticExport {
                 "time" to "UTC ISO-8601 instants; daily dates are local civil dates",
                 "rawHourly" to "Precipitation, sunshine, DNI and wet WMO refer to the preceding hour; sky WMO and temperature are instantaneous. Raw columns use original indices; empty columns are unavailable.",
                 "timelineHourly" to "Precipitation and condition concern the upcoming slot; see diagnostic timeWindow. Missing slots are not interpolated.",
-                "null" to "missing, unavailable or non-finite numeric input; never zero",
+                "null" to "missing, unavailable, not applicable or non-finite numeric input; never zero",
                 "confidence" to "Agreement and coverage are not calibrated probabilities of accuracy.",
                 "sunshineBounds" to "Evidence bounds, not statistical confidence intervals. Family dispersion is the range of family central values; daily central is the sum of the hourly central estimates.",
                 "conditionAgreement" to "Selected exact condition support among expected families; sky mode support conditional on sky evidence; strongest precipitation type support conditional on wet evidence, including unknown phases in its denominator. Raw weights are uncalibrated family-balanced shares; for periods they are multiplied by actual temporal coverage, except a separately labelled daily WMO maximum fallback when no dominant hourly evidence exists. Effective weights are used for the hierarchy. Hierarchical sky agreement includes adjacent ordinal sky categories, not fog or optical veil.",
                 "precipitationAmountEvidence" to "ZERO = 0 mm; TRACE = strictly positive up to 0.1 mm; MEASURABLE = above 0.1 mm. PoP refers to strictly above 0.1 mm; trace is not proof of drizzle. MIXED = conflicting known quantity categories without a selected majority trace or measurable category; UNKNOWN = insufficient quantity evidence. The central amount is independent of the wet/dry categorical scenario.",
+                "parentConditionAgreement" to "Raw supporting family mass / expected families; liquid and snow exclude unknown phase and thunderstorms; other wet or dry conditions use occurrence. Generic exact agreement and native support are not applicable (null).",
+                "strongDivergences" to "Available component convergence scores at or below 40; ordered from lowest. Descriptive, not a weather alert.",
                 "precipitationType" to "A generic type means wet occurrence was selected but no concrete subtype had a strict majority of effective wet weight; generic labels are not native WMO codes.",
                 "significantEpisodes" to "Contiguous hourly intervals; at least two independent families and at least half the eligible family mass each hour. Conditional amount is liquid-equivalent, not snow depth or probability. CAPE is ancillary, never a thunderstorm vote alone.",
                 "convergenceDimensions" to "Legacy overallPercent retained; comprehensiveConvergencePercent averages available temperature extrema, occurrence, amount, wind, gust and native daily wet maximum type scores. None are accuracy probabilities.",
@@ -413,7 +415,8 @@ internal object ForecastDiagnosticExport {
             "zeroShare" to value.zeroShare,
             "snowWithAmountShare" to value.snowWithAmountShare,
             "thunderstormWithAmountShare" to value.thunderstormWithAmountShare,
-            "freezingWithAmountShare" to value.freezingWithAmountShare
+            "freezingWithAmountShare" to value.freezingWithAmountShare,
+            "parentConditionAgreement" to value.parentConditionAgreement
         )
         is ConditionVoteDetail -> obj(
             "model" to value.model, "family" to ForecastConsensus.groupFor(value.model),
@@ -441,6 +444,7 @@ internal object ForecastDiagnosticExport {
             "windGustMax" to value.windGustMax,
             "overallPercent" to value.overallPercent,
             "comprehensiveConvergencePercent" to value.comprehensiveConvergencePercent,
+            "strongDivergences" to value.strongDivergences,
             "occurrenceConvergencePercent" to value.occurrenceConvergencePercent,
             "intensityConvergencePercent" to value.intensityConvergencePercent,
             "dailyWetTypeConvergencePercent" to value.dailyWetTypeConvergencePercent,

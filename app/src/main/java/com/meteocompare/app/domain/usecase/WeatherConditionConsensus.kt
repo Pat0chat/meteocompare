@@ -307,7 +307,7 @@ object WeatherConditionConsensus {
             strongAgreement -> ConditionStatus.RELIABLE
             else -> ConditionStatus.ESTIMATED
         }
-        val exactSupport = central?.let { share(exactMass) }
+        val exactSupport = central?.takeUnless { it.isGenericPrecipitation }?.let { share(exactMass) }
         val occurrenceSupport = when (occurrence) {
             PrecipitationEvidence.WET -> share(wetMass)
             PrecipitationEvidence.DRY -> share(dryMass)
@@ -354,9 +354,18 @@ object WeatherConditionConsensus {
         }
         fun amountFraction(mass: Double): Double? = if (amountFamilies > 0 && amountDenominator > 0)
             (mass / amountDenominator).coerceIn(0.0,1.0) else null
+        // Same raw, expected-family denominator as exact agreement. Unknown phase
+        // and thunderstorms do not prove liquid or snow; missing families remain in the denominator.
+        val parentMass = when {
+            central in LIQUID_PRECIPITATION_CONDITIONS -> phaseMass.entries.sumOf { (leaf, mass) -> if (leaf in LIQUID_PRECIPITATION_CONDITIONS) mass else 0.0 }
+            central in FROZEN_PRECIPITATION_CONDITIONS -> phaseMass.entries.sumOf { (leaf, mass) -> if (leaf in FROZEN_PRECIPITATION_CONDITIONS) mass else 0.0 }
+            occurrence == PrecipitationEvidence.WET -> wetMass
+            occurrence == PrecipitationEvidence.DRY -> dryMass
+            else -> null
+        }
         val details = ConditionAgreementDetails(
             occurrenceSupport, skyAgreement, phaseAgreement,
-            central?.let { share(nativeMass) }, share(uncertainMass),
+            central?.takeUnless { it.isGenericPrecipitation }?.let { share(nativeMass) }, share(uncertainMass),
             amountFraction(traceMass), amountFraction(measurableMass), amountFraction(amountFamilies.toDouble()),
             share(wetMass), share(dryMass),
             if (skyFamilies > 0) amountShare(observedSkyMass) else null,
@@ -365,7 +374,8 @@ object WeatherConditionConsensus {
             amountFraction(zeroMass),
             if (!periodWeighted && amountFamilies > 0) share(snowWithAmount) else null,
             if (!periodWeighted && amountFamilies > 0) share(stormWithAmount) else null,
-            if (!periodWeighted && amountFamilies > 0) share(freezingWithAmount) else null
+            if (!periodWeighted && amountFamilies > 0) share(freezingWithAmount) else null,
+            parentMass?.let(::share)
         )
         val aggregateAmount = when {
             details.measurableShare?.let { it > 0.5 } == true -> PrecipitationAmountEvidence.MEASURABLE

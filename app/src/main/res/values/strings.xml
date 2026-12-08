@@ -1245,7 +1245,7 @@
     <string name="condition_status_not_specified_desc">Cette icône ne comporte pas de diagnostic de provenance. Elle ne garantit aucune précision météorologique.</string>
     <!-- Themed condition explanation and contextual legend (V5). -->
     <string name="condition_detail_title">Détails de la prévision</string>
-    <string name="condition_explanation_no_condition">Condition indéterminée</string>
+    <string name="condition_explanation_no_condition">Temps incertain</string>
     <string name="condition_explanation_window_title">Échéance ou période de calcul</string>
     <string name="condition_explanation_window_hourly_note">Les codes de ciel et de brouillard décrivent H. Les codes de précipitations, leur cumul et leur probabilité à H+1 décrivent le créneau H–H+1.</string>
     <string name="condition_explanation_window_hourly_precip_note">La condition utilise les précipitations cumulées sur l’heure précédente (H−1 → H), avec la température à l’échéance si disponible.</string>
@@ -1382,9 +1382,9 @@
     <string name="condition_hierarchical_sky_agreement">Accord sur la catégorie du ciel ou une catégorie voisine : %1$d %%</string>
     <string name="condition_amount_mixed">Les modèles divergent sur la catégorie de cumul ; les données ne sont pas nécessairement manquantes.</string>
     <string name="condition_wet_zero_central">Scénario humide possible malgré un cumul central nul. Le cumul central ne représente pas tous les scénarios.</string>
-    <string name="weather_liquid_uncertain">Précipitations liquides — type incertain</string>
-    <string name="weather_frozen_uncertain">Précipitations neigeuses — type incertain</string>
-    <string name="weather_precip_type_uncertain">Précipitations — type incertain</string>
+    <string name="weather_liquid_uncertain">Pluie</string>
+    <string name="weather_frozen_uncertain">Neige</string>
+    <string name="weather_precip_type_uncertain">Précipitations</string>
     <string name="condition_reason_precip_type_disagreement">Les modèles corroborent les précipitations mais divergent sur leur type.</string>
     <string name="condition_episode_summary">Épisode corroboré : %1$s · %2$s</string>
     <string name="condition_variable_sky">Ciel variable (scénarios divergents)</string>
@@ -1398,4 +1398,18 @@
     <string name="solar_slot_sunrise">Créneau du lever du soleil</string>
     <string name="solar_slot_sunset">Créneau du coucher du soleil</string>
     <string name="solar_slot_both">Créneau du lever et coucher du soleil</string>
+    <string name="condition_forecast_unavailable">Prévision indisponible</string>
+    <string name="condition_wet_agreement_short">Fort accord sur les précipitations</string>
+    <string name="condition_dry_agreement_short">Fort accord sur le temps sec</string>
+    <string name="condition_parent_agreement">Accord sur la catégorie générale : %1$d%%</string>
+    <string name="condition_exact_not_applicable">Catégorie générale : pas de code météo exact correspondant.</string>
+    <string name="divergence_temp_max">Maximales très divergentes</string>
+    <string name="divergence_temp_min">Minimales très divergentes</string>
+    <string name="divergence_precip_occurrence">Désaccord sur les précipitations</string>
+    <string name="divergence_precip_amount">Cumuls très divergents</string>
+    <string name="divergence_wind">Vent très divergent</string>
+    <string name="divergence_gusts">Rafales très divergentes</string>
+    <string name="divergence_precip_type">Désaccord sur le type de précipitations</string>
+    <string name="divergence_more">%1$s (+%2$d)</string>
+    <string name="condition_partial_data_short">Données partielles</string>
 </resources>

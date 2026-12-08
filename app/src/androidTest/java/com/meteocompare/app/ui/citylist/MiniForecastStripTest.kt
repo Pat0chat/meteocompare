@@ -104,7 +104,7 @@ class MiniForecastStripTest {
         composeRule.onNodeWithTag("${TAG_MINI_FORECAST_CONDITION_PREFIX}2")
             .assertIsDisplayed()
             .assertContentDescriptionContains(
-                context.getString(R.string.condition_status_unavailable), substring = true
+                context.getString(R.string.condition_forecast_unavailable), substring = true
             )
         composeRule.onNodeWithTag("${TAG_MINI_FORECAST_TEMPERATURE_PREFIX}0")
             .assertIsDisplayed()
@@ -134,7 +134,7 @@ class MiniForecastStripTest {
         composeRule.onNodeWithTag("${TAG_MINI_FORECAST_CONDITION_PREFIX}3")
             .assertIsDisplayed()
             .assertContentDescriptionContains(
-                context.getString(R.string.condition_status_unavailable), substring = true
+                context.getString(R.string.condition_forecast_unavailable), substring = true
             )
     }
 

@@ -110,8 +110,8 @@ internal object WidgetWeatherIconRenderer {
         // the Compose explanation dialog, but must not silently erase the status.
         val status = decision?.status
         val alternatives = com.meteocompare.app.domain.util.visibleConditionAlternatives(decision)
-        val alternativesTreatment = com.meteocompare.app.domain.util.conditionVisualTreatment(condition, decision) ==
-            com.meteocompare.app.domain.util.ConditionVisualTreatment.ALTERNATIVES
+        val treatment = com.meteocompare.app.domain.util.conditionVisualTreatment(condition, decision)
+        val alternativesTreatment = treatment == com.meteocompare.app.domain.util.ConditionVisualTreatment.ALTERNATIVES
         if (alternativesTreatment && alternatives.size >= 2) {
             canvas.drawColor(android.graphics.Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR)
             val iconSize = (sizePx * 0.56f).toInt().coerceAtLeast(1)
@@ -121,7 +121,7 @@ internal object WidgetWeatherIconRenderer {
             }
         }
         val marker = if (alternativesTreatment) "≠" else when (status) {
-            ConditionStatus.ESTIMATED -> "≈"
+            ConditionStatus.ESTIMATED -> if (treatment == com.meteocompare.app.domain.util.ConditionVisualTreatment.NORMAL) null else "≈"
             ConditionStatus.AMBIGUOUS -> "≠"
             ConditionStatus.INCOMPLETE -> "◔"
             ConditionStatus.UNAVAILABLE -> "—"

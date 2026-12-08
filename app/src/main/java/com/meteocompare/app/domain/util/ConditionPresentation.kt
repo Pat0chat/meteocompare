@@ -15,13 +15,30 @@ internal fun conditionVisualTreatment(
     decision: ConditionDecision?
 ): ConditionVisualTreatment = when (decision?.status) {
     ConditionStatus.RELIABLE -> if (condition == null) ConditionVisualTreatment.NO_DATA else ConditionVisualTreatment.NORMAL
-    ConditionStatus.ESTIMATED -> if (condition == null) ConditionVisualTreatment.NO_DATA else if (ConditionReason.SKY_INTERPOLATION in decision.reasons ||
-        (condition == WeatherCondition.PRECIPITATION_TYPE_UNCERTAIN && decision.alternatives.size >= 2)) ConditionVisualTreatment.ALTERNATIVES else ConditionVisualTreatment.ESTIMATE_MARKER
+    ConditionStatus.ESTIMATED -> when {
+        condition == null -> ConditionVisualTreatment.NO_DATA
+        ConditionReason.SKY_INTERPOLATION in decision.reasons ||
+            (condition == WeatherCondition.PRECIPITATION_TYPE_UNCERTAIN && decision.alternatives.size >= 2) ->
+            ConditionVisualTreatment.ALTERNATIVES
+        condition.isGenericPrecipitation && hasCorroboratedScenario(decision) -> ConditionVisualTreatment.NORMAL
+        else -> ConditionVisualTreatment.ESTIMATE_MARKER
+    }
     ConditionStatus.INCOMPLETE -> ConditionVisualTreatment.PARTIAL_MARKER
     ConditionStatus.AMBIGUOUS -> ConditionVisualTreatment.ALTERNATIVES
     ConditionStatus.UNAVAILABLE -> ConditionVisualTreatment.NO_DATA
     null -> if (condition == null) ConditionVisualTreatment.NO_DATA else ConditionVisualTreatment.NORMAL
 }
+
+/** Broad scenario evidence is deliberately distinct from exact-condition status. */
+internal fun hasCorroboratedOccurrence(decision: ConditionDecision?): Boolean =
+    decision != null && decision.coverage >= 0.75 &&
+        decision.status != ConditionStatus.INCOMPLETE && decision.status != ConditionStatus.UNAVAILABLE &&
+        decision.agreementDetails?.occurrenceCorroborated == true &&
+        (decision.precipitationEvidence == PrecipitationEvidence.WET || decision.precipitationEvidence == PrecipitationEvidence.DRY)
+
+internal fun hasCorroboratedScenario(decision: ConditionDecision?): Boolean =
+    hasCorroboratedOccurrence(decision) && decision?.status != ConditionStatus.AMBIGUOUS &&
+        (decision?.agreementDetails?.parentConditionAgreement ?: 0.0) >= 0.75
 
 /** Use distinct, genuine alternatives; never repeat the same icon twice. */
 internal fun visibleConditionAlternatives(decision: ConditionDecision?): List<WeatherCondition> {

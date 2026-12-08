@@ -48,10 +48,10 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.meteocompare.app.R
 import com.meteocompare.app.core.locale.applyPersistedLocale
+import com.meteocompare.app.core.locale.forecastConditionLabelRes
 import com.meteocompare.app.core.locale.weatherConditionLabelRes
 import com.meteocompare.app.domain.model.WeatherCondition
 import com.meteocompare.app.domain.util.ConditionDecision
-import com.meteocompare.app.ui.components.statusLabelRes
 import com.meteocompare.app.ui.citydetail.ForecastInsightLevel
 
 /**
@@ -344,7 +344,7 @@ private fun InsightWidgetLayout(
             Spacer(GlanceModifier.width(8.dp))
             Column(modifier = GlanceModifier.defaultWeight()) {
                 Text(
-                    text = context.getString(weatherConditionLabelRes(data.currentCondition)),
+                    text = context.getString(forecastConditionLabelRes(data.currentCondition, data.currentConditionDecision)),
                     style = TextStyle(
                         color = colors.muted,
                         fontSize = (if (compact) 10.sp else 12.sp).widgetScaled(),
@@ -596,9 +596,8 @@ private fun ValueWeatherGlyph(condition: WeatherCondition?, sizeDp: Int, isNight
     }
     Image(
         provider = ImageProvider(bitmap),
-        contentDescription = (if (decision?.reasons?.contains(com.meteocompare.app.domain.util.ConditionReason.SKY_INTERPOLATION) == true)
-            context.getString(R.string.condition_variable_sky) else context.getString(weatherConditionLabelRes(condition))) +
-            (decision?.status?.let { " · " + context.getString(statusLabelRes(it)) } ?: "") +
+        contentDescription = context.getString(forecastConditionLabelRes(condition, decision)) +
+            (com.meteocompare.app.core.locale.conditionScenarioSummaryRes(decision)?.let { " · " + context.getString(it) } ?: "") +
             (decision?.significantEpisodes?.map { it.condition }?.distinct()?.joinToString("") {
                 " · " + context.getString(R.string.condition_episode_icon, context.getString(weatherConditionLabelRes(it)))
             } ?: ""),

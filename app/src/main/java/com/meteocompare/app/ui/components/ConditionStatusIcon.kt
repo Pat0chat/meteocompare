@@ -27,13 +27,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.meteocompare.app.R
+import com.meteocompare.app.core.locale.forecastConditionLabelRes
 import com.meteocompare.app.core.locale.weatherConditionLabelRes
 import com.meteocompare.app.domain.model.WeatherCondition
 import com.meteocompare.app.domain.util.ConditionDecision
 import com.meteocompare.app.domain.util.ConditionOrigin
 import com.meteocompare.app.domain.util.ConditionReason
 import com.meteocompare.app.domain.util.ConditionStatus
-import com.meteocompare.app.domain.util.PrecipitationEvidence
 import com.meteocompare.app.domain.util.ConditionVisualTreatment
 import com.meteocompare.app.domain.util.conditionVisualTreatment
 import com.meteocompare.app.domain.util.visibleConditionAlternatives
@@ -51,11 +51,8 @@ internal fun ConditionStatusIcon(
 ) {
     val treatment = conditionVisualTreatment(condition, decision)
     val alternatives = visibleConditionAlternatives(decision)
-    val label = decision?.status?.let { stringResource(statusLabelRes(it)) }
-        ?: if (condition == null) stringResource(R.string.condition_status_unavailable)
-           else stringResource(R.string.condition_status_not_specified)
-    val conditionText = if (decision?.reasons?.contains(ConditionReason.SKY_INTERPOLATION) == true) stringResource(R.string.condition_variable_sky) else condition?.let { stringResource(weatherConditionLabelRes(it)) }
-        ?: if (decision?.precipitationEvidence == PrecipitationEvidence.WET) stringResource(R.string.condition_wet_unknown_type) else null
+    val label = com.meteocompare.app.core.locale.conditionScenarioSummaryRes(decision)?.let { stringResource(it) }
+    val conditionText = stringResource(forecastConditionLabelRes(condition, decision))
     val alternativeText = if (treatment == ConditionVisualTreatment.ALTERNATIVES && alternatives.isNotEmpty()) {
         val first = stringResource(weatherConditionLabelRes(alternatives[0]))
         val second = if (alternatives.size >= 2) stringResource(weatherConditionLabelRes(alternatives[1]))
@@ -69,7 +66,7 @@ internal fun ConditionStatusIcon(
         else -> null
     }
     val transitionText = transition?.second?.let { stringResource(it) }
-    val talkback = listOfNotNull(conditionText ?: alternativeText, label, transitionText).joinToString(" · ")
+    val talkback = listOfNotNull(conditionText, alternativeText, label, transitionText).joinToString(" · ")
     var showDetails by remember(condition, decision) { mutableStateOf(false) }
 
     Box(

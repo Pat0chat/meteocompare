@@ -3,6 +3,12 @@ package com.meteocompare.app.core.locale
 import androidx.annotation.StringRes
 import com.meteocompare.app.R
 import com.meteocompare.app.domain.model.WeatherCondition
+import com.meteocompare.app.domain.util.ConditionDecision
+import com.meteocompare.app.domain.util.ConditionReason
+import com.meteocompare.app.domain.util.ConditionStatus
+import com.meteocompare.app.domain.util.PrecipitationEvidence
+import com.meteocompare.app.domain.util.hasCorroboratedOccurrence
+import com.meteocompare.app.domain.model.DivergentForecastDimension
 
 /**
  * Source unique du libellé localisé associé à une condition météo.
@@ -32,3 +38,35 @@ internal fun weatherConditionLabelRes(condition: WeatherCondition?): Int = when 
     WeatherCondition.UNKNOWN,
     null -> R.string.weather_unknown
 }
+
+/** Main label shared by all surfaces, including missing and ambiguous forecasts. */
+@StringRes
+internal fun forecastConditionLabelRes(condition: WeatherCondition?, decision: ConditionDecision?): Int = when {
+    decision?.status == ConditionStatus.UNAVAILABLE -> R.string.condition_forecast_unavailable
+    decision?.reasons?.contains(ConditionReason.SKY_INTERPOLATION) == true -> R.string.condition_variable_sky
+    condition != null && condition != WeatherCondition.UNKNOWN -> weatherConditionLabelRes(condition)
+    decision?.precipitationEvidence == PrecipitationEvidence.WET -> R.string.weather_precip_type_uncertain
+    decision?.status == ConditionStatus.AMBIGUOUS -> R.string.condition_explanation_no_condition
+    else -> R.string.condition_forecast_unavailable
+}
+
+/** Describes the corroborated occurrence, never the accuracy of the exact subtype. */
+@StringRes
+internal fun conditionScenarioSummaryRes(decision: ConditionDecision?): Int? = when {
+    decision?.status == ConditionStatus.INCOMPLETE -> R.string.condition_partial_data_short
+    hasCorroboratedOccurrence(decision) && decision?.precipitationEvidence == PrecipitationEvidence.WET -> R.string.condition_wet_agreement_short
+    hasCorroboratedOccurrence(decision) && decision?.precipitationEvidence == PrecipitationEvidence.DRY -> R.string.condition_dry_agreement_short
+    else -> null
+}
+
+@StringRes
+internal fun divergenceLabelRes(dimension: DivergentForecastDimension): Int =
+    when (dimension) {
+        DivergentForecastDimension.TEMP_MAX -> R.string.divergence_temp_max
+        DivergentForecastDimension.TEMP_MIN -> R.string.divergence_temp_min
+        DivergentForecastDimension.PRECIPITATION_OCCURRENCE -> R.string.divergence_precip_occurrence
+        DivergentForecastDimension.PRECIPITATION_AMOUNT -> R.string.divergence_precip_amount
+        DivergentForecastDimension.WIND -> R.string.divergence_wind
+        DivergentForecastDimension.GUSTS -> R.string.divergence_gusts
+        DivergentForecastDimension.PRECIPITATION_TYPE -> R.string.divergence_precip_type
+    }
