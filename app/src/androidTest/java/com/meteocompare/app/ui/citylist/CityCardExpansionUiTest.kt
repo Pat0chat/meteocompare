@@ -7,6 +7,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -146,7 +149,20 @@ class CityCardExpansionUiTest {
         composeRule.onNodeWithText("19°", useUnmergedTree = true).assertExists()
         // The future temperature is the same ~H+3 trend as on the full card.
         composeRule.onNodeWithText("↓ 16°", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithText("76%", useUnmergedTree = true).assertExists()
+        // The Home displays the comprehensive score, including amount convergence.
+        // The legacy score remains 76 (60 + 100 + 70) / 3; the new score is
+        // 82 (60 + 100 + 100 + 70) / 4. Missing components are excluded.
+        assertEquals(76, score.overallPercent)
+        assertEquals(82, score.comprehensiveConvergencePercent)
+        val inAgreementBadge = hasAnyAncestor(
+            hasTestTag("$TAG_CITY_CARD_COMPACT_AGREEMENT${TestFixtures.paris.id}")
+        )
+        composeRule.onNode(
+            hasText("82%") and inAgreementBadge, useUnmergedTree = true
+        ).assertExists()
+        composeRule.onNode(
+            hasText("76%") and inAgreementBadge, useUnmergedTree = true
+        ).assertDoesNotExist()
         composeRule.onNodeWithText("10–14 km/h", useUnmergedTree = true).assertExists()
         composeRule.onNodeWithText("67%", useUnmergedTree = true).assertExists()
 
