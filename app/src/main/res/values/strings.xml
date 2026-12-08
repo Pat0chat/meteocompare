@@ -917,8 +917,8 @@
     <string name="help_sunshine_clouds_title">Nébulosité en dernier recours</string>
     <string name="help_sunshine_clouds_body">Les nuages bas, moyens, hauts et totaux fournissent une estimation optique prudente. Une nébulosité manquante ne vaut pas zéro.</string>
     <string name="help_sunshine_note">Les heures sont alignées sur leurs intervalles réels. Une estimation journalière exige des données pour toutes les heures de jour et une majorité de familles de modèles. Le rayonnement et les nuages donnent seulement des approximations, même sous un ciel couvert. Ce n’est pas une mesure au sol.</string>
-    <string name="help_section_6_title">Comprendre les statuts des icônes</string>
-    <string name="help_section_6_body">Un petit symbole à côté de la condition explique d’où vient le résultat et ce qui manque éventuellement. Appuyez sur une icône météo dans l’application pour consulter son détail. Une icône normale ne constitue jamais une garantie.</string>
+    <string name="help_section_6_title">Comprendre les prévisions</string>
+    <string name="help_section_6_body">Les icônes ordinaires ne portent plus de marqueur d’estimation. Un symbole peut signaler un désaccord important ou des données partielles. Un second pictogramme indique un événement complémentaire. Appuyez sur une icône pour lire une explication simple.</string>
     <string name="help_engines_compute_variables">Ces moteurs calculent ensuite les variables</string>
     <plurals name="home_scenario_hidden_variants">
         <item quantity="one">+ %1$d autre variante non affichée · %2$d/%3$d modèles</item>
@@ -1220,26 +1220,7 @@
 
 
     <string name="condition_explanation_close">Fermer</string>
-    <string name="condition_origin_wmo">Code WMO horaire natif</string>
-    <string name="condition_origin_variables">Variables du même modèle</string>
-    <string name="condition_origin_hourly">Dominante des heures disponibles</string>
-    <string name="condition_origin_daily_max">Code WMO quotidien (phénomène le plus sévère)</string>
-    <string name="condition_origin_consensus">Consensus de modèles</string>
-    <string name="condition_origin_none">Aucune source exploitable</string>
-    <string name="condition_reason_missing">Données météo manquantes</string>
-    <string name="condition_reason_invalid">Valeur ou code météorologique invalide</string>
-    <string name="condition_reason_clouds">Certaines couches nuageuses manquent</string>
-    <string name="condition_reason_precip">Cumul de précipitations de l’heure précédente</string>
-    <string name="condition_reason_precip_upcoming">Cumul de précipitations sur le créneau affiché</string>
-    <string name="condition_reason_phase">Phase pluie/neige indéterminée</string>
-    <string name="condition_reason_partial">Période partiellement observée par les modèles</string>
-    <string name="condition_reason_majority">Majorité garantie malgré les heures manquantes</string>
-    <string name="condition_reason_representative">Échantillons temporels suffisamment représentatifs</string>
-    <string name="condition_reason_no_dominant">Aucune condition dominante prouvée</string>
-    <string name="condition_reason_sun">Horaires de lever/coucher manquants</string>
-    <string name="condition_reason_disagreement">Désaccord entre modèles</string>
-    <string name="condition_reason_daily_max">Le code quotidien ne représente pas nécessairement la dominante</string>
-    <string name="condition_legend_not_probability">Ces statuts décrivent la provenance et la couverture des données, pas une probabilité chiffrée de fiabilité. Appuyez sur une icône pour afficher ses sources et limites.</string>
+    <string name="condition_legend_not_probability">Les statuts techniques décrivent le consensus et les données disponibles, pas une probabilité de justesse. Les diagnostics détaillés restent disponibles dans l’export JSON.</string>
 
     <!-- Themed condition explanation and contextual legend (V5). -->
     <string name="condition_detail_title">Détails de la prévision</string>
@@ -1350,10 +1331,6 @@
     <string name="home_scenario_unknown">Inconnu</string>
     <string name="home_scenario_hourly_ranges">Plages horaires</string>
     <string name="home_scenario_hourly_guide">Trait : min–max · point : médiane. — : manquant. Ratio : modèles disponibles. Pluie et rafales : intervalle ; température et nuages : début.</string>
-    <string name="condition_reason_wmo_precip_disagreement">Le code météo instantané et les précipitations du créneau peuvent diverger ou évoluer. La condition reste incertaine.</string>
-    <string name="condition_reason_possible_precip">Une faible quantité ou probabilité de précipitations ne permet pas de confirmer la pluie comme condition dominante.</string>
-    <string name="condition_reason_possible_fog">Brouillard possible (visibilité indisponible)</string>
-
     <string name="home_scenario_precipitation_uncertain">Précipitations possibles ou de nature incertaine</string>
     <string name="sunshine_evidence_range">Plage issue des données et des hypothèses : %1$d–%2$d min. Familles représentées : %3$d %%. Ce n’est pas un intervalle de confiance.</string>
 
@@ -1366,13 +1343,8 @@
 
     <string name="condition_weak_amount_wet_signal">Précipitations possibles, cumuls mesurables non majoritaires.</string>
     <string name="sunshine_family_dispersion">Dispersion des estimations centrales : %1$d–%2$d min (%3$d familles complètes).</string>
-    <string name="condition_reason_sky_interpolation">Catégorie intermédiaire estimée entre les catégories prévues, sans vote exact.</string>
-
     <string name="condition_wet_zero_central">Scénario humide possible malgré un cumul central nul. Le cumul central ne représente pas tous les scénarios.</string>
-    <string name="weather_liquid_uncertain">Pluie</string>
-    <string name="weather_frozen_uncertain">Neige</string>
     <string name="weather_precip_type_uncertain">Précipitations</string>
-    <string name="condition_reason_precip_type_disagreement">Les modèles corroborent les précipitations mais divergent sur leur type.</string>
     <string name="condition_episode_summary">Épisodes prévus</string>
     <string name="condition_variable_sky">Ciel variable (scénarios divergents)</string>
     <string name="convergence_occurrence_dimension">Occurrence des précipitations : %1$d %%</string>
@@ -1395,7 +1367,6 @@
     <string name="divergence_wind">Vent très divergent</string>
     <string name="divergence_gusts">Rafales très divergentes</string>
     <string name="divergence_precip_type">Désaccord sur le type de précipitations</string>
-    <string name="divergence_more">%1$s (+%2$d)</string>
     <string name="condition_partial_data_short">Données partielles</string>
     <string name="public_rain_likely">Pluie probable</string>
     <string name="public_precip_likely">Précipitations probables</string>
@@ -1404,7 +1375,7 @@
     <string name="public_variable_precip">Temps variable avec précipitations</string>
     <string name="public_trace_possible">Quelques gouttes possibles</string>
     <string name="public_trace_explanation">Le ciel reste la condition principale. De très faibles précipitations sont possibles.</string>
-    <string name="public_wet_disagreement_explanation">Les modèles divergent sur la présence de précipitations. Le risque indiqué aide à distinguer les scénarios.</string>
+    <string name="public_wet_disagreement_explanation">Le ciel reste la condition principale. Les données indiquent aussi un risque de précipitations.</string>
     <string name="public_variable_explanation">La journée peut alterner temps sec et épisodes de précipitations.</string>
     <string name="public_type_explanation">Les modèles prévoient des précipitations, mais divergent sur leur type précis.</string>
     <string name="public_ambiguous_explanation">Plusieurs évolutions du temps restent possibles.</string>
@@ -1417,4 +1388,38 @@
     <string name="public_scenario_clear_between_rain">Ciel dégagé entre les épisodes</string>
     <string name="public_variable_rain">Temps variable avec pluie</string>
     <string name="condition_secondary_possible">Également possible : %1$s</string>
+
+    <!-- Public condition calculation explanation -->
+    <string name="condition_calculation_title">Comment cette condition est choisie</string>
+    <string name="condition_calculation_source_title">Données utilisées</string>
+    <string name="condition_calculation_consensus">Les familles de modèles sont équilibrées. On distingue d’abord temps sec et humide, puis on affine le ciel ou le type de précipitations.</string>
+    <string name="condition_calculation_period_consensus">Les conditions horaires sont regroupées sur la période, puis comparées entre familles de modèles en tenant compte de la durée couverte.</string>
+    <string name="condition_calculation_native">La condition météo fournie par le modèle pour cette heure est confrontée aux variables disponibles, dont les précipitations.</string>
+    <string name="condition_calculation_variables">La condition est déduite des variables disponibles du même modèle, comme les nuages, les précipitations et la température.</string>
+    <string name="condition_calculation_hourly">Les conditions des heures disponibles sont regroupées pour identifier le temps dominant sur la période.</string>
+    <string name="condition_calculation_daily_maximum">Faute de condition horaire dominante, le phénomène maximal prévu par le modèle pour la journée sert de repère. Il ne décrit pas nécessairement toute la journée.</string>
+
+    <string name="condition_calculation_votes_title">Répartition des prévisions</string>
+    <string name="condition_calculation_dry">Sans précipitations</string>
+    <string name="condition_calculation_wet">Avec précipitations</string>
+    <string name="condition_calculation_unresolved">Non tranché ou manquant</string>
+    <string name="condition_calculation_votes_note">Soutien des familles avant ajustements du moteur, traces incluses. Ce partage ne mesure pas le risque de précipitations.</string>
+    <string name="condition_calculation_reason_title">Pourquoi ce choix ?</string>
+    <string name="condition_calculation_probable_reason">Les votes ne tranchent pas entre sec et humide. Le risque élevé et le cumul mesurable prévu font privilégier le scénario de précipitations.</string>
+    <string name="condition_calculation_sky_votes">Votes sur le ciel</string>
+    <string name="condition_calculation_sky_majority">Une majorité des votes sur le ciel soutient la condition retenue.</string>
+    <string name="condition_calculation_sky_departure">Aucune catégorie ne réunit une majorité. La nébulosité prévue départage les catégories soutenues.</string>
+    <string name="condition_calculation_sky_interpolation">Aucune catégorie ne réunit une majorité. La nébulosité prévue indique un état intermédiaire entre les catégories soutenues.</string>
+    <string name="condition_calculation_sky_mode">Le choix suit la catégorie la mieux soutenue par les votes sur le ciel.</string>
+    <string name="condition_calculation_sky_independent">Les indications sur le ciel apportent un repère, sans constituer un second choix de condition.</string>
+    <string name="condition_calculation_cloud_value">Nébulosité prévue : %1$s</string>
+    <string name="condition_calculation_sky_note">Parts des votes sur le ciel disponibles, après pondération. Ce partage ne mesure pas la probabilité de justesse.</string>
+    <string name="condition_calculation_zero">Aucun cumul</string>
+    <string name="condition_calculation_trace">Traces de précipitations</string>
+    <string name="condition_calculation_measurable">Précipitations mesurables</string>
+    <string name="condition_calculation_amount_note">Parts des familles selon les quantités prévues, non le risque de précipitations. Les traces correspondent à un cumul positif inférieur ou égal à 0,1 mm par heure.</string>
+    <string name="public_snow_possible">Neige possible</string>
+    <string name="public_freezing_possible">Pluie verglaçante possible</string>
+    <string name="public_thunder_possible">Orage possible</string>
+    <string name="public_variable_sky_explanation">Les indications sur le ciel diffèrent. Aucune condition unique ne résume toute la période.</string>
 </resources>

@@ -93,7 +93,7 @@ class ForecastDiagnosticExportTest {
         val forecast = forecast()
         val loaded = loaded(forecast)
         val document = export(loaded)
-        assertEquals(JsonPrimitive(6), document["schemaVersion"])
+        assertEquals(JsonPrimitive(7), document["schemaVersion"])
         assertEquals(JsonPrimitive(now.toString()), document["calculatedAt"])
         assertEquals(JsonPrimitive("CALIBRATION"), document["selectedEngine"])
         val home = document.getValue("homeDisplayed").jsonObject
@@ -126,6 +126,9 @@ class ForecastDiagnosticExportTest {
                         val exported = row.getValue("conditionDiagnostic").jsonObject
                         assertEquals(JsonPrimitive(diagnostic.status.name), exported["status"])
                         assertEquals(JsonPrimitive(diagnostic.coverage), exported["coverage"])
+                        assertEquals(JsonObject(diagnostic.skyVoteShares.mapKeys { it.key.name }.mapValues { JsonPrimitive(it.value) }), exported["skyVoteShares"])
+                        assertEquals(diagnostic.skySelectionReason?.let { JsonPrimitive(it.name) } ?: JsonNull, exported["skySelectionReason"])
+                        assertEquals(JsonArray(diagnostic.periodSkyConditions.map { JsonPrimitive(it.name) }), exported["periodSkyConditions"])
                         assertEquals(diagnostic.reasons.map { JsonPrimitive(it.name) }.toSet(),
                             exported.getValue("reasons").jsonArray.toSet())
                     }

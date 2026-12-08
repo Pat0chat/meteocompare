@@ -43,7 +43,7 @@ enum class WeatherCondition {
         get() = this == LIQUID_PRECIPITATION_UNCERTAIN || this == FROZEN_PRECIPITATION_UNCERTAIN ||
             this == PRECIPITATION_TYPE_UNCERTAIN
 
-    /** Vrai pour les quatre états qui décrivent uniquement la nébulosité du ciel. */
+    /** Vrai pour les cinq états qui décrivent uniquement la nébulosité du ciel. */
     val isSky: Boolean
         get() = when (this) {
             CLEAR, MAINLY_CLEAR, PARTLY_CLOUDY, VEILED, OVERCAST -> true
@@ -93,14 +93,6 @@ enum class WeatherCondition {
             95, 96, 99 -> THUNDERSTORM
             else -> UNKNOWN
         }
-
-        /** A measurable warm precipitation amount can support generic rain only.
-         * Neither amount nor 2m temperature identifies drizzle, showers or the
-         * phase near freezing. Missing/invalid values do not produce a category.
-         */
-        fun inferFromPrecipAndTemp(precipMm: Double?, tempMinC: Double?): WeatherCondition? =
-            if (precipMm != null && precipMm.isFinite() && precipMm > PrecipitationThresholds.HOURLY_OCCURRENCE_MM &&
-                precipMm <= 1000.0 && tempMinC != null && tempMinC.isFinite() && tempMinC > 2.0) RAIN else null
 
         /**
          * Dérive une famille de ciel non pluvieux depuis une couverture

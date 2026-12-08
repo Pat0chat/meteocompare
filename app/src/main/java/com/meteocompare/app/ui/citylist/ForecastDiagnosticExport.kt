@@ -144,7 +144,7 @@ internal object ForecastDiagnosticExport {
         val hourStart = now.atZone(zone).withMinute(0).withSecond(0).withNano(0).toInstant()
         val hours = instants.filter { it >= hourStart && it < hourStart.plusSeconds(ForecastDisplayHorizon.GRAPHIC_HOURS * 3600L) }
         return obj(
-            "schemaVersion" to 6,
+            "schemaVersion" to 7,
             "appVersion" to appVersion,
             "exportedAt" to exportedAt,
             "calculatedAt" to now,
@@ -172,7 +172,8 @@ internal object ForecastDiagnosticExport {
                 "convergenceDimensions" to "Legacy overallPercent retained; comprehensiveConvergencePercent averages available temperature extrema, occurrence, amount, wind, gust and native daily wet maximum type scores. None are accuracy probabilities.",
                 "solarSlotPhase" to "Full upcoming interval: DAY, NIGHT, SUNRISE_TRANSITION, SUNSET_TRANSITION, BOTH_TRANSITIONS or UNKNOWN; isNight still refers to its start.",
                 "currentSlot" to "Home, widgets and timeline use the city-local hour containing the calculation instant; no rounding forward.",
-                "publicCondition" to "Public interpretation of the same interval; technical condition, status and votes are unchanged. Trace-only liquid evidence can be secondary to sky; likely precipitation requires unrounded probability >= 0.60 and positive measurable central amount; possible precipitation uses independent sky. Thresholds are descriptive and not calibrated.",
+                "publicCondition" to "Public interpretation of the same interval; technical condition, status and votes are unchanged. Trace-only liquid evidence can be secondary to sky; likely precipitation requires unrounded probability >= 0.60 and positive measurable central amount; possible precipitation uses sufficiently covered independent sky, including zero central amounts at low risk. Selected snow, freezing rain and thunderstorm remain possible when central amount is zero. Daily wet drizzle may use its liquid parent; dry ambiguous periods can use day/night sky context. Thresholds are descriptive and not calibrated.",
+                "skyVoteShares" to "Conditional effective sky-selection shares; independent cloud votes are labelled INDEPENDENT_EVIDENCE when there is no selected technical sky. Not a precipitation probability.",
                 "horizon" to "Last usable physical row, not padded timestamps, sunrise or probability-only rows; trailing outages cannot be distinguished from actual run end."
             ),
             "homeDisplayed" to loaded,
@@ -376,29 +377,35 @@ internal object ForecastDiagnosticExport {
             "maximum" to value.maximum,
             "isDivergent" to value.isDivergent
         )
-        is ConditionDecision -> obj(
-            "condition" to value.condition,
-            "status" to value.status,
-            "origin" to value.origin,
-            "coverage" to value.coverage,
-            "agreement" to value.agreement,
-            "alternatives" to value.alternatives,
-            "reasons" to value.reasons,
-            "notablePhenomenon" to value.notablePhenomenon,
-            "timeWindow" to value.timeWindow,
-            "precipitationEvidence" to value.precipitationEvidence,
-            "amountEvidence" to value.amountEvidence,
-            "agreementDetails" to value.agreementDetails,
-            "votes" to value.votes,
-            "skyCondition" to value.skyCondition,
-            "centralPrecipitationMm" to value.centralPrecipitationMm,
-            "precipitationProbabilityRaw" to value.precipitationProbabilityRaw,
-            "centralCloudPercent" to value.centralCloudPercent,
-            "publicCondition" to com.meteocompare.app.domain.util.publicForecastCondition(value.condition, value).condition,
-            "publicQualifier" to com.meteocompare.app.domain.util.publicForecastCondition(value.condition, value).qualifier,
-            "publicSecondaryCondition" to com.meteocompare.app.domain.util.publicForecastCondition(value.condition, value).secondaryCondition,
-            "significantEpisodes" to value.significantEpisodes
-        )
+        is ConditionDecision -> {
+            val public = com.meteocompare.app.domain.util.publicForecastCondition(value.condition, value)
+            obj(
+                "condition" to value.condition,
+                "status" to value.status,
+                "origin" to value.origin,
+                "coverage" to value.coverage,
+                "agreement" to value.agreement,
+                "alternatives" to value.alternatives,
+                "reasons" to value.reasons,
+                "notablePhenomenon" to value.notablePhenomenon,
+                "timeWindow" to value.timeWindow,
+                "precipitationEvidence" to value.precipitationEvidence,
+                "amountEvidence" to value.amountEvidence,
+                "agreementDetails" to value.agreementDetails,
+                "votes" to value.votes,
+                "skyCondition" to value.skyCondition,
+                "skyVoteShares" to value.skyVoteShares,
+                "skySelectionReason" to value.skySelectionReason,
+                "periodSkyConditions" to value.periodSkyConditions,
+                "centralPrecipitationMm" to value.centralPrecipitationMm,
+                "precipitationProbabilityRaw" to value.precipitationProbabilityRaw,
+                "centralCloudPercent" to value.centralCloudPercent,
+                "publicCondition" to public.condition,
+                "publicQualifier" to public.qualifier,
+                "publicSecondaryCondition" to public.secondaryCondition,
+                "significantEpisodes" to value.significantEpisodes
+            )
+        }
         is com.meteocompare.app.domain.util.SignificantPrecipitationEpisode -> obj(
             "condition" to value.condition, "start" to value.start, "endExclusive" to value.endExclusive,
             "minimumFamilySupport" to value.minimumFamilySupport, "minimumSupportingFamilies" to value.minimumSupportingFamilies,

@@ -3,7 +3,6 @@ package com.meteocompare.app.domain.usecase
 import com.meteocompare.app.domain.model.*
 import com.meteocompare.app.domain.util.*
 import com.meteocompare.app.ui.citydetail.DisplayMode
-import com.meteocompare.app.ui.citydetail.SimplifiedTimelinePoint
 import com.meteocompare.app.ui.citydetail.buildSimplifiedTimeline
 import java.time.Instant
 import java.time.LocalDate
@@ -36,96 +35,36 @@ class GlobalForecastReplayTest {
         Spec("montreal_2026_12_08_v5", "Montreal", "Canada", 45.50884, -73.58781, "America/Toronto", "2026-12-08T14:27:45.772024Z", "2026-12-08T14:27:45.443Z"),
         Spec("paris_2026_12_08_v5", "Paris", "France", 48.85341, 2.3488, "Europe/Paris", "2026-12-08T14:28:02.328954Z", "2026-12-08T14:28:02.041Z")
     )
+    private val v6Specs = listOf(
+        Spec("kuala_lumpur_2026_12_08_v6", "Kuala Lumpur", "Malaysia", 3.1412, 101.68653, "Asia/Kuala_Lumpur", "2026-12-08T15:51:55.350006Z", "2026-12-08T15:06:35.907Z"),
+        Spec("marseille_2026_12_08_v6", "Marseille", "France", 43.29695, 5.38107, "Europe/Paris", "2026-12-08T15:51:55.419427Z", "2026-12-08T15:06:36.740Z"),
+        Spec("miami_2026_12_08_v6", "Miami", "United States", 25.77427, -80.19366, "America/New_York", "2026-12-08T15:51:55.271905Z", "2026-12-08T15:06:35.907Z"),
+        Spec("montreal_2026_12_08_v6", "Montreal", "Canada", 45.50884, -73.58781, "America/Toronto", "2026-12-08T15:51:55.601087Z", "2026-12-08T15:06:35.907Z"),
+        Spec("paris_2026_12_08_v6", "Paris", "France", 48.85341, 2.3488, "Europe/Paris", "2026-12-08T15:51:55.557985Z", "2026-12-08T15:06:36.736Z")
+    )
     private var spec = specs.first()
     private val fixture get() = spec.fixture
     private val now get() = Instant.parse(spec.now)
     private val zone get() = ZoneId.of(spec.zoneId)
-    private fun rows(file: String): List<Map<String, String>> {
-        val lines = checkNotNull(javaClass.getResourceAsStream("/weather_regression/real/$fixture/$file.tsv"))
-            .bufferedReader(Charsets.UTF_8).use { it.readLines() }
-        val header = lines.first().split('\t')
-        return lines.drop(1).map { line ->
-            val values = line.split('\t')
-            check(values.size == header.size) { "Malformed fixture: $file" }
-            header.zip(values).toMap()
-        }
-    }
+    private fun rows(file: String) = RealForecastReplay.rows(fixture, file)
+    private fun forecast() = RealForecastReplay.forecast(fixture,
+        City("replay-fixture", spec.name, country = spec.country, latitude = spec.lat,
+            longitude = spec.lon, timezone = zone.id), Instant.parse(spec.fetched))
 
-    private fun forecast(): CityForecast {
-        val hourly = rows("hourly").groupBy { WeatherModel.valueOf(it.getValue("model")) }
-        val daily = rows("daily").groupBy { WeatherModel.valueOf(it.getValue("model")) }
-        // Original Home source order; export rawModels is sorted for serialization.
-        val order = hourly.keys.toList()
-        return CityForecast(City("replay-fixture", spec.name, country = spec.country,
-            latitude = spec.lat, longitude = spec.lon,
-            timezone = zone.id), order.associateWith { model ->
-            val h = hourly.getValue(model); val d = daily.getValue(model)
-            fun List<Map<String, String>>.doubles(key: String) = map { it.getValue(key).toDoubleOrNull() }
-            fun List<Map<String, String>>.ints(key: String) = map { it.getValue(key).toIntOrNull() }
-            fun List<Map<String, String>>.instants(key: String) = map { it.getValue(key).takeUnless { value -> value == "NA" }?.let(Instant::parse) }
-            ForecastSeries(model, HourlyForecast(
-                timestamps = h.instants("timestamps").filterNotNull(),
-                temperature2m = h.doubles("temperature2m"), precipitation = h.doubles("precipitation"),
-                windSpeed10m = h.doubles("windSpeed10m"), weatherCode = h.ints("weatherCode"),
-                windDirection10m = h.ints("windDirection10m"), precipitationProbability = h.ints("precipitationProbability"),
-                cloudCover = h.ints("cloudCover"), cloudCoverLow = h.ints("cloudCoverLow"),
-                cloudCoverMid = h.ints("cloudCoverMid"), cloudCoverHigh = h.ints("cloudCoverHigh"),
-                sunshineDuration = h.doubles("sunshineDuration"), directNormalIrradiance = h.doubles("directNormalIrradiance"),
-                windGusts10m = h.doubles("windGusts10m"), apparentTemperature = h.doubles("apparentTemperature"),
-                pressureMsl = h.doubles("pressureMsl"), relativeHumidity2m = h.ints("relativeHumidity2m"),
-                dewPoint2m = h.doubles("dewPoint2m"), cape = h.doubles("cape")
-            ), DailyForecast(
-                dates = d.map { LocalDate.parse(it.getValue("dates")) }, tempMax = d.doubles("tempMax"),
-                tempMin = d.doubles("tempMin"), precipitationSum = d.doubles("precipitationSum"),
-                windSpeedMax = d.doubles("windSpeedMax"), weatherCode = d.ints("weatherCode"),
-                windDirection10mDominant = d.ints("windDirection10mDominant"),
-                precipitationProbabilityMax = d.ints("precipitationProbabilityMax"), windGustsMax = d.doubles("windGustsMax"),
-                sunrise = d.instants("sunrise"), sunset = d.instants("sunset")
-            ))
-        }, fetchedAt = Instant.parse(spec.fetched))
-    }
-
-    private fun values(p: SimplifiedTimelinePoint): Map<String, Number?> = mapOf(
-        "temperatureC" to p.temperatureC, "apparentTemperatureC" to p.apparentTemperatureC,
-        "apparentMinC" to p.apparentMinC, "apparentMaxC" to p.apparentMaxC,
-        "pressureHpa" to p.pressureHpa, "humidityPercent" to p.humidityPercent, "dewPointC" to p.dewPointC,
-        "tempMinC" to p.tempMinC, "tempMaxC" to p.tempMaxC, "precipitationPercent" to p.precipitationPercent,
-        "precipitationMm" to p.precipitationMm, "precipitationConditionalMm" to p.precipitationConditionalMm,
-        "precipitationExpectedMm" to p.precipitationExpectedMm, "cloudCoverPercent" to p.cloudCoverPercent,
-        "windKmh" to p.windKmh, "windGustKmh" to p.windGustKmh, "windDirectionDeg" to p.windDirectionDeg)
-
-    private fun verifyNumericOutputs() {
-        val f = forecast(); val reference = rows("numeric")
-        var comparisons = 0
-        for (engine in ForecastEngine.entries) for (mode in DisplayMode.entries) {
-            val modeKey = if (mode == DisplayMode.HOURLY) "hourlyTimeline" else "dailyTimeline"
-            val expected = reference.filter { it["engine"] == engine.name && it["mode"] == modeKey }
-            // All calibration maps in the actual export were empty, including adaptive.
-            val actual = buildSimplifiedTimeline(f, mode, now, ForecastEngineContext(engine),
-                hourlyHorizonHours = 240, dailyHorizonDays = 10)
-            assertEquals(expected.size, actual.size)
-            for ((row, point) in expected.zip(actual)) {
-                assertEquals(row.getValue("key"), point.instant?.toString() ?: point.date.toString())
-                for ((key, value) in values(point)) {
-                    val original = row.getValue(key).toDoubleOrNull()
-                    if (original == null) assertNull("$engine $mode ${row["key"]} $key", value)
-                    else assertEquals("$engine $mode ${row["key"]} $key", original, checkNotNull(value).toDouble(), 1e-9)
-                    comparisons++
-                }
-            }
-        }
-        assertEquals(17_000, comparisons)
-    }
-
+    private fun verifyNumericOutputs() = RealForecastReplay.verifyNumericOutputs(fixture, forecast(), now)
 
     @Test fun allFiveExportsPreserveNonTargetNumericOutputs() {
-        for (s in specs) { spec = s; verifyNumericOutputs() }
+        val count = specs.sumOf { spec = it; verifyNumericOutputs() }
+        assertEquals(85_000, count)
+        println("METEOCOMPARE_CONSOLIDATION_V1 corpus=real_v3 cases=$count")
     }
 
-    @Test fun v4AndV5ExportsPreserveNumericAndTechnicalDecisions() {
-        for (s in v4Specs + v5Specs) {
+    @Test fun v4ToV6ExportsPreserveNumericAndTechnicalDecisions() {
+        var numericCount = 0
+        var conditionCount = 0
+        for (s in v4Specs + v5Specs + v6Specs) {
             spec = s
-            verifyNumericOutputs()
+            numericCount += verifyNumericOutputs()
             val f = forecast()
             val reference = rows("conditions")
             for (engine in ForecastEngine.entries) for (mode in DisplayMode.entries) {
@@ -135,6 +74,7 @@ class GlobalForecastReplayTest {
                     hourlyHorizonHours = 240, dailyHorizonDays = 10)
                 assertEquals(expected.size, actual.size)
                 for ((row, point) in expected.zip(actual)) {
+                    conditionCount++
                     val d = checkNotNull(point.conditionDiagnostic)
                     val tag = "${s.name} $engine $mode ${row["key"]}"
                     assertEquals(tag, row["condition"], point.condition?.name ?: "NA")
@@ -152,6 +92,73 @@ class GlobalForecastReplayTest {
                 }
             }
         }
+        assertEquals(255_000, numericCount)
+        assertEquals(15_000, conditionCount)
+        println("METEOCOMPARE_CONSOLIDATION_V1 corpus=real_v4_v6 cases=$numericCount")
+        println("METEOCOMPARE_CONSOLIDATION_V1 corpus=real_v4_v6_conditions cases=$conditionCount")
+    }
+
+    @Test fun v6PublicDecisionsExplainSkyAndResolveResidualAmbiguities() {
+        spec = v6Specs.first { it.name == "Montreal" }
+        val current = ForecastAggregates.currentConditionDecision(forecast(), now)
+        assertEquals(WeatherCondition.MAINLY_CLEAR, current.condition)
+        assertEquals(WeatherCondition.CLEAR, current.skyCondition)
+        assertEquals(SkySelectionReason.CLOUD_DEPARTURE, current.skySelectionReason)
+        assertEquals(0.5, checkNotNull(current.skyVoteShares[WeatherCondition.CLEAR]), 1e-12)
+        assertEquals(0.375, checkNotNull(current.skyVoteShares[WeatherCondition.MAINLY_CLEAR]), 1e-12)
+        assertEquals(0.125, checkNotNull(current.skyVoteShares[WeatherCondition.OVERCAST]), 1e-12)
+        var hourlyNull = 0
+        var dailyNull = 0
+        for (s in v6Specs) {
+            spec = s
+            val f = forecast()
+            for (engine in ForecastEngine.entries) {
+                val context = ForecastEngineContext(engine)
+                val home = ForecastAggregates.next24h(f, now, true, context)
+                val hourly = buildSimplifiedTimeline(f, DisplayMode.HOURLY, now, context, hourlyHorizonHours = 240)
+                val daily = buildSimplifiedTimeline(f, DisplayMode.DAILY, now, context, dailyHorizonDays = 10)
+                for (i in 0 until 24) {
+                    val d = checkNotNull(hourly[i].conditionDiagnostic)
+                    assertEquals("${s.name} $engine $i", publicForecastCondition(home.conditions[i], home.conditionDiagnostics[i]), publicForecastCondition(d.condition, d))
+                    assertEquals("${s.name} $engine $i sky votes", home.conditionDiagnostics[i].skyVoteShares, d.skyVoteShares)
+                    assertEquals(home.conditionDiagnostics[i].skySelectionReason, d.skySelectionReason)
+                }
+                for (p in hourly + daily) {
+                    val d = checkNotNull(p.conditionDiagnostic)
+                    if (d.skyVoteShares.isNotEmpty()) {
+                        assertEquals(1.0, d.skyVoteShares.values.sum(), 1e-9)
+                        assertTrue(d.skyVoteShares.keys.all { it.isSky })
+                        assertTrue(d.skyVoteShares.values.all { it in 0.0..1.0 })
+                    }
+                }
+                if (engine == ForecastEngine.MULTI_CONSENSUS) {
+                    val unresolved = hourly.count { publicForecastCondition(it.condition, it.conditionDiagnostic).condition == null }
+                    val dailyUnresolved = daily.count { publicForecastCondition(it.condition, it.conditionDiagnostic).condition == null }
+                    hourlyNull += unresolved; dailyNull += dailyUnresolved
+                    println("V6_PUBLIC ${s.name} hourlyNull=$unresolved dailyNull=$dailyUnresolved qualifiers=" + hourly.groupingBy { publicForecastCondition(it.condition, it.conditionDiagnostic).qualifier }.eachCount())
+                    if (s.name == "Miami") {
+                        assertEquals(0, unresolved)
+                        val scenarios = WeatherScenarioBuilder.next12h(f, now)
+                        assertEquals(1, scenarios.size)
+                        assertTrue(scenarios.single().measurableWindows.isEmpty())
+                    }
+                    if (s.name == "Montreal") {
+                        assertEquals(PublicForecastQualifier.VARIABLE_SKY, publicForecastCondition(daily.first().condition, daily.first().conditionDiagnostic).qualifier)
+                        assertEquals(PublicForecastQualifier.VARIABLE_SKY, publicForecastCondition(daily.first().dayCondition, daily.first().dayConditionDiagnostic).qualifier)
+                        assertTrue(checkNotNull(daily.first().conditionDiagnostic).periodSkyConditions.size >= 2)
+                        val possibleSnow = hourly.filter { it.condition == WeatherCondition.SNOW && it.precipitationMm == 0.0 && (it.precipitationProbabilityRaw ?: 1.0) < 0.5 }
+                        assertTrue(possibleSnow.isNotEmpty())
+                        assertTrue(possibleSnow.all { publicForecastCondition(it.condition, it.conditionDiagnostic).qualifier == PublicForecastQualifier.PRECIPITATION_POSSIBLE })
+                    }
+                    if (s.name == "Kuala Lumpur") {
+                        assertEquals(PublicForecastQualifier.PRECIPITATION_PROBABLE, publicForecastCondition(hourly.first().condition, hourly.first().conditionDiagnostic).qualifier)
+                        assertTrue(daily.none { publicForecastCondition(it.condition, it.conditionDiagnostic).condition == WeatherCondition.DRIZZLE })
+                    }
+                }
+            }
+        }
+        assertEquals("Residual public ambiguities in the five frozen v6 exports", 0, hourlyNull)
+        assertEquals(0, dailyNull)
     }
 
     @Test fun v5PublicDecisionsResolveMiamiAndKualaLumpurWithoutChangingTechnicalVotes() {
@@ -201,7 +208,8 @@ class GlobalForecastReplayTest {
         assertEquals(1.0, checkNotNull(detail.occurrenceAgreement), 1e-12)
         assertEquals(0.75, checkNotNull(detail.parentConditionAgreement), 1e-12)
         assertEquals(0.375, checkNotNull(detail.phaseAgreement), 1e-12)
-        assertTrue(hasCorroboratedScenario(d))
+        assertTrue(hasCorroboratedOccurrence(d))
+        assertTrue(checkNotNull(detail.parentConditionAgreement) >= 0.75)
         assertEquals(ConditionVisualTreatment.NORMAL, conditionVisualTreatment(d.condition, d))
     }
 

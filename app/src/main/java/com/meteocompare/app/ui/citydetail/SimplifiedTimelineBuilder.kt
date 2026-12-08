@@ -390,7 +390,7 @@ private fun buildDailyTimeline(
             (base ?: SimplifiedTimelinePoint(date = date)).copy(
                 estimatedSunHours = estimatedSunshineHours(forecast, date),
                 condition = fullDayDecision.condition,
-                conditionDiagnostic = fullDayDecision.copy(centralPrecipitationMm = base?.precipitationMm,
+                conditionDiagnostic = ForecastConditionResolver.withPeriodSky(fullDayDecision, dayDecision, nightDecision).copy(centralPrecipitationMm = base?.precipitationMm,
                     significantEpisodes = forecast.precipitationEpisodes(date, zone),
                     precipitationProbabilityRaw = base?.precipitationProbabilityRaw, centralCloudPercent = base?.cloudCoverPercent?.toDouble()),
                 dayCondition = dayCondition,

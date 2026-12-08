@@ -3,7 +3,6 @@ package com.meteocompare.app.domain.usecase
 import com.meteocompare.app.domain.model.*
 import com.meteocompare.app.domain.util.*
 import com.meteocompare.app.ui.citydetail.DisplayMode
-import com.meteocompare.app.ui.citydetail.SimplifiedTimelinePoint
 import com.meteocompare.app.ui.citydetail.buildSimplifiedTimeline
 import java.time.Instant
 import java.time.LocalDate
@@ -17,51 +16,13 @@ class ParisForecastReplayTest {
     private val now = Instant.parse("2026-12-08T07:23:45.496707Z")
     private val date = LocalDate.parse("2026-12-08")
     private val zone = ZoneId.of("Europe/Paris")
-    private fun rows(file: String): List<Map<String, String>> {
-        val lines = checkNotNull(javaClass.getResourceAsStream("/weather_regression/real/paris_2026_12_08/$file.tsv"))
-            .bufferedReader(Charsets.UTF_8).use { it.readLines() }
-        val header = lines.first().split('\t')
-        return lines.drop(1).map { line ->
-            val values = line.split('\t')
-            check(values.size == header.size) { "Malformed fixture: $file" }
-            header.zip(values).toMap()
-        }
-    }
-
-    private fun forecast(): CityForecast {
-        val hourly = rows("hourly").groupBy { WeatherModel.valueOf(it.getValue("model")) }
-        val daily = rows("daily").groupBy { WeatherModel.valueOf(it.getValue("model")) }
-        // Original Home source order; export rawModels is sorted for serialization.
-        val order = listOf(WeatherModel.ECMWF_AIFS, WeatherModel.ECMWF, WeatherModel.ICON_EU,
+    private val fixture = "paris_2026_12_08"
+    private fun forecast() = RealForecastReplay.forecast(fixture,
+        City("paris-fixture", "Paris", country = "France", latitude = 48.85341,
+            longitude = 2.3488, timezone = zone.id), Instant.parse("2026-12-08T07:21:40.495Z"),
+        modelOrder = listOf(WeatherModel.ECMWF_AIFS, WeatherModel.ECMWF, WeatherModel.ICON_EU,
             WeatherModel.JMA_GSM, WeatherModel.AROME_FRANCE_HD, WeatherModel.ARPEGE_EUROPE,
-            WeatherModel.NCEP_AIGFS, WeatherModel.GFS, WeatherModel.UKMO_GLOBAL)
-        return CityForecast(City("paris-fixture", "Paris", country = "France", latitude = 48.85341,
-            longitude = 2.3488, timezone = zone.id), order.associateWith { model ->
-            val h = hourly.getValue(model); val d = daily.getValue(model)
-            fun List<Map<String, String>>.doubles(key: String) = map { it.getValue(key).toDoubleOrNull() }
-            fun List<Map<String, String>>.ints(key: String) = map { it.getValue(key).toIntOrNull() }
-            fun List<Map<String, String>>.instants(key: String) = map { it.getValue(key).takeUnless { value -> value == "NA" }?.let(Instant::parse) }
-            ForecastSeries(model, HourlyForecast(
-                timestamps = h.instants("timestamps").filterNotNull(),
-                temperature2m = h.doubles("temperature2m"), precipitation = h.doubles("precipitation"),
-                windSpeed10m = h.doubles("windSpeed10m"), weatherCode = h.ints("weatherCode"),
-                windDirection10m = h.ints("windDirection10m"), precipitationProbability = h.ints("precipitationProbability"),
-                cloudCover = h.ints("cloudCover"), cloudCoverLow = h.ints("cloudCoverLow"),
-                cloudCoverMid = h.ints("cloudCoverMid"), cloudCoverHigh = h.ints("cloudCoverHigh"),
-                sunshineDuration = h.doubles("sunshineDuration"), directNormalIrradiance = h.doubles("directNormalIrradiance"),
-                windGusts10m = h.doubles("windGusts10m"), apparentTemperature = h.doubles("apparentTemperature"),
-                pressureMsl = h.doubles("pressureMsl"), relativeHumidity2m = h.ints("relativeHumidity2m"),
-                dewPoint2m = h.doubles("dewPoint2m"), cape = h.doubles("cape")
-            ), DailyForecast(
-                dates = d.map { LocalDate.parse(it.getValue("dates")) }, tempMax = d.doubles("tempMax"),
-                tempMin = d.doubles("tempMin"), precipitationSum = d.doubles("precipitationSum"),
-                windSpeedMax = d.doubles("windSpeedMax"), weatherCode = d.ints("weatherCode"),
-                windDirection10mDominant = d.ints("windDirection10mDominant"),
-                precipitationProbabilityMax = d.ints("precipitationProbabilityMax"), windGustsMax = d.doubles("windGustsMax"),
-                sunrise = d.instants("sunrise"), sunset = d.instants("sunset")
-            ))
-        }, fetchedAt = Instant.parse("2026-12-08T07:21:40.495Z"))
-    }
+            WeatherModel.NCEP_AIGFS, WeatherModel.GFS, WeatherModel.UKMO_GLOBAL))
 
     @Test fun physicalHorizonsIgnorePaddedDatesSunriseAndLongerProbabilityOnlyRows() {
         val f = forecast(); val scope = f.conditionModelScope
@@ -155,35 +116,8 @@ class ParisForecastReplayTest {
         assertEquals(ForecastAggregates.currentConditionDecision(f, target), decision.copy(votes = null))
     }
 
-    private fun values(p: SimplifiedTimelinePoint): Map<String, Number?> = mapOf(
-        "temperatureC" to p.temperatureC, "apparentTemperatureC" to p.apparentTemperatureC,
-        "apparentMinC" to p.apparentMinC, "apparentMaxC" to p.apparentMaxC,
-        "pressureHpa" to p.pressureHpa, "humidityPercent" to p.humidityPercent, "dewPointC" to p.dewPointC,
-        "tempMinC" to p.tempMinC, "tempMaxC" to p.tempMaxC, "precipitationPercent" to p.precipitationPercent,
-        "precipitationMm" to p.precipitationMm, "precipitationConditionalMm" to p.precipitationConditionalMm,
-        "precipitationExpectedMm" to p.precipitationExpectedMm, "cloudCoverPercent" to p.cloudCoverPercent,
-        "windKmh" to p.windKmh, "windGustKmh" to p.windGustKmh, "windDirectionDeg" to p.windDirectionDeg)
-
     @Test fun allFourEnginesPreserveOriginalParisNumericOutputs() {
-        val f = forecast(); val reference = rows("numeric")
-        var comparisons = 0
-        for (engine in ForecastEngine.entries) for (mode in DisplayMode.entries) {
-            val modeKey = if (mode == DisplayMode.HOURLY) "hourlyTimeline" else "dailyTimeline"
-            val expected = reference.filter { it["engine"] == engine.name && it["mode"] == modeKey }
-            // All calibration maps in the actual export were empty, including adaptive.
-            val actual = buildSimplifiedTimeline(f, mode, now, ForecastEngineContext(engine),
-                hourlyHorizonHours = 240, dailyHorizonDays = 10)
-            assertEquals(expected.size, actual.size)
-            for ((row, point) in expected.zip(actual)) {
-                assertEquals(row.getValue("key"), point.instant?.toString() ?: point.date.toString())
-                for ((key, value) in values(point)) {
-                    val original = row.getValue(key).toDoubleOrNull()
-                    if (original == null) assertNull("$engine $mode ${row["key"]} $key", value)
-                    else assertEquals("$engine $mode ${row["key"]} $key", original, checkNotNull(value).toDouble(), 1e-9)
-                    comparisons++
-                }
-            }
-        }
-        assertEquals(17_000, comparisons)
+        val count = RealForecastReplay.verifyNumericOutputs(fixture, forecast(), now)
+        println("METEOCOMPARE_CONSOLIDATION_V1 corpus=real_paris cases=$count")
     }
 }

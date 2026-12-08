@@ -117,6 +117,15 @@ class ConditionStatusContractTest {
         val traces = tie.copy(precipitationProbabilityRaw = 0.10, centralPrecipitationMm = 0.0,
             agreementDetails = checkNotNull(tie.agreementDetails).copy(traceShare = 0.5, measurableShare = 0.0))
         assertEquals(PublicForecastQualifier.TRACE_POSSIBLE, public(traces).qualifier)
+        for (risk in listOf(0.099, 0.10, 0.101, 0.15, 0.199)) {
+            assertEquals(PublicForecastQualifier.TRACE_POSSIBLE, public(traces.copy(precipitationProbabilityRaw = risk)).qualifier)
+            assertEquals(PublicForecastQualifier.PRECIPITATION_POSSIBLE, public(tie.copy(centralPrecipitationMm = 0.0, precipitationProbabilityRaw = risk)).qualifier)
+        }
+        assertEquals(PublicForecastQualifier.PRECIPITATION_POSSIBLE, public(traces.copy(precipitationProbabilityRaw = 0.20)).qualifier)
+        val snow = tie.copy(condition = WeatherCondition.SNOW, status = ConditionStatus.ESTIMATED,
+            precipitationEvidence = PrecipitationEvidence.WET, centralPrecipitationMm = 0.0, precipitationProbabilityRaw = 0.34)
+        assertEquals(WeatherCondition.SNOW, public(snow).condition)
+        assertEquals(PublicForecastQualifier.PRECIPITATION_POSSIBLE, public(snow).qualifier)
         assertEquals(PublicForecastQualifier.NORMAL, public(traces.copy(alternatives = listOf(WeatherCondition.OVERCAST, WeatherCondition.FREEZING_RAIN))).qualifier)
         assertEquals(PublicForecastQualifier.NORMAL, public(traces.copy(agreementDetails = checkNotNull(traces.agreementDetails).copy(amountCoverage = 0.5))).qualifier)
     }

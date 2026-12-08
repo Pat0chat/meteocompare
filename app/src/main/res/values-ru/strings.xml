@@ -828,8 +828,8 @@
     <string name="help_sunshine_clouds_title">Облачность как последний вариант</string>
     <string name="help_sunshine_clouds_body">Нижняя, средняя, верхняя и общая облачность позволяют осторожно оценить пропускание света. Отсутствующие данные об облачности никогда не считаются нулевыми.</string>
     <string name="help_sunshine_note">Часы привязаны к фактическим интервалам. Для суточной оценки нужны данные за все светлые часы и от большинства семейств моделей. Радиация и облачность дают лишь приближение, даже при сплошной облачности. Это не наземное измерение.</string>
-    <string name="help_section_6_title">Как понимать статусы значков погоды</string>
-    <string name="help_section_6_body">Маленькая метка рядом со значком погоды объясняет происхождение результата и возможные пробелы. Нажмите на значок в приложении для подробностей. Обычный значок не является гарантией.</string>
+    <string name="help_section_6_title">Как понимать прогнозы</string>
+    <string name="help_section_6_body">На обычных значках погоды больше нет отметки об оценке. Символ может указывать на существенное расхождение или неполные данные. Второй значок показывает дополнительное погодное явление. Нажмите на значок для простого объяснения.</string>
     <string name="help_engines_compute_variables">Затем эти алгоритмы рассчитывают показатели</string>
     <plurals name="home_scenario_hidden_variants">
         <item quantity="one">+ %1$d скрытый вариант · моделей: %2$d/%3$d</item>
@@ -1110,26 +1110,7 @@
 
 
     <string name="condition_explanation_close">Закрыть</string>
-    <string name="condition_origin_wmo">Собственный почасовой код WMO</string>
-    <string name="condition_origin_variables">Метеопоказатели одной модели</string>
-    <string name="condition_origin_hourly">Преобладающие почасовые условия</string>
-    <string name="condition_origin_daily_max">Суточный код WMO (наиболее сильное явление)</string>
-    <string name="condition_origin_consensus">Консенсус моделей</string>
-    <string name="condition_origin_none">Нет пригодного источника</string>
-    <string name="condition_reason_missing">Отсутствуют метеоданные</string>
-    <string name="condition_reason_invalid">Недопустимый код погоды или физическое значение</string>
-    <string name="condition_reason_clouds">Некоторые слои облаков отсутствуют</string>
-    <string name="condition_reason_precip">Осадки, накопленные за предыдущий час</string>
-    <string name="condition_reason_precip_upcoming">Осадки, накопленные за отображаемый час</string>
-    <string name="condition_reason_phase">Фаза осадков (дождь/снег) неопределённа</string>
-    <string name="condition_reason_partial">Частичное покрытие периода</string>
-    <string name="condition_reason_majority">Преобладание подтверждено, несмотря на пропущенные часы</string>
-    <string name="condition_reason_representative">Достаточно представительные почасовые выборки</string>
-    <string name="condition_reason_no_dominant">Преобладающее условие не подтверждено</string>
-    <string name="condition_reason_sun">Нет данных о восходе или закате</string>
-    <string name="condition_reason_disagreement">Модели расходятся</string>
-    <string name="condition_reason_daily_max">Суточный код не обязательно отражает преобладающую погоду</string>
-    <string name="condition_legend_not_probability">Эти метки описывают происхождение и полноту данных, а не калиброванную вероятность точности. Коснитесь значка, чтобы увидеть источники и ограничения.</string>
+    <string name="condition_legend_not_probability">Технические статусы описывают согласие моделей и доступные данные, а не вероятность точности. Подробная диагностика доступна в экспорте JSON.</string>
 
     <string name="condition_detail_title">Подробности прогноза</string>
     <string name="condition_explanation_no_condition">Неопределённая погода</string>
@@ -1238,10 +1219,6 @@
     <string name="home_scenario_unknown">Неизвестно</string>
     <string name="home_scenario_hourly_ranges">Почасовые диапазоны</string>
     <string name="home_scenario_hourly_guide">Линия: мин–макс · точка: медиана. —: нет данных. Доля: доступные модели. Осадки и порывы: интервал; температура и облачность: начало.</string>
-    <string name="condition_reason_wmo_precip_disagreement">Мгновенный код погоды и осадки за интервал могут различаться или изменяться. Состояние погоды неопределённо.</string>
-    <string name="condition_reason_possible_precip">Небольшое количество или низкая вероятность осадков не подтверждают дождь как преобладающее состояние.</string>
-    <string name="condition_reason_possible_fog">Возможен туман (нет данных о видимости)</string>
-
     <string name="home_scenario_precipitation_uncertain">Возможны осадки или их тип неясен</string>
     <string name="sunshine_evidence_range">Диапазон по данным и допущениям: %1$d–%2$d мин. Представленные семейства: %3$d %%. Это не доверительный интервал.</string>
 
@@ -1254,13 +1231,8 @@
 
     <string name="condition_weak_amount_wet_signal">Осадки возможны; измеримое количество не поддержано большинством.</string>
     <string name="sunshine_family_dispersion">Разброс центральных оценок: %1$d–%2$d мин (%3$d полных семейств).</string>
-    <string name="condition_reason_sky_interpolation">Промежуточная категория облачности оценена между прогнозируемыми категориями без точного совпадения.</string>
-
     <string name="condition_wet_zero_central">Возможны осадки при нулевом центральном количестве. Центральное значение не отражает все сценарии.</string>
-    <string name="weather_liquid_uncertain">Дождь</string>
-    <string name="weather_frozen_uncertain">Снег</string>
     <string name="weather_precip_type_uncertain">Осадки</string>
-    <string name="condition_reason_precip_type_disagreement">Модели согласны в наличии осадков, но расходятся в их типе.</string>
     <string name="condition_episode_summary">Ожидаемые явления</string>
     <string name="condition_variable_sky">Переменная облачность (разные сценарии)</string>
     <string name="convergence_occurrence_dimension">Наличие осадков: %1$d %%</string>
@@ -1283,7 +1255,6 @@
     <string name="divergence_wind">Большой разброс скорости ветра</string>
     <string name="divergence_gusts">Большой разброс порывов</string>
     <string name="divergence_precip_type">Разногласия по типу осадков</string>
-    <string name="divergence_more">%1$s (+%2$d)</string>
     <string name="condition_partial_data_short">Неполные данные</string>
     <string name="public_rain_likely">Вероятен дождь</string>
     <string name="public_precip_likely">Вероятны осадки</string>
@@ -1292,7 +1263,7 @@
     <string name="public_variable_precip">Переменчивая погода с осадками</string>
     <string name="public_trace_possible">Возможны отдельные капли</string>
     <string name="public_trace_explanation">Основное состояние неба сохраняется. Возможны очень слабые осадки.</string>
-    <string name="public_wet_disagreement_explanation">Модели расходятся в прогнозе осадков. Указанная вероятность помогает различить сценарии.</string>
+    <string name="public_wet_disagreement_explanation">Состояние неба остаётся основным прогнозом. Данные также указывают на вероятность осадков.</string>
     <string name="public_variable_explanation">В течение дня сухие периоды могут чередоваться с осадками.</string>
     <string name="public_type_explanation">Модели прогнозируют осадки, но расходятся в оценке их вида.</string>
     <string name="public_ambiguous_explanation">Возможны разные варианты погоды.</string>
@@ -1305,4 +1276,38 @@
     <string name="public_scenario_clear_between_rain">Прояснения между осадками</string>
     <string name="public_variable_rain">Переменчивая погода с дождём</string>
     <string name="condition_secondary_possible">Также возможно: %1$s</string>
+
+    <!-- Public condition calculation explanation -->
+    <string name="condition_calculation_title">Как выбирается это состояние погоды</string>
+    <string name="condition_calculation_source_title">Используемые данные</string>
+    <string name="condition_calculation_consensus">Вклад семейств моделей сбалансирован. Сначала различают сухую погоду и осадки, затем уточняют состояние неба или вид осадков.</string>
+    <string name="condition_calculation_period_consensus">Почасовые условия объединяются за период и сравниваются между семействами моделей с учётом доступного временного охвата.</string>
+    <string name="condition_calculation_native">Состояние погоды на этот час, указанное моделью, сопоставляется с доступными параметрами, включая осадки.</string>
+    <string name="condition_calculation_variables">Состояние погоды определяется по доступным параметрам одной модели, например облачности, осадкам и температуре.</string>
+    <string name="condition_calculation_hourly">Доступные почасовые условия объединяются, чтобы определить преобладающую погоду за период.</string>
+    <string name="condition_calculation_daily_maximum">Если преобладающее почасовое состояние определить нельзя, используется наиболее выраженное дневное явление, указанное моделью. Оно не обязательно описывает весь день.</string>
+
+    <string name="condition_calculation_votes_title">Распределение прогнозов</string>
+    <string name="condition_calculation_dry">Без осадков</string>
+    <string name="condition_calculation_wet">С осадками</string>
+    <string name="condition_calculation_unresolved">Неясно или нет данных</string>
+    <string name="condition_calculation_votes_note">Поддержка семейств до корректировок алгоритма, включая следы осадков. Это распределение не является вероятностью осадков.</string>
+    <string name="condition_calculation_reason_title">Почему выбран этот вариант?</string>
+    <string name="condition_calculation_probable_reason">Голоса не позволяют однозначно выбрать сухую погоду или осадки. Высокая вероятность и измеримое прогнозное количество говорят в пользу осадков.</string>
+    <string name="condition_calculation_sky_votes">Голоса о состоянии неба</string>
+    <string name="condition_calculation_sky_majority">Большинство голосов о состоянии неба поддерживает выбранный вариант.</string>
+    <string name="condition_calculation_sky_departure">Ни одна категория не получила большинства. Прогноз облачности помогает выбрать из поддержанных вариантов.</string>
+    <string name="condition_calculation_sky_interpolation">Ни одна категория не получила большинства. Прогноз облачности указывает на промежуточный вариант.</string>
+    <string name="condition_calculation_sky_mode">Выбирается категория неба с наибольшей поддержкой.</string>
+    <string name="condition_calculation_sky_independent">Независимые данные о небе дают контекст, а не второй вывод прогноза.</string>
+    <string name="condition_calculation_cloud_value">Прогноз облачности: %1$s</string>
+    <string name="condition_calculation_sky_note">Доли доступных голосов о небе с учётом весов, а не вероятности точности прогноза.</string>
+    <string name="condition_calculation_zero">Без накопления</string>
+    <string name="condition_calculation_trace">Следы осадков</string>
+    <string name="condition_calculation_measurable">Измеримые осадки</string>
+    <string name="condition_calculation_amount_note">Доли семейств по количеству осадков, а не вероятность осадков. Следы — положительное количество до 0,1 мм в час включительно.</string>
+    <string name="public_snow_possible">Возможен снег</string>
+    <string name="public_freezing_possible">Возможен ледяной дождь</string>
+    <string name="public_thunder_possible">Возможна гроза</string>
+    <string name="public_variable_sky_explanation">Данные о небе различаются. Ни одно состояние не описывает весь период.</string>
 </resources>

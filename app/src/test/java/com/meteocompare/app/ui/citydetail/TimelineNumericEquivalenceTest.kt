@@ -8,9 +8,9 @@ import org.junit.Test
 
 /** Frozen numeric projection from the unmodified v1.25.1 source (issue #72 base).
  * Solar and categorical diagnostics are intentionally changed by the reliability fix;
- * the original complete v1.25.0 digests remain in resources for historical comparison.
+ * the original complete v1.25.0 digests are archived in docs/weather-reliability for historical comparison.
  */
-class TimelineV1250EquivalenceTest {
+class TimelineNumericEquivalenceTest {
     private data class Location(val zone: String, val date: String, val lat: Double, val lon: Double)
     private val locations = listOf(
         Location("Europe/Paris", "2026-03-29", 48.86, 2.35),

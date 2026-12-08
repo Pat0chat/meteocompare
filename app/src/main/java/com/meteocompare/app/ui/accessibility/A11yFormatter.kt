@@ -99,7 +99,7 @@ object A11yFormatter {
     fun cityCardDescription(resources: Resources, state: CityCardState, units: WeatherUnits = WeatherUnits()): String {
         val city = state.city
         val marine = if (city.marineEnabled) ". ${resources.getString(R.string.marine_enabled)}" else ""
-        val base = "Ville ${city.name}${city.admin1?.let { ", $it" } ?: ""}$marine"
+        val base = "${city.name}${city.admin1?.let { ", $it" } ?: ""}$marine"
         return when (val f = state.forecast) {
             ForecastState.Loading -> "$base. ${resources.getString(R.string.a11y_city_loading)}"
             is ForecastState.Error -> {
@@ -115,7 +115,6 @@ object A11yFormatter {
                 // visuelle de l'icône + température côte à côte.
                 parts += resources.getString(forecastConditionLabelRes(f.currentCondition, f.currentConditionDecision))
                 com.meteocompare.app.core.locale.conditionScenarioSummaryRes(f.currentConditionDecision)?.let { parts += resources.getString(it) }
-                f.today.strongDivergences.forEach { parts += resources.getString(com.meteocompare.app.core.locale.divergenceLabelRes(it)) }
                 f.currentTemp?.let { parts += weatherString(resources, units, R.string.a11y_now_temp, it) }
                 f.today.tempMax?.let {
                     parts += resources.getString(R.string.a11y_temperature_prefix) + " " +

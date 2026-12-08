@@ -917,8 +917,8 @@
     <string name="help_sunshine_clouds_title">Cloud cover as a last resort</string>
     <string name="help_sunshine_clouds_body">Low, middle, high and total clouds support a cautious optical estimate. Missing cloud data is never treated as zero.</string>
     <string name="help_sunshine_note">Hours are aligned to their real intervals. A daily estimate requires data for all daylight hours and a majority of model families. Radiation and clouds are only proxies, even under overcast skies. This is not a ground measurement.</string>
-    <string name="help_section_6_title">Understanding weather icon statuses</string>
-    <string name="help_section_6_body">A small marker beside the weather condition explains where the result comes from and what may be missing. Tap a weather icon in the app to inspect the details. A plain icon is never a guarantee.</string>
+    <string name="help_section_6_title">Understanding forecasts</string>
+    <string name="help_section_6_body">Ordinary weather icons no longer carry an estimated marker. A symbol can indicate major disagreement or partial data. A second icon indicates an additional weather event. Tap an icon for a simple explanation.</string>
     <string name="help_engines_compute_variables">These engines then compute the variables</string>
     <plurals name="home_scenario_hidden_variants">
         <item quantity="one">+ %1$d other variant not shown · %2$d/%3$d models</item>
@@ -1219,26 +1219,7 @@
 
 
     <string name="condition_explanation_close">Close</string>
-    <string name="condition_origin_wmo">Native hourly WMO code</string>
-    <string name="condition_origin_variables">Same-model weather variables</string>
-    <string name="condition_origin_hourly">Dominant hourly condition</string>
-    <string name="condition_origin_daily_max">Daily WMO code (most severe event)</string>
-    <string name="condition_origin_consensus">Multi-model consensus</string>
-    <string name="condition_origin_none">No usable source</string>
-    <string name="condition_reason_missing">Missing weather data</string>
-    <string name="condition_reason_invalid">Invalid weather code or physical value</string>
-    <string name="condition_reason_clouds">Some cloud layers are missing</string>
-    <string name="condition_reason_precip">Precipitation accumulated during the preceding hour</string>
-    <string name="condition_reason_precip_upcoming">Precipitation accumulated over the displayed hour</string>
-    <string name="condition_reason_phase">Rain/snow phase is uncertain</string>
-    <string name="condition_reason_partial">Partial period coverage</string>
-    <string name="condition_reason_majority">Majority proven despite missing hours</string>
-    <string name="condition_reason_representative">Sufficiently representative hourly samples</string>
-    <string name="condition_reason_no_dominant">No proven dominant condition</string>
-    <string name="condition_reason_sun">Sunrise or sunset data missing</string>
-    <string name="condition_reason_disagreement">Models disagree</string>
-    <string name="condition_reason_daily_max">Daily code need not represent dominant weather</string>
-    <string name="condition_legend_not_probability">These labels describe origin and data coverage, not a calibrated probability of accuracy. Tap any icon to see its sources and limitations.</string>
+    <string name="condition_legend_not_probability">Technical statuses describe model agreement and available data, not a probability of accuracy. Detailed diagnostics remain available in the JSON export.</string>
 
     <!-- Themed condition explanation and contextual legend (V5). -->
     <string name="condition_detail_title">Forecast details</string>
@@ -1349,10 +1330,6 @@
     <string name="home_scenario_unknown">Unknown</string>
     <string name="home_scenario_hourly_ranges">Hourly ranges</string>
     <string name="home_scenario_hourly_guide">Line: min–max · dot: median. —: missing. Ratio: available models. Rain and gusts: interval; temperature and clouds: start.</string>
-    <string name="condition_reason_wmo_precip_disagreement">The instantaneous weather code and slot precipitation may disagree or change. The condition is uncertain.</string>
-    <string name="condition_reason_possible_precip">A small precipitation amount or low probability cannot establish rain as the dominant condition.</string>
-    <string name="condition_reason_possible_fog">Possible fog (visibility not available)</string>
-
     <string name="home_scenario_precipitation_uncertain">Possible precipitation or uncertain type</string>
     <string name="sunshine_evidence_range">Range from data and assumptions: %1$d–%2$d min. Families represented: %3$d %%. This is not a confidence interval.</string>
 
@@ -1365,13 +1342,8 @@
 
     <string name="condition_weak_amount_wet_signal">Precipitation possible; measurable amounts lack majority support.</string>
     <string name="sunshine_family_dispersion">Spread of central estimates: %1$d–%2$d min (%3$d complete families).</string>
-    <string name="condition_reason_sky_interpolation">Intermediate sky category estimated between forecast categories, with no exact vote.</string>
-
     <string name="condition_wet_zero_central">A wet scenario is possible despite zero central accumulation. The central amount does not represent every scenario.</string>
-    <string name="weather_liquid_uncertain">Rain</string>
-    <string name="weather_frozen_uncertain">Snow</string>
     <string name="weather_precip_type_uncertain">Precipitation</string>
-    <string name="condition_reason_precip_type_disagreement">Models support precipitation but disagree on its type.</string>
     <string name="condition_episode_summary">Expected episodes</string>
     <string name="condition_variable_sky">Variable sky (divergent scenarios)</string>
     <string name="convergence_occurrence_dimension">Precipitation occurrence: %1$d %%</string>
@@ -1394,7 +1366,6 @@
     <string name="divergence_wind">Wind varies widely</string>
     <string name="divergence_gusts">Gusts vary widely</string>
     <string name="divergence_precip_type">Disagreement on precipitation type</string>
-    <string name="divergence_more">%1$s (+%2$d)</string>
     <string name="condition_partial_data_short">Partial data</string>
     <string name="public_rain_likely">Rain likely</string>
     <string name="public_precip_likely">Precipitation likely</string>
@@ -1403,7 +1374,7 @@
     <string name="public_variable_precip">Variable weather with precipitation</string>
     <string name="public_trace_possible">A few drops possible</string>
     <string name="public_trace_explanation">The sky remains the main condition. Very light precipitation is possible.</string>
-    <string name="public_wet_disagreement_explanation">Models disagree on precipitation. The indicated chance helps distinguish the scenarios.</string>
+    <string name="public_wet_disagreement_explanation">The sky remains the main condition. The data also indicate a chance of precipitation.</string>
     <string name="public_variable_explanation">Dry spells and precipitation may alternate during the day.</string>
     <string name="public_type_explanation">Models predict precipitation but disagree on its precise type.</string>
     <string name="public_ambiguous_explanation">Several weather outcomes remain possible.</string>
@@ -1416,4 +1387,38 @@
     <string name="public_scenario_clear_between_rain">Clear spells between rain</string>
     <string name="public_variable_rain">Variable weather with rain</string>
     <string name="condition_secondary_possible">Also possible: %1$s</string>
+
+    <!-- Public condition calculation explanation -->
+    <string name="condition_calculation_title">How this condition is chosen</string>
+    <string name="condition_calculation_source_title">Data used</string>
+    <string name="condition_calculation_consensus">Model families are balanced. Dry and wet weather are distinguished first, then the sky condition or precipitation type is refined.</string>
+    <string name="condition_calculation_period_consensus">Hourly conditions are grouped over the period, then compared across model families with their available time coverage taken into account.</string>
+    <string name="condition_calculation_native">The weather condition supplied by the model for this hour is checked against the available variables, including precipitation.</string>
+    <string name="condition_calculation_variables">The condition is inferred from available variables of the same model, such as clouds, precipitation and temperature.</string>
+    <string name="condition_calculation_hourly">Available hourly conditions are grouped to identify the dominant weather over the period.</string>
+    <string name="condition_calculation_daily_maximum">When no dominant hourly condition is available, the strongest daily phenomenon reported by the model is used as a fallback. It may not describe the whole day.</string>
+
+    <string name="condition_calculation_votes_title">Forecast breakdown</string>
+    <string name="condition_calculation_dry">Without precipitation</string>
+    <string name="condition_calculation_wet">With precipitation</string>
+    <string name="condition_calculation_unresolved">Unresolved or missing</string>
+    <string name="condition_calculation_votes_note">Family support before engine adjustments, including trace precipitation. This breakdown is not the chance of precipitation.</string>
+    <string name="condition_calculation_reason_title">Why this choice?</string>
+    <string name="condition_calculation_probable_reason">The votes do not settle whether it will be dry or wet. The high risk and measurable forecast amount favour precipitation.</string>
+    <string name="condition_calculation_sky_votes">Sky votes</string>
+    <string name="condition_calculation_sky_majority">A majority of sky votes supports the selected condition.</string>
+    <string name="condition_calculation_sky_departure">No category has a majority. The forecast cloud cover helps choose between supported categories.</string>
+    <string name="condition_calculation_sky_interpolation">No category has a majority. Forecast cloud cover indicates an intermediate state between supported categories.</string>
+    <string name="condition_calculation_sky_mode">The selection follows the sky category with the strongest support.</string>
+    <string name="condition_calculation_sky_independent">Independent sky evidence provides context, not a second forecast conclusion.</string>
+    <string name="condition_calculation_cloud_value">Forecast cloud cover: %1$s</string>
+    <string name="condition_calculation_sky_note">Shares of available sky votes after weighting, not probabilities of accuracy.</string>
+    <string name="condition_calculation_zero">No accumulation</string>
+    <string name="condition_calculation_trace">Trace precipitation</string>
+    <string name="condition_calculation_measurable">Measurable precipitation</string>
+    <string name="condition_calculation_amount_note">Family shares by forecast amount, not the chance of precipitation. Traces are positive amounts of 0.1 mm per hour or less.</string>
+    <string name="public_snow_possible">Snow possible</string>
+    <string name="public_freezing_possible">Freezing rain possible</string>
+    <string name="public_thunder_possible">Thunderstorm possible</string>
+    <string name="public_variable_sky_explanation">Sky indications vary. No single condition describes the whole period.</string>
 </resources>

@@ -226,7 +226,7 @@ class GitHubTestSummaryTest(unittest.TestCase):
             ('solar_v1251', 'SolarWindowEquivalenceTest',
              'sixHundredSolarWindowsMatchIndependentPhysicalReference',
              'sixHundredSolarWindowsMatchV1250', 600),
-            ('timeline_v1251', 'TimelineV1250EquivalenceTest',
+            ('timeline_v1251', 'TimelineNumericEquivalenceTest',
              'allFourEnginesPreserveNumericForecastsFromV1251',
              'allFourEnginesMatchFrozenV1250', 128),
         )
@@ -270,7 +270,7 @@ class GitHubTestSummaryTest(unittest.TestCase):
         actual_consumers.update({
             'solar_v1251': ('SolarWindowEquivalenceTest',
                             'sixHundredSolarWindowsMatchIndependentPhysicalReference', 600),
-            'timeline_v1251': ('TimelineV1250EquivalenceTest',
+            'timeline_v1251': ('TimelineNumericEquivalenceTest',
                                'allFourEnginesPreserveNumericForecastsFromV1251', 128),
         })
         for key, (clazz, method, count) in actual_consumers.items():
@@ -296,7 +296,7 @@ class GitHubTestSummaryTest(unittest.TestCase):
         self.assertIn('| Ensoleillement v1.25.1 | 600 | 600 (verified) | 600 (verified) |', text)
         self.assertIn('| Chronologies quatre moteurs | 128 | 128 (verified) | 128 (verified) |', text)
         self.assertNotIn('XML illisibles', text)
-        path = self.root / 'release/TEST-TimelineV1250EquivalenceTest.xml'
+        path = self.root / 'release/TEST-TimelineNumericEquivalenceTest.xml'
         path.write_text(path.read_text(encoding='utf-8').replace(
             'METEOCOMPARE_CONSOLIDATION_V1 corpus=timeline_v1251 cases=128', ''), encoding='utf-8')
         result = subprocess.run(cmd, cwd=repo, text=True, capture_output=True)

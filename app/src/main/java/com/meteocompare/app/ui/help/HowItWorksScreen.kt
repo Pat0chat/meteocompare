@@ -1150,7 +1150,7 @@ private fun HelpSeparator() {
         .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)))
 }
 
-/** Shares the same status symbols and translations as every forecast icon. */
+/** Technical diagnostic vocabulary; ordinary forecast icons omit the estimation marker. */
 @Composable
 internal fun ConditionStatusesIllustration() {
     Surface(

@@ -1983,7 +1983,7 @@ private fun ErrorLayout(
 // ─── Sous-blocs réutilisables ─────────────────────────────────────────────
 
 @Composable
-private fun WeatherGlyph(
+internal fun WeatherGlyph(
     condition: WeatherCondition?,
     sizeDp: Int,
     isNight: Boolean = false,

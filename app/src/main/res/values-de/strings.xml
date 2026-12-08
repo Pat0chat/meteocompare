@@ -901,8 +901,8 @@ Daten</string>
     <string name="help_sunshine_clouds_title">Bewölkung als letzte Möglichkeit</string>
     <string name="help_sunshine_clouds_body">Tiefe, mittlere, hohe und gesamte Bewölkung erlauben eine vorsichtige optische Schätzung. Fehlende Werte gelten nie als null.</string>
     <string name="help_sunshine_note">Die Stunden werden ihren tatsächlichen Intervallen zugeordnet. Eine Tagesschätzung erfordert Daten für alle Tageslichtstunden und eine Mehrheit der Modellfamilien. Strahlung und Wolken liefern nur Näherungen, auch bei bedecktem Himmel. Es ist keine Bodenmessung.</string>
-    <string name="help_section_6_title">Status der Wettersymbole</string>
-    <string name="help_section_6_body">Ein kleines Zeichen neben dem Wettersymbol zeigt die Herkunft des Ergebnisses und mögliche Lücken. Tippen Sie auf ein Wettersymbol, um Details zu sehen. Ein normales Symbol ist keine Garantie.</string>
+    <string name="help_section_6_title">Vorhersagen verstehen</string>
+    <string name="help_section_6_body">Normale Wettersymbole tragen keine Schätzmarkierung mehr. Ein Zeichen kann auf deutliche Unterschiede oder unvollständige Daten hinweisen. Ein zweites Symbol zeigt ein zusätzliches Wetterereignis. Tippen Sie auf ein Symbol für eine einfache Erklärung.</string>
     <string name="help_engines_compute_variables">Diese Motoren berechnen anschließend die Variablen</string>
     <plurals name="home_scenario_hidden_variants">
         <item quantity="one">+ %1$d weitere Variante nicht angezeigt · %2$d/%3$d Modelle</item>
@@ -1202,26 +1202,7 @@ Daten</string>
 
 
     <string name="condition_explanation_close">Schließen</string>
-    <string name="condition_origin_wmo">Originaler stündlicher WMO-Code</string>
-    <string name="condition_origin_variables">Wettervariablen desselben Modells</string>
-    <string name="condition_origin_hourly">Vorherrschende stündliche Wetterlage</string>
-    <string name="condition_origin_daily_max">Täglicher WMO-Code (stärkstes Phänomen)</string>
-    <string name="condition_origin_consensus">Konsens mehrerer Modelle</string>
-    <string name="condition_origin_none">Keine nutzbare Quelle</string>
-    <string name="condition_reason_missing">Wetterdaten fehlen</string>
-    <string name="condition_reason_invalid">Ungültiger Wettercode oder Messwert</string>
-    <string name="condition_reason_clouds">Einige Wolkenschichten fehlen</string>
-    <string name="condition_reason_precip">Niederschlag der vorherigen Stunde</string>
-    <string name="condition_reason_precip_upcoming">Niederschlag im angezeigten Stundenintervall</string>
-    <string name="condition_reason_phase">Regen- oder Schneefall nicht eindeutig</string>
-    <string name="condition_reason_partial">Zeitraum nur teilweise abgedeckt</string>
-    <string name="condition_reason_majority">Mehrheit trotz fehlender Stunden nachgewiesen</string>
-    <string name="condition_reason_representative">Hinreichend repräsentative Stundenwerte</string>
-    <string name="condition_reason_no_dominant">Keine dominante Wetterlage nachgewiesen</string>
-    <string name="condition_reason_sun">Daten zu Sonnenaufgang oder -untergang fehlen</string>
-    <string name="condition_reason_disagreement">Modelle widersprechen sich</string>
-    <string name="condition_reason_daily_max">Der Tagescode beschreibt nicht unbedingt die vorherrschende Wetterlage</string>
-    <string name="condition_legend_not_probability">Diese Kennzeichnungen beschreiben Datenherkunft und Abdeckung, keine kalibrierte Trefferwahrscheinlichkeit. Tippen Sie auf ein Wettersymbol, um Quellen und Grenzen zu sehen.</string>
+    <string name="condition_legend_not_probability">Technische Statusangaben beschreiben die Modellübereinstimmung und verfügbare Daten, nicht die Trefferwahrscheinlichkeit. Ausführliche Diagnosen sind im JSON-Export verfügbar.</string>
 
     <!-- Themed condition explanation and contextual legend (V5). -->
     <string name="condition_detail_title">Vorhersagedetails</string>
@@ -1332,10 +1313,6 @@ Daten</string>
     <string name="home_scenario_unknown">Unbekannt</string>
     <string name="home_scenario_hourly_ranges">Stündliche Spannen</string>
     <string name="home_scenario_hourly_guide">Strich: Min–Max · Punkt: Median. —: fehlend. Verhältnis: verfügbare Modelle. Niederschlag und Böen: Intervall; Temperatur und Wolken: Beginn.</string>
-    <string name="condition_reason_wmo_precip_disagreement">Der momentane Wettercode und der Niederschlag im Zeitintervall können abweichen oder sich ändern. Die Wetterlage ist unsicher.</string>
-    <string name="condition_reason_possible_precip">Eine geringe Niederschlagsmenge oder -wahrscheinlichkeit belegt Regen nicht als vorherrschende Wetterlage.</string>
-    <string name="condition_reason_possible_fog">Nebel möglich (Sichtweite nicht verfügbar)</string>
-
     <string name="home_scenario_precipitation_uncertain">Niederschlag möglich oder Art unklar</string>
     <string name="sunshine_evidence_range">Bereich aus Daten und Annahmen: %1$d–%2$d min. Vertretene Familien: %3$d %%. Kein Konfidenzintervall.</string>
 
@@ -1348,13 +1325,8 @@ Daten</string>
 
     <string name="condition_weak_amount_wet_signal">Niederschlag möglich; messbare Mengen ohne Mehrheit.</string>
     <string name="sunshine_family_dispersion">Streuung der zentralen Schätzungen: %1$d–%2$d Min. (%3$d vollständige Familien).</string>
-    <string name="condition_reason_sky_interpolation">Geschätzte Zwischenkategorie des Himmels ohne exakte Modellstimme.</string>
-
     <string name="condition_wet_zero_central">Ein Niederschlagsszenario ist trotz zentraler Menge von null möglich. Die zentrale Menge steht nicht für alle Szenarien.</string>
-    <string name="weather_liquid_uncertain">Regen</string>
-    <string name="weather_frozen_uncertain">Schnee</string>
     <string name="weather_precip_type_uncertain">Niederschlag</string>
-    <string name="condition_reason_precip_type_disagreement">Die Modelle bestätigen Niederschlag, sind sich über die Art aber uneinig.</string>
     <string name="condition_episode_summary">Erwartete Wetterereignisse</string>
     <string name="condition_variable_sky">Wechselnde Bewölkung (abweichende Szenarien)</string>
     <string name="convergence_occurrence_dimension">Niederschlagsauftreten: %1$d %%</string>
@@ -1377,7 +1349,6 @@ Daten</string>
     <string name="divergence_wind">Wind stark unterschiedlich</string>
     <string name="divergence_gusts">Böen stark unterschiedlich</string>
     <string name="divergence_precip_type">Uneinigkeit über Niederschlagsart</string>
-    <string name="divergence_more">%1$s (+%2$d)</string>
     <string name="condition_partial_data_short">Teilweise Daten</string>
     <string name="public_rain_likely">Regen wahrscheinlich</string>
     <string name="public_precip_likely">Niederschlag wahrscheinlich</string>
@@ -1386,7 +1357,7 @@ Daten</string>
     <string name="public_variable_precip">Wechselhaft mit Niederschlag</string>
     <string name="public_trace_possible">Einzelne Tropfen möglich</string>
     <string name="public_trace_explanation">Die Bewölkung bleibt das Hauptmerkmal. Sehr leichter Niederschlag ist möglich.</string>
-    <string name="public_wet_disagreement_explanation">Die Modelle sind sich beim Niederschlag uneinig. Die angegebene Wahrscheinlichkeit hilft bei der Einordnung.</string>
+    <string name="public_wet_disagreement_explanation">Der Himmel bleibt die Hauptwetterlage. Die Daten weisen auch auf ein Niederschlagsrisiko hin.</string>
     <string name="public_variable_explanation">Trockene Phasen und Niederschlag können sich abwechseln.</string>
     <string name="public_type_explanation">Die Modelle erwarten Niederschlag, sind sich aber über die genaue Art uneinig.</string>
     <string name="public_ambiguous_explanation">Mehrere Wetterverläufe bleiben möglich.</string>
@@ -1399,4 +1370,38 @@ Daten</string>
     <string name="public_scenario_clear_between_rain">Auflockerungen zwischen Regenphasen</string>
     <string name="public_variable_rain">Wechselhaft mit Regen</string>
     <string name="condition_secondary_possible">Auch möglich: %1$s</string>
+
+    <!-- Public condition calculation explanation -->
+    <string name="condition_calculation_title">Wie diese Wetterlage ausgewählt wird</string>
+    <string name="condition_calculation_source_title">Verwendete Daten</string>
+    <string name="condition_calculation_consensus">Modellfamilien werden ausgeglichen gewichtet. Zuerst wird zwischen trockenem Wetter und Niederschlag unterschieden, dann werden Himmel oder Niederschlagsart genauer bestimmt.</string>
+    <string name="condition_calculation_period_consensus">Die stündlichen Wetterlagen werden für den Zeitraum zusammengefasst und unter Berücksichtigung der zeitlichen Abdeckung zwischen Modellfamilien verglichen.</string>
+    <string name="condition_calculation_native">Die vom Modell für diese Stunde gelieferte Wetterlage wird mit den verfügbaren Größen, darunter Niederschlag, abgeglichen.</string>
+    <string name="condition_calculation_variables">Die Wetterlage wird aus verfügbaren Größen desselben Modells wie Bewölkung, Niederschlag und Temperatur abgeleitet.</string>
+    <string name="condition_calculation_hourly">Die verfügbaren stündlichen Wetterlagen werden zusammengefasst, um das vorherrschende Wetter im Zeitraum zu bestimmen.</string>
+    <string name="condition_calculation_daily_maximum">Fehlt eine vorherrschende stündliche Wetterlage, dient das stärkste vom Modell für den Tag gemeldete Phänomen als Ersatz. Es beschreibt nicht zwingend den ganzen Tag.</string>
+
+    <string name="condition_calculation_votes_title">Verteilung der Vorhersagen</string>
+    <string name="condition_calculation_dry">Ohne Niederschlag</string>
+    <string name="condition_calculation_wet">Mit Niederschlag</string>
+    <string name="condition_calculation_unresolved">Unklar oder fehlend</string>
+    <string name="condition_calculation_votes_note">Unterstützung der Modellfamilien vor Anpassungen durch das Verfahren, einschließlich Spuren von Niederschlag. Diese Verteilung ist keine Niederschlagswahrscheinlichkeit.</string>
+    <string name="condition_calculation_reason_title">Warum diese Wahl?</string>
+    <string name="condition_calculation_probable_reason">Die Stimmen ergeben keine klare Entscheidung zwischen trocken und nass. Das hohe Risiko und die messbare vorhergesagte Menge sprechen für Niederschlag.</string>
+    <string name="condition_calculation_sky_votes">Stimmen zum Himmel</string>
+    <string name="condition_calculation_sky_majority">Die Mehrheit der Stimmen zum Himmel stützt die gewählte Bedingung.</string>
+    <string name="condition_calculation_sky_departure">Keine Kategorie hat die Mehrheit. Die vorhergesagte Bewölkung hilft bei der Auswahl zwischen gestützten Kategorien.</string>
+    <string name="condition_calculation_sky_interpolation">Keine Kategorie hat die Mehrheit. Die Bewölkung deutet auf einen Zwischenzustand hin.</string>
+    <string name="condition_calculation_sky_mode">Die Kategorie mit der größten Unterstützung wird gewählt.</string>
+    <string name="condition_calculation_sky_independent">Unabhängige Hinweise zum Himmel dienen der Einordnung, nicht als zweite Prognose.</string>
+    <string name="condition_calculation_cloud_value">Vorhergesagte Bewölkung: %1$s</string>
+    <string name="condition_calculation_sky_note">Anteile der verfügbaren gewichteten Stimmen zum Himmel, keine Wahrscheinlichkeiten für die Richtigkeit.</string>
+    <string name="condition_calculation_zero">Kein Niederschlagsbetrag</string>
+    <string name="condition_calculation_trace">Spuren von Niederschlag</string>
+    <string name="condition_calculation_measurable">Messbarer Niederschlag</string>
+    <string name="condition_calculation_amount_note">Anteile der Modellfamilien nach Niederschlagsmenge, nicht Niederschlagswahrscheinlichkeit. Spuren sind positive Mengen bis 0,1 mm pro Stunde.</string>
+    <string name="public_snow_possible">Schnee möglich</string>
+    <string name="public_freezing_possible">Gefrierender Regen möglich</string>
+    <string name="public_thunder_possible">Gewitter möglich</string>
+    <string name="public_variable_sky_explanation">Die Hinweise zum Himmel unterscheiden sich. Keine einzelne Bedingung beschreibt den gesamten Zeitraum.</string>
 </resources>

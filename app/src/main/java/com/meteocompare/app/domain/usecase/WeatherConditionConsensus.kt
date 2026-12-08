@@ -11,6 +11,7 @@ import com.meteocompare.app.domain.util.PrecipitationEvidence
 import com.meteocompare.app.domain.util.PrecipitationAmountEvidence
 import com.meteocompare.app.domain.util.ConditionAgreementDetails
 import com.meteocompare.app.domain.util.ConditionVoteDetail
+import com.meteocompare.app.domain.util.SkySelectionReason
 
 /**
  * Moteur de consensus hiérarchique des conditions météorologiques.
@@ -377,6 +378,30 @@ object WeatherConditionConsensus {
             if (!periodWeighted && amountFamilies > 0) share(freezingWithAmount) else null,
             parentMass?.let(::share)
         )
+        val selectedSky = central?.takeIf { it.isSky }
+        val explanationSkyMass = if (selectedSky == null) skyMass else {
+            val effectiveSky = if (occurrenceBranch) selectionSkyWeights else effective(entries.map { it.model }, skyLocalWeights)
+            buildMap<WeatherCondition, Double> {
+                for ((model, weight) in effectiveSky) {
+                    val leaf = if (occurrenceBranch) decisions[model]?.condition ?: entryByModel[model]?.value else entryByModel[model]?.value
+                    if (leaf?.isSky == true && (!occurrenceBranch || modelEvidence(model) == PrecipitationEvidence.DRY) && weight > 0.0)
+                        put(leaf, (get(leaf) ?: 0.0) + weight)
+                }
+            }
+        }
+        val explanationMass = explanationSkyMass.values.sum()
+        val skyVoteShares = if (explanationMass > 0.0) explanationSkyMass.mapValues { it.value / explanationMass } else emptyMap()
+        val skySelectionReason = when {
+            skyVoteShares.isEmpty() -> null
+            selectedSky == null -> SkySelectionReason.INDEPENDENT_EVIDENCE
+            else -> {
+                val cloud = if (occurrenceBranch) cloudCoverPercent?.takeIf { cloudCoverFamilyCount >= 2 && it.isFinite() && it in 0.0..100.0 }?.let(WeatherCondition::fromCloudCover) else robustCloud
+                val choice = cloudSkyChoice(SKY_CONDITIONS, explanationSkyMass, cloud)
+                if (choice != null && choice.first == selectedSky) choice.second
+                else if ((skyVoteShares[selectedSky] ?: 0.0) > 0.5 + 1e-12) SkySelectionReason.MAJORITY
+                else SkySelectionReason.CATEGORY_MODE
+            }
+        }
         val aggregateAmount = when {
             details.measurableShare?.let { it > 0.5 } == true -> PrecipitationAmountEvidence.MEASURABLE
             details.traceShare?.let { it > 0.5 } == true -> PrecipitationAmountEvidence.TRACE
@@ -423,7 +448,9 @@ object WeatherConditionConsensus {
             amountEvidence = aggregateAmount,
             agreementDetails = details,
             votes = audit,
-            skyCondition = bestSky
+            skyCondition = bestSky,
+            skyVoteShares = skyVoteShares,
+            skySelectionReason = skySelectionReason
         )
     }
 
@@ -672,6 +699,20 @@ object WeatherConditionConsensus {
     private fun adjacentSky(a: WeatherCondition, b: WeatherCondition): Boolean = a == b ||
         (skyRank(a)?.let { x -> skyRank(b)?.let { y -> abs(x - y) == 1 } } == true)
 
+    private fun cloudSkyChoice(conditions: Set<WeatherCondition>, weights: Map<WeatherCondition, Double>,
+        cloudCondition: WeatherCondition?): Pair<WeatherCondition, SkySelectionReason>? {
+        if (cloudCondition == null || cloudCondition !in conditions) return null
+        val skyMass = conditions.sumOf { weights[it] ?: 0.0 }
+        val majority = conditions.firstOrNull { (weights[it] ?: 0.0) > skyMass / 2.0 + 1e-12 }
+        if (majority != null) return majority to SkySelectionReason.MAJORITY
+        if ((weights[cloudCondition] ?: 0.0) > 0.0) return cloudCondition to SkySelectionReason.CLOUD_DEPARTURE
+        val rank = skyRank(cloudCondition)
+        if (rank != null && conditions.any { (weights[it] ?: 0.0) > 0.0 && (skyRank(it) ?: rank) < rank } &&
+            conditions.any { (weights[it] ?: 0.0) > 0.0 && (skyRank(it) ?: rank) > rank })
+            return cloudCondition to SkySelectionReason.CLOUD_INTERPOLATION
+        return null
+    }
+
     private fun resolveWeightedNode(
         node: Node,
         occurrence: Map<WeatherCondition, Double>,
@@ -679,16 +720,8 @@ object WeatherConditionConsensus {
         cloudCondition: WeatherCondition?
     ): WeatherCondition? {
         val weights = if (node.id == NodeId.NON_PRECIPITATION || node.id == NodeId.SKY) sky else occurrence
-        if (node.resolveSkyFromCloudCover && cloudCondition != null && cloudCondition in node.conditions) {
-            val skyMass = node.conditions.sumOf { weights[it] ?: 0.0 }
-            val majority = node.conditions.firstOrNull { (weights[it] ?: 0.0) > skyMass / 2.0 + 1e-12 }
-            if (majority != null) return majority
-            if ((weights[cloudCondition] ?: 0.0) > 0.0) return cloudCondition
-            val rank = skyRank(cloudCondition)
-            if (rank != null && node.conditions.any { (weights[it] ?: 0.0) > 0.0 && (skyRank(it) ?: rank) < rank } &&
-                node.conditions.any { (weights[it] ?: 0.0) > 0.0 && (skyRank(it) ?: rank) > rank }) return cloudCondition
-            // Unsupported extrapolation is not an interpolation. Fall through to
-            // categorical mode (or ambiguity on an exact tie).
+        if (node.resolveSkyFromCloudCover) {
+            cloudSkyChoice(node.conditions, weights, cloudCondition)?.let { return it.first }
         }
         if (node.children.isEmpty()) return node.conditions.singleOrNull()
         var best: Node? = null

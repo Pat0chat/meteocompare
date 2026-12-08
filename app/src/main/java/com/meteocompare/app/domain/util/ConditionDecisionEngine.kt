@@ -74,6 +74,10 @@ data class ConditionVoteDetail(
     val temporalCoverage: Double? = null
 )
 
+/** How the actual sky-selection branch chose its leaf. Independent evidence is
+ * labelled separately and must not be presented as the winning categorical vote. */
+enum class SkySelectionReason { MAJORITY, CLOUD_DEPARTURE, CLOUD_INTERPOLATION, CATEGORY_MODE, INDEPENDENT_EVIDENCE }
+
 enum class ConditionStatus { RELIABLE, ESTIMATED, INCOMPLETE, AMBIGUOUS, UNAVAILABLE }
 enum class ConditionOrigin { HOURLY_WMO, SAME_MODEL_VARIABLES, HOURLY_DOMINANT, DAILY_WMO_MAXIMUM, MODEL_CONSENSUS, NONE }
 enum class ConditionReason {
@@ -131,7 +135,12 @@ data class ConditionDecision(
     val significantEpisodes: List<SignificantPrecipitationEpisode> = emptyList(),
     /** Numeric evidence for the same interval; never rounded for decision thresholds. */
     val precipitationProbabilityRaw: Double? = null,
-    val centralCloudPercent: Double? = null
+    val centralCloudPercent: Double? = null,
+    /** Effective sky votes conditional on the represented sky categories. */
+    val skyVoteShares: Map<WeatherCondition, Double> = emptyMap(),
+    val skySelectionReason: SkySelectionReason? = null,
+    /** Supported sky categories from the day/night periods; not additional votes. */
+    val periodSkyConditions: List<WeatherCondition> = emptyList()
 ) {
     init {
         require(coverage.isFinite() && coverage in 0.0..1.0)
@@ -213,7 +222,7 @@ internal object ConditionDecisionEngine {
         val occurrenceProbability = precipitationIndex?.let { hourly.precipitationProbability.getOrNull(it) }?.takeIf { it in 0..100 }
         // Wet code at end is authoritative for the slot. If absent, a dry
         // start code is usable unless same-model slot rainfall clearly disagrees.
-        val wetEvidence = validPrecipitation != null && validPrecipitation > 0.1 &&
+        val wetEvidence = validPrecipitation != null && validPrecipitation > PrecipitationThresholds.HOURLY_OCCURRENCE_MM &&
             (occurrenceProbability == null || occurrenceProbability >= 50)
         val native = if (!upcoming) atStart else when {
             atEnd?.isWet() == true -> atEnd
@@ -257,7 +266,7 @@ internal object ConditionDecisionEngine {
         // In that case skip the derived wet icon and use independent sky evidence
         // if available. A native WMO code above always takes precedence.
         val wetScenarioIsDominant = occurrenceProbability == null || occurrenceProbability >= 50
-        if (validPrecipitation != null && validPrecipitation > 0.1 && wetScenarioIsDominant) {
+        if (validPrecipitation != null && validPrecipitation > PrecipitationThresholds.HOURLY_OCCURRENCE_MM && wetScenarioIsDominant) {
             // Near freezing, 2m temperature alone cannot establish the precipitation phase.
             // For warm air, a liquid classification is an explicitly marked estimate.
             // At/below +2C return an ambiguous result rather than falsely asserting snow.
@@ -276,7 +285,7 @@ internal object ConditionDecisionEngine {
         }
 
         val possibleWet = validPrecipitation != null && validPrecipitation > 0.0 &&
-            (validPrecipitation <= 0.1 || !wetScenarioIsDominant)
+            (validPrecipitation <= PrecipitationThresholds.HOURLY_OCCURRENCE_MM || !wetScenarioIsDominant)
         val possibleAlternatives = if (possibleWet) {
             val temperature = hourly.temperature2m.getOrNull(index)?.takeIf(Double::isFinite)
             if (temperature != null && temperature > 2.0) listOf(WeatherCondition.RAIN)

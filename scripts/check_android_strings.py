@@ -70,9 +70,8 @@ def resource_definitions() -> tuple[dict[tuple[str, str], Path], list[str]]:
 
 def resource_references() -> set[tuple[str, str]]:
     referenced: set[tuple[str, str]] = set()
-    for source_set in ("main", "test", "androidTest"):
-        source_dir = ANDROID_APP / "src" / source_set
-        if not source_dir.exists():
+    for source_dir in sorted((ANDROID_APP / "src").iterdir()):
+        if not source_dir.is_dir():
             continue
         for path in source_dir.rglob("*"):
             if not path.is_file() or path.suffix not in SOURCE_EXTENSIONS:

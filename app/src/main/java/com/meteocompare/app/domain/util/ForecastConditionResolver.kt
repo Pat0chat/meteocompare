@@ -34,7 +34,37 @@ internal object ForecastConditionResolver {
             model to ConditionDecisionEngine.period(series, date, zone, period, window, nextWindow)
         }
         val decision = consensusFromDecisions(byModel, zone, cloudCoverPercent, cloudCoverFamilyCount, eligible - forecast.seriesByModel.keys)
-        return if (period == DailyConditionPeriod.FULL_DAY) decision.copy(significantEpisodes = forecast.precipitationEpisodes(date, zone)) else decision
+        return if (period == DailyConditionPeriod.FULL_DAY) {
+            val withEpisodes = decision.copy(significantEpisodes = forecast.precipitationEpisodes(date, zone))
+            if (decision.condition == null && decision.precipitationEvidence == PrecipitationEvidence.DRY)
+                withPeriodSky(withEpisodes, periodConsensus(forecast, date, zone, DailyConditionPeriod.DAY, solar),
+                    periodConsensus(forecast, date, zone, DailyConditionPeriod.NIGHT, solar, nextSolar))
+            else withEpisodes
+        } else decision
+    }
+
+    /** Reuse already resolved periods where available; do not turn a missing period into dry evidence. */
+    fun withPeriodSky(full: ConditionDecision, day: ConditionDecision, night: ConditionDecision): ConditionDecision {
+        if (full.condition != null || full.precipitationEvidence != PrecipitationEvidence.DRY) return full
+        val skies = listOf(day, night).flatMap { period ->
+            if (period.coverage < 0.75 || period.precipitationEvidence != PrecipitationEvidence.DRY ||
+                period.status == ConditionStatus.INCOMPLETE || period.status == ConditionStatus.UNAVAILABLE) emptyList()
+            else {
+                val selected = period.condition?.takeIf { it.isSky }
+                val independent = period.skyCondition?.takeIf { it.isSky && (period.agreementDetails?.skyCoverage ?: 0.0) >= 0.75 }
+                when {
+                    selected != null -> listOf(selected)
+                    independent != null -> listOf(independent)
+                    period.agreementDetails?.occurrenceCorroborated == true && (period.agreementDetails.skyCoverage ?: 0.0) >= 0.75 -> {
+                        val strongest = period.skyVoteShares.values.maxOrNull()
+                        if (strongest == null) emptyList()
+                        else period.skyVoteShares.filterValues { kotlin.math.abs(it - strongest) <= 1e-12 }.keys.toList()
+                    }
+                    else -> emptyList()
+                }
+            }
+        }.distinct()
+        return full.copy(periodSkyConditions = skies)
     }
 
     /** Preserve every model decision, including null conditions and diagnostics. */

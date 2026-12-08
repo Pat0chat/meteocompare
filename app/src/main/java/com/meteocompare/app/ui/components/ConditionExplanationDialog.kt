@@ -1,13 +1,16 @@
 package com.meteocompare.app.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material3.Icon
 import androidx.compose.material3.HorizontalDivider
@@ -24,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -43,8 +47,8 @@ import com.meteocompare.app.domain.util.*
 import java.text.NumberFormat
 import kotlin.math.roundToInt
 
-/** Public explanation: one headline, one plain-language message and relevant weather quantities.
- * Technical vote metrics remain in the diagnostic export, not in the popup. */
+/** Public explanation: a headline, weather values and a short visual account of the selection.
+ * Exact-condition agreement, native support and effective weights stay in the diagnostic export. */
 @Composable
 internal fun ConditionExplanationDialog(
     condition: WeatherCondition?,
@@ -102,7 +106,9 @@ internal fun ConditionExplanationDialog(
             status == ConditionStatus.UNAVAILABLE -> R.string.condition_status_unavailable_desc
             status == ConditionStatus.INCOMPLETE -> R.string.public_partial_explanation
             public.qualifier == PublicForecastQualifier.TRACE_POSSIBLE -> R.string.public_trace_explanation
-            public.qualifier == PublicForecastQualifier.PRECIPITATION_PROBABLE || public.qualifier == PublicForecastQualifier.PRECIPITATION_POSSIBLE -> R.string.public_wet_disagreement_explanation
+            public.qualifier == PublicForecastQualifier.PRECIPITATION_PROBABLE -> R.string.condition_calculation_probable_reason
+            public.qualifier == PublicForecastQualifier.PRECIPITATION_POSSIBLE -> if (public.condition?.isSky == true) R.string.public_wet_disagreement_explanation else R.string.public_zero_amount_explanation
+            public.qualifier == PublicForecastQualifier.VARIABLE_SKY -> R.string.public_variable_sky_explanation
             public.qualifier == PublicForecastQualifier.VARIABLE_WITH_PRECIPITATION -> R.string.public_variable_explanation
             condition?.isGenericPrecipitation == true -> R.string.public_type_explanation
             status == ConditionStatus.AMBIGUOUS -> R.string.public_ambiguous_explanation
@@ -123,8 +129,14 @@ internal fun ConditionExplanationDialog(
                     verticalAlignment = Alignment.Top
                 ) {
                     Icon(Icons.Outlined.Info, contentDescription = null, modifier = Modifier.size(22.dp))
-                    Text(stringResource(it), modifier = Modifier.weight(1f).testTag("condition_public_explanation"),
-                        style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (status != ConditionStatus.UNAVAILABLE) {
+                            Text(stringResource(R.string.condition_calculation_reason_title),
+                                style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        }
+                        Text(stringResource(it), modifier = Modifier.testTag("condition_public_explanation"),
+                            style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
             }
         }
@@ -142,8 +154,13 @@ internal fun ConditionExplanationDialog(
                 }
                 ConditionWeatherValues(probabilityTile, amountTile)
             }
+            if (status != ConditionStatus.UNAVAILABLE && decision.origin != ConditionOrigin.NONE) {
+                ConditionCalculationPanel(decision, public, isNight)
+            }
             val alternatives = if (status == ConditionStatus.AMBIGUOUS || condition?.isGenericPrecipitation == true || public.qualifier == PublicForecastQualifier.PRECIPITATION_PROBABLE || public.qualifier == PublicForecastQualifier.PRECIPITATION_POSSIBLE)
-                visibleConditionAlternatives(decision).filter { it != public.condition }.take(2) else emptyList()
+                visibleConditionAlternatives(decision)
+                    .filter { weatherConditionLabelRes(it) != weatherConditionLabelRes(public.condition) }
+                    .distinctBy(::weatherConditionLabelRes).take(2) else emptyList()
             if (alternatives.isNotEmpty()) {
                 Text(stringResource(R.string.condition_explanation_alternatives_title),
                     style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
@@ -182,6 +199,155 @@ internal fun ConditionExplanationDialog(
                 }
             }
         }
+    }
+}
+
+/** Explain actual evidence without exposing technical confidence scores or inventing votes. */
+@Composable
+private fun ConditionCalculationPanel(decision: ConditionDecision, public: PublicForecastCondition, isNight: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    val source = when (decision.origin) {
+        ConditionOrigin.MODEL_CONSENSUS -> if (decision.timeWindow?.kind == ConditionWindowKind.PERIOD)
+            R.string.condition_calculation_period_consensus else R.string.condition_calculation_consensus
+        ConditionOrigin.HOURLY_WMO -> R.string.condition_calculation_native
+        ConditionOrigin.SAME_MODEL_VARIABLES -> R.string.condition_calculation_variables
+        ConditionOrigin.HOURLY_DOMINANT -> R.string.condition_calculation_hourly
+        ConditionOrigin.DAILY_WMO_MAXIMUM -> R.string.condition_calculation_daily_maximum
+        ConditionOrigin.NONE -> return
+    }
+    Column(modifier = Modifier.fillMaxWidth().testTag("condition_calculation_panel"),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.condition_calculation_title),
+            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Surface(shape = RoundedCornerShape(16.dp), color = scheme.surfaceContainerLow,
+            modifier = Modifier.fillMaxWidth(), border = BorderStroke(1.dp, scheme.outlineVariant)) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Icon(Icons.Outlined.Layers, contentDescription = null, tint = scheme.primary,
+                        modifier = Modifier.size(28.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(stringResource(R.string.condition_calculation_source_title),
+                            style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(source), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+                // Show the evidence relevant to the public decision, not a second headline.
+                if (decision.origin == ConditionOrigin.MODEL_CONSENSUS) {
+                    val detail = decision.agreementDetails
+                    val showSky = public.condition?.isSky == true &&
+                        (public.qualifier in setOf(PublicForecastQualifier.NORMAL, PublicForecastQualifier.VARIABLE_SKY) ||
+                            (public.qualifier == PublicForecastQualifier.TRACE_POSSIBLE && public.condition == decision.condition &&
+                                decision.skySelectionReason in setOf(SkySelectionReason.CLOUD_DEPARTURE, SkySelectionReason.CLOUD_INTERPOLATION))) &&
+                        decision.skyVoteShares.isNotEmpty()
+                    if (showSky) {
+                        HorizontalDivider(color = scheme.outlineVariant)
+                        ConditionSkyIllustration(decision, public, isNight)
+                    } else if (decision.timeWindow?.kind == ConditionWindowKind.HOURLY) {
+                        val zero = detail?.zeroShare
+                        val trace = detail?.traceShare
+                        val measurable = detail?.measurableShare
+                        val dry = detail?.dryShare
+                        val wet = detail?.wetShare
+                        if (zero != null && trace != null && measurable != null &&
+                            listOf(zero, trace, measurable).all { it in 0.0..1.0 } && zero + trace + measurable <= 1.0 + 1e-9) {
+                            HorizontalDivider(color = scheme.outlineVariant)
+                            ConditionAmountIllustration(zero, trace, measurable)
+                        } else if (dry != null && wet != null && dry in 0.0..1.0 && wet in 0.0..1.0 && dry + wet <= 1.0 + 1e-9) {
+                            HorizontalDivider(color = scheme.outlineVariant)
+                            ConditionOccurrenceIllustration(dry, wet)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConditionSkyIllustration(decision: ConditionDecision, public: PublicForecastCondition, isNight: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    val format = NumberFormat.getPercentInstance(LocalConfiguration.current.locales[0]).apply { maximumFractionDigits = 1 }
+    val actualSelection = public.condition == decision.condition && public.qualifier in setOf(PublicForecastQualifier.NORMAL, PublicForecastQualifier.TRACE_POSSIBLE)
+    val reason = if (actualSelection) decision.skySelectionReason else SkySelectionReason.INDEPENDENT_EVIDENCE
+    val reasonRes = when (reason) {
+        SkySelectionReason.MAJORITY -> R.string.condition_calculation_sky_majority
+        SkySelectionReason.CLOUD_DEPARTURE -> R.string.condition_calculation_sky_departure
+        SkySelectionReason.CLOUD_INTERPOLATION -> R.string.condition_calculation_sky_interpolation
+        SkySelectionReason.CATEGORY_MODE -> R.string.condition_calculation_sky_mode
+        SkySelectionReason.INDEPENDENT_EVIDENCE, null -> R.string.condition_calculation_sky_independent
+    }
+    Column(Modifier.fillMaxWidth().testTag("condition_sky_illustration"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.condition_calculation_sky_votes), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        decision.skyVoteShares.entries.sortedByDescending { it.value }.forEach { (sky, share) ->
+            val selected = actualSelection && sky == public.condition
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                WeatherIconDecorative(sky, size = 28.dp, isNight = isNight)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(stringResource(weatherConditionLabelRes(sky)), style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+                    Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(scheme.surfaceContainerHighest)) {
+                        Box(Modifier.fillMaxWidth(share.toFloat().coerceIn(0f, 1f)).fillMaxHeight()
+                            .background(if (selected) scheme.primary else scheme.tertiary))
+                    }
+                }
+                Text(format.format(share), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        if (reason == SkySelectionReason.CLOUD_DEPARTURE || reason == SkySelectionReason.CLOUD_INTERPOLATION) {
+            decision.centralCloudPercent?.takeIf { it.isFinite() && it in 0.0..100.0 }?.let { cloud ->
+                Text(stringResource(R.string.condition_calculation_cloud_value, format.format(cloud / 100.0)),
+                    style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            }
+        }
+        Text(stringResource(reasonRes), modifier = Modifier.testTag("condition_sky_selection_reason"),
+            style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.condition_calculation_sky_note), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun ConditionOccurrenceIllustration(dry: Double, wet: Double) {
+    val scheme = MaterialTheme.colorScheme
+    val unresolved = (1.0 - dry - wet).coerceAtLeast(0.0)
+    ConditionShareIllustration(listOf(
+        Triple(dry, R.string.condition_calculation_dry, scheme.tertiary),
+        Triple(wet, R.string.condition_calculation_wet, scheme.primary),
+        Triple(unresolved, R.string.condition_calculation_unresolved, scheme.outline)
+    ), "condition_occurrence_illustration", R.string.condition_calculation_votes_note)
+}
+
+@Composable
+private fun ConditionAmountIllustration(zero: Double, trace: Double, measurable: Double) {
+    val scheme = MaterialTheme.colorScheme
+    ConditionShareIllustration(listOf(
+        Triple(zero, R.string.condition_calculation_zero, scheme.tertiary),
+        Triple(trace, R.string.condition_calculation_trace, scheme.secondary),
+        Triple(measurable, R.string.condition_calculation_measurable, scheme.primary),
+        Triple((1.0 - zero - trace - measurable).coerceAtLeast(0.0), R.string.condition_calculation_unresolved, scheme.outline)
+    ), "condition_amount_illustration", R.string.condition_calculation_amount_note)
+}
+
+@Composable
+private fun ConditionShareIllustration(portions: List<Triple<Double, Int, androidx.compose.ui.graphics.Color>>, tag: String, note: Int) {
+    val scheme = MaterialTheme.colorScheme
+    val format = NumberFormat.getPercentInstance(LocalConfiguration.current.locales[0]).apply { maximumFractionDigits = 1 }
+    Column(Modifier.fillMaxWidth().testTag(tag), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(stringResource(R.string.condition_calculation_votes_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        Row(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp)).background(scheme.surfaceContainerHighest)) {
+            portions.forEach { (share, _, color) ->
+                if (share > 1e-9) Spacer(Modifier.weight(share.toFloat()).fillMaxHeight().background(color))
+            }
+        }
+        portions.forEachIndexed { index, (share, label, color) ->
+            if (index < portions.lastIndex || share > 1e-9) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(color))
+                    Text(stringResource(label), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    Text(format.format(share), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+        Text(stringResource(note), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
     }
 }
 

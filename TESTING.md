@@ -602,15 +602,12 @@ consommateurs JUnit ajoutent 1 178 scénarios d'équivalence :
 
 | Consommateur | Scénarios | Comparaison |
 |---|---:|---|
-| `SolarWindowEquivalenceTest` | 600 | Ancien algorithme, résultat complet et provenance |
+| `SolarWindowEquivalenceTest` | 600 | Oracle physique indépendant, résultat et provenance |
 | `ClimateBoundedEquivalenceTest` | 150 | Ancienne agrégation, ordre exact des additions |
-| `TimelineV1250EquivalenceTest` | 128 | Empreintes du code v1.25.0, quatre moteurs, objets horaires/journaliers, événements, diagnostics et enrichissements |
+| `TimelineNumericEquivalenceTest` | 128 | Empreintes numériques v1.25.1, quatre moteurs, points horaires et journaliers |
 | `TimelineEventAssignmentTest` | 300 | Ancienne affectation, égalités et doublons |
 
-Les empreintes `timeline_v1250_sha256.tsv` ont été calculées à partir des sources
-v1.25.0, avant exécution sur le candidat ; elles ne doivent pas être régénérées
-avec le candidat pour résoudre un échec. La sérialisation utilisée est celle des
-objets Kotlin (vérification stricte, non un format d'échange public). Les preuves
+Les empreintes numériques actives `timeline_v1251_numeric_sha256.tsv` ont été calculées avant les corrections du candidat et ne doivent pas être régénérées pour résoudre un échec. Les anciennes empreintes complètes v1.25.0 sont archivées hors du classpath de test dans `docs/weather-reliability/timeline_v1250_sha256.tsv`. Les preuves
 `METEOCOMPARE_CONSOLIDATION_V1` ne sont émises qu'après les assertions, et les
 rapports Debug/Release exigent les compteurs exacts. Le test ERA5 réel exige en
 plus l'égalité exacte avec l'agrégateur v1.25.0 et conserve l'oracle Decimal
@@ -644,3 +641,7 @@ et thème sombre) et `CityDetailContentTest.dailyTimelineReceivesClimateNormalsA
 obligatoires sur API 35 et 36 via `--require-v1251` dans Quality checks et Release.
 Les benchmarks historiques restent inchangés : ils n'injectent pas de référence
 climatique dans leurs fixtures, afin de préserver la comparabilité.
+
+### Rejeu des exports réels
+
+Les 23 fixtures réelles sont consommées par `ParisForecastReplayTest`, `CoastalForecastReplayTest` et `GlobalForecastReplayTest`, avec le lecteur commun `RealForecastReplay`. Les 391 000 comparaisons numériques et 15 000 points techniques (exports v4 à v6) sont des références figées, non des observations. Les reçus de rejeu sont obligatoires dans les deux variantes Debug et Release avec `--require-corpus both`. Ne pas supprimer un corpus utilisé ni recalculer les résultats attendus pour faire passer un test.

@@ -28,6 +28,8 @@ import com.meteocompare.app.domain.model.VigilanceScope
 import com.meteocompare.app.domain.model.WeatherCondition
 import com.meteocompare.app.testutil.TestFixtures
 import com.meteocompare.app.ui.theme.MeteoCompareTheme
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import kotlin.math.abs
@@ -141,6 +143,13 @@ class CityCardExpansionUiTest {
         assertExpanded(TestFixtures.paris.id, false)
         assertExpanded(TestFixtures.lyon.id, true)
         composeRule.onNodeWithTag("forecast_divergence_summary", useUnmergedTree = true).assertDoesNotExist()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val spoken = com.meteocompare.app.ui.accessibility.A11yFormatter.cityCardDescription(
+            context.resources, paris.copy(forecast = loaded))
+        divergent.strongDivergences.forEach { dimension ->
+            val label = context.getString(com.meteocompare.app.core.locale.divergenceLabelRes(dimension))
+            assertFalse(spoken.contains(label))
+        }
     }
 
     @Test fun collapsed_city_shows_condition_temperatures_rain_wind_cloud_and_convergence() {

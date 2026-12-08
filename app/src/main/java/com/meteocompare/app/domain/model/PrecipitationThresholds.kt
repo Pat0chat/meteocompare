@@ -10,8 +10,7 @@ package com.meteocompare.app.domain.model
  * cumul journalier, 0,1 mm sert de seuil sensible de repli quand la PoP native
  * journalière n'est pas disponible.
  *
- * Les seuils d'intensité (bruine / averses / pluie) restent distincts : ils
- * décrivent la nature du phénomène, pas son occurrence.
+ * La quantité ne suffit pas à distinguer bruine, averses et pluie continue.
  */
 object PrecipitationThresholds {
     const val HOURLY_OCCURRENCE_MM = 0.1

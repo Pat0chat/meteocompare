@@ -21,6 +21,9 @@ class WeatherHierarchyDiagnosticsTest {
             WeatherCondition.OVERCAST, WeatherCondition.MAINLY_CLEAR)) { m, c -> ForecastConsensus.Entry(m, c) }
         for (cloud in listOf(0.0, 20.0, 45.0, 88.0, 90.0, 100.0)) {
             assertEquals(WeatherCondition.OVERCAST, WeatherConditionConsensus.resolve(entries, cloud).value)
+            val d = WeatherConditionConsensus.resolveDecision(entries, cloudCoverPercent = cloud, cloudCoverFamilyCount = 4)
+            assertEquals(SkySelectionReason.MAJORITY, d.skySelectionReason)
+            assertEquals(0.75, checkNotNull(d.skyVoteShares[WeatherCondition.OVERCAST]), 1e-12)
         }
     }
 
@@ -32,11 +35,14 @@ class WeatherHierarchyDiagnosticsTest {
         assertEquals(0.0, checkNotNull(d.agreement), 1e-12)
         assertEquals(ConditionStatus.ESTIMATED, d.status)
         assertTrue(ConditionReason.SKY_INTERPOLATION in d.reasons)
+        assertEquals(SkySelectionReason.CLOUD_INTERPOLATION, d.skySelectionReason)
+        assertEquals(mapOf(WeatherCondition.CLEAR to 0.5, WeatherCondition.OVERCAST to 0.5), d.skyVoteShares)
         assertTrue(checkNotNull(d.agreementDetails).occurrenceCorroborated)
         val adjacent = entries.mapIndexed { i, e -> if (i == 1) e.copy(value = WeatherCondition.MAINLY_CLEAR) else e }
         assertNull(WeatherConditionConsensus.resolve(adjacent, 100.0).value)
         val a = WeatherConditionConsensus.resolveDecision(adjacent, cloudCoverPercent = 10.0, cloudCoverFamilyCount = 2)
         assertEquals(0.5, checkNotNull(a.agreement), 1e-12)
+        assertEquals(SkySelectionReason.CLOUD_DEPARTURE, a.skySelectionReason)
         assertEquals(1.0, checkNotNull(a.agreementDetails?.hierarchicalSkyAgreement), 1e-12)
         assertEquals(ConditionStatus.ESTIMATED, a.status)
     }
@@ -49,6 +55,7 @@ class WeatherHierarchyDiagnosticsTest {
         val d = ForecastConditionResolver.consensusFromDecisions(byModel, ZoneOffset.UTC, captureVotes = true)
         assertEquals(WeatherCondition.OVERCAST, d.condition)
         assertEquals(0.8, d.coverage, 1e-12)
+        assertEquals(0.625, checkNotNull(d.skyVoteShares[WeatherCondition.OVERCAST]), 1e-12)
         assertEquals(0.5, checkNotNull(d.agreement), 1e-12)
         val votes = checkNotNull(d.votes)
         assertEquals(3.2, votes.sumOf { it.occurrenceWeight }, 1e-12)
@@ -88,7 +95,6 @@ class WeatherHierarchyDiagnosticsTest {
         assertEquals(0.75, checkNotNull(detail.occurrenceAgreement), 1e-12)
         assertNull(detail.nativeSupport)
         assertTrue(hasCorroboratedOccurrence(d))
-        assertFalse(hasCorroboratedScenario(d))
         assertEquals(ConditionVisualTreatment.NORMAL, conditionVisualTreatment(d.condition, d))
     }
 

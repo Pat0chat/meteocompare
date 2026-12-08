@@ -1,5 +1,6 @@
 package com.meteocompare.app.domain.util
 
+import com.meteocompare.app.domain.model.PrecipitationThresholds
 import com.meteocompare.app.domain.model.WeatherCondition
 
 /**
@@ -11,7 +12,7 @@ internal enum class ConditionVisualTreatment {
 }
 
 /** Public headline is deliberately separate from the frozen deterministic vote. */
-internal enum class PublicForecastQualifier { NORMAL, TRACE_POSSIBLE, PRECIPITATION_PROBABLE, PRECIPITATION_POSSIBLE, VARIABLE_WITH_PRECIPITATION }
+internal enum class PublicForecastQualifier { NORMAL, TRACE_POSSIBLE, PRECIPITATION_PROBABLE, PRECIPITATION_POSSIBLE, VARIABLE_WITH_PRECIPITATION, VARIABLE_SKY }
 internal data class PublicForecastCondition(val condition: WeatherCondition?, val qualifier: PublicForecastQualifier = PublicForecastQualifier.NORMAL, val secondaryCondition: WeatherCondition? = null)
 
 internal fun publicForecastCondition(condition: WeatherCondition?, decision: ConditionDecision?): PublicForecastCondition {
@@ -20,31 +21,60 @@ internal fun publicForecastCondition(condition: WeatherCondition?, decision: Con
     val detail = decision.agreementDetails
     val probability = decision.precipitationProbabilityRaw?.takeIf { it.isFinite() && it in 0.0..1.0 }
     val amount = decision.centralPrecipitationMm
-    val sky = decision.skyCondition ?: decision.centralCloudPercent?.takeIf { (detail?.skyCoverage ?: 0.0) >= 0.75 && it.isFinite() && it in 0.0..100.0 }?.let(WeatherCondition::fromCloudCover)
+    val sky = decision.skyCondition?.takeIf { it.isSky && (detail?.skyCoverage ?: 0.0) >= 0.75 } ?: condition?.takeIf { it.isSky } ?: decision.centralCloudPercent?.takeIf { (detail?.skyCoverage ?: 0.0) >= 0.75 && it.isFinite() && it in 0.0..100.0 }?.let(WeatherCondition::fromCloudCover)
     val candidates = (listOfNotNull(condition) + decision.alternatives).distinct()
     val serious = candidates.any { it == WeatherCondition.FREEZING_RAIN || it == WeatherCondition.THUNDERSTORM || it == WeatherCondition.SNOW || it == WeatherCondition.SNOW_SHOWERS || it == WeatherCondition.FROZEN_PRECIPITATION_UNCERTAIN }
     val liquid = candidates.any { it == WeatherCondition.RAIN || it == WeatherCondition.RAIN_SHOWERS || it == WeatherCondition.DRIZZLE || it == WeatherCondition.LIQUID_PRECIPITATION_UNCERTAIN }
     val wetIcon = if (liquid && !serious) WeatherCondition.LIQUID_PRECIPITATION_UNCERTAIN else WeatherCondition.PRECIPITATION_TYPE_UNCERTAIN
     val daily = decision.timeWindow?.kind == ConditionWindowKind.PERIOD
+    val knownAmounts = (detail?.amountCoverage ?: 0.0) >= 0.75
+    val measurable = detail?.measurableShare ?: 0.0
+    val traceOnly = knownAmounts && detail?.measurableShare != null && measurable <= 1e-12 && (detail.traceShare ?: 0.0) > 0.0
+    val selectedHazard = condition in setOf(WeatherCondition.SNOW, WeatherCondition.SNOW_SHOWERS,
+        WeatherCondition.FROZEN_PRECIPITATION_UNCERTAIN, WeatherCondition.FREEZING_RAIN, WeatherCondition.THUNDERSTORM)
     if (daily) {
-        if ((condition == null || condition.isSky) && (decision.significantEpisodes.isNotEmpty() || (probability != null && probability >= 0.60 && amount != null && amount > 0.1))) {
+        if ((condition == null || condition.isSky) && (decision.significantEpisodes.isNotEmpty() || (probability != null && probability >= 0.60 && amount != null && amount > PrecipitationThresholds.DAILY_OCCURRENCE_MM))) {
             val episode = decision.significantEpisodes.maxByOrNull { it.condition.severityRank }?.condition
             val secondary = episode ?: wetIcon
             return PublicForecastCondition(sky ?: secondary, PublicForecastQualifier.VARIABLE_WITH_PRECIPITATION, secondary)
         }
+        // The daily accumulation cannot establish drop size. A wet dominant day
+        // with a measurable total is better summarized by its liquid parent.
+        if (condition == WeatherCondition.DRIZZLE && amount != null && amount > PrecipitationThresholds.DAILY_OCCURRENCE_MM &&
+            decision.precipitationEvidence == PrecipitationEvidence.WET)
+            return PublicForecastCondition(WeatherCondition.LIQUID_PRECIPITATION_UNCERTAIN)
+        if (condition == null && decision.precipitationEvidence == PrecipitationEvidence.DRY && amount == 0.0 &&
+            probability != null && probability < 0.20 && decision.periodSkyConditions.isNotEmpty()) {
+            val representative = sky ?: decision.periodSkyConditions.first()
+            return PublicForecastCondition(representative, PublicForecastQualifier.VARIABLE_SKY)
+        }
+        // The separate day/night rows do not carry the full-day PoP or amount.
+        // A corroborated dry period with conflicting sky votes can still be
+        // described as variable, without copying a numeric total across periods.
+        if (condition == null && decision.precipitationEvidence == PrecipitationEvidence.DRY &&
+            detail?.occurrenceCorroborated == true && (detail.skyCoverage ?: 0.0) >= 0.75 &&
+            decision.skyVoteShares.size >= 2 && amount == null && probability == null && !serious) {
+            val representative = sky ?: decision.skyVoteShares.maxByOrNull { it.value }?.key
+            return PublicForecastCondition(representative, PublicForecastQualifier.VARIABLE_SKY)
+        }
+        if (selectedHazard && amount == 0.0)
+            return PublicForecastCondition(condition, PublicForecastQualifier.PRECIPITATION_POSSIBLE)
         return original
     }
     if (decision.timeWindow?.kind != ConditionWindowKind.HOURLY) return original
+    if (selectedHazard && amount == 0.0)
+        return PublicForecastCondition(condition, PublicForecastQualifier.PRECIPITATION_POSSIBLE)
     // Only downplay known trace-only liquid signals, never unknown amounts or hazards.
-    if (!serious && liquid && sky != null && probability != null && probability <= 0.10 && amount == 0.0 &&
-        (detail?.amountCoverage ?: 0.0) >= 0.75 && (detail?.measurableShare ?: 1.0) <= 1e-12 && (detail?.traceShare ?: 0.0) > 0.0) {
-        return PublicForecastCondition(if (condition?.isSky == true) condition else sky, PublicForecastQualifier.TRACE_POSSIBLE)
+    if (!serious && liquid && sky != null && probability != null && amount == 0.0 && traceOnly) {
+        val primary = if (condition?.isSky == true) condition else sky
+        return if (probability < 0.20) PublicForecastCondition(primary, PublicForecastQualifier.TRACE_POSSIBLE)
+        else PublicForecastCondition(primary, PublicForecastQualifier.PRECIPITATION_POSSIBLE, wetIcon)
     }
     // Preserve the deterministic tie in diagnostics. Use native-probability consolidation only with positive measurable evidence.
     if (decision.precipitationEvidence == PrecipitationEvidence.UNCERTAIN && probability != null && (detail?.amountCoverage ?: 0.0) >= 0.75) {
-        if (probability >= 0.60 && amount != null && amount > 0.1 && (detail?.measurableShare ?: 0.0) > 0.0)
+        if (probability >= 0.60 && amount != null && amount > PrecipitationThresholds.HOURLY_OCCURRENCE_MM && (detail?.measurableShare ?: 0.0) > 0.0)
             return PublicForecastCondition(wetIcon, PublicForecastQualifier.PRECIPITATION_PROBABLE)
-        if (sky != null && probability >= 0.20 && (detail?.measurableShare ?: 0.0) > 0.0)
+        if (sky != null && measurable > 0.0 && (amount == 0.0 || probability >= 0.20))
             return PublicForecastCondition(sky, PublicForecastQualifier.PRECIPITATION_POSSIBLE, wetIcon)
     }
     // A selected wet category can coexist with a dry numerical central scenario.
@@ -54,6 +84,9 @@ internal fun publicForecastCondition(condition: WeatherCondition?, decision: Con
         (detail?.amountCoverage ?: 0.0) >= 0.75 && (detail?.measurableShare ?: 0.0) > 0.0) {
         return PublicForecastCondition(sky, PublicForecastQualifier.PRECIPITATION_POSSIBLE, wetIcon)
     }
+    if (condition == null && decision.precipitationEvidence == PrecipitationEvidence.DRY && sky != null &&
+        knownAmounts && probability != null && amount == 0.0 && probability < 0.20 && !serious)
+        return PublicForecastCondition(sky, PublicForecastQualifier.VARIABLE_SKY)
     if (condition == WeatherCondition.DRIZZLE && amount != null && amount >= 1.0 && (detail?.measurableShare ?: 0.0) >= 0.5 && (detail?.phaseAgreement ?: 1.0) < 0.75 && liquid && !serious)
         return PublicForecastCondition(WeatherCondition.LIQUID_PRECIPITATION_UNCERTAIN)
     return original
@@ -82,10 +115,6 @@ internal fun hasCorroboratedOccurrence(decision: ConditionDecision?): Boolean =
         decision.status != ConditionStatus.INCOMPLETE && decision.status != ConditionStatus.UNAVAILABLE &&
         decision.agreementDetails?.occurrenceCorroborated == true &&
         (decision.precipitationEvidence == PrecipitationEvidence.WET || decision.precipitationEvidence == PrecipitationEvidence.DRY)
-
-internal fun hasCorroboratedScenario(decision: ConditionDecision?): Boolean =
-    hasCorroboratedOccurrence(decision) && decision?.status != ConditionStatus.AMBIGUOUS &&
-        (decision?.agreementDetails?.parentConditionAgreement ?: 0.0) >= 0.75
 
 /** Use distinct, genuine alternatives; never repeat the same icon twice. */
 internal fun visibleConditionAlternatives(decision: ConditionDecision?): List<WeatherCondition> {

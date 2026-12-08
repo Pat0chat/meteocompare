@@ -32,8 +32,8 @@ class WeatherConditionResourcesTest {
     fun genericConditionsKeepDistinctEnumAndUsePublicResources() {
         val generic = WeatherCondition.LIQUID_PRECIPITATION_UNCERTAIN
         assertNotEquals(WeatherCondition.RAIN, generic)
-        assertEquals(R.string.weather_liquid_uncertain, forecastConditionLabelRes(generic, null))
-        assertEquals(R.string.weather_frozen_uncertain, forecastConditionLabelRes(WeatherCondition.FROZEN_PRECIPITATION_UNCERTAIN, null))
+        assertEquals(R.string.weather_rain, forecastConditionLabelRes(generic, null))
+        assertEquals(R.string.weather_snow, forecastConditionLabelRes(WeatherCondition.FROZEN_PRECIPITATION_UNCERTAIN, null))
         assertEquals(R.string.weather_precip_type_uncertain, forecastConditionLabelRes(WeatherCondition.PRECIPITATION_TYPE_UNCERTAIN, null))
         val ambiguous = com.meteocompare.app.domain.util.ConditionDecision(null,
             com.meteocompare.app.domain.util.ConditionStatus.AMBIGUOUS,

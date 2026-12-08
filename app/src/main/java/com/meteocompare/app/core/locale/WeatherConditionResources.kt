@@ -34,8 +34,8 @@ internal fun weatherConditionLabelRes(condition: WeatherCondition?): Int = when 
     WeatherCondition.RAIN_SHOWERS -> R.string.weather_rain_showers
     WeatherCondition.SNOW_SHOWERS -> R.string.weather_snow_showers
     WeatherCondition.THUNDERSTORM -> R.string.weather_thunderstorm
-    WeatherCondition.LIQUID_PRECIPITATION_UNCERTAIN -> R.string.weather_liquid_uncertain
-    WeatherCondition.FROZEN_PRECIPITATION_UNCERTAIN -> R.string.weather_frozen_uncertain
+    WeatherCondition.LIQUID_PRECIPITATION_UNCERTAIN -> R.string.weather_rain
+    WeatherCondition.FROZEN_PRECIPITATION_UNCERTAIN -> R.string.weather_snow
     WeatherCondition.PRECIPITATION_TYPE_UNCERTAIN -> R.string.weather_precip_type_uncertain
     WeatherCondition.UNKNOWN,
     null -> R.string.weather_unknown
@@ -49,8 +49,14 @@ internal fun forecastConditionLabelRes(condition: WeatherCondition?, decision: C
         decision?.status == ConditionStatus.UNAVAILABLE -> R.string.condition_forecast_unavailable
         public.qualifier == PublicForecastQualifier.PRECIPITATION_PROBABLE ->
             if (public.condition == WeatherCondition.LIQUID_PRECIPITATION_UNCERTAIN) R.string.public_rain_likely else R.string.public_precip_likely
-        public.qualifier == PublicForecastQualifier.PRECIPITATION_POSSIBLE ->
-            if (public.condition == WeatherCondition.OVERCAST && public.secondaryCondition == WeatherCondition.LIQUID_PRECIPITATION_UNCERTAIN) R.string.public_cloudy_precip_possible else R.string.public_precip_possible
+        public.qualifier == PublicForecastQualifier.PRECIPITATION_POSSIBLE -> when (public.condition) {
+            WeatherCondition.SNOW, WeatherCondition.SNOW_SHOWERS, WeatherCondition.FROZEN_PRECIPITATION_UNCERTAIN -> R.string.public_snow_possible
+            WeatherCondition.FREEZING_RAIN -> R.string.public_freezing_possible
+            WeatherCondition.THUNDERSTORM -> R.string.public_thunder_possible
+            WeatherCondition.OVERCAST -> if (public.secondaryCondition == WeatherCondition.LIQUID_PRECIPITATION_UNCERTAIN) R.string.public_cloudy_precip_possible else R.string.public_precip_possible
+            else -> R.string.public_precip_possible
+        }
+        public.qualifier == PublicForecastQualifier.VARIABLE_SKY -> R.string.condition_variable_sky
         public.qualifier == PublicForecastQualifier.VARIABLE_WITH_PRECIPITATION ->
             if (public.secondaryCondition in setOf(WeatherCondition.RAIN, WeatherCondition.RAIN_SHOWERS, WeatherCondition.DRIZZLE, WeatherCondition.LIQUID_PRECIPITATION_UNCERTAIN)) R.string.public_variable_rain else R.string.public_variable_precip
         public.qualifier == PublicForecastQualifier.TRACE_POSSIBLE -> weatherConditionLabelRes(public.condition)
@@ -64,13 +70,16 @@ internal fun forecastConditionLabelRes(condition: WeatherCondition?, decision: C
 
 /** Describes the corroborated occurrence, never the accuracy of the exact subtype. */
 @StringRes
-internal fun conditionScenarioSummaryRes(decision: ConditionDecision?): Int? = when {
-    decision?.status == ConditionStatus.INCOMPLETE -> R.string.condition_partial_data_short
-    publicForecastCondition(decision?.condition, decision).qualifier == PublicForecastQualifier.TRACE_POSSIBLE -> R.string.public_trace_possible
-    publicForecastCondition(decision?.condition, decision).qualifier != PublicForecastQualifier.NORMAL -> null
-    hasCorroboratedOccurrence(decision) && decision?.precipitationEvidence == PrecipitationEvidence.WET -> R.string.condition_wet_agreement_short
-    hasCorroboratedOccurrence(decision) && decision?.precipitationEvidence == PrecipitationEvidence.DRY -> R.string.condition_dry_agreement_short
-    else -> null
+internal fun conditionScenarioSummaryRes(decision: ConditionDecision?): Int? {
+    val qualifier = publicForecastCondition(decision?.condition, decision).qualifier
+    return when {
+        decision?.status == ConditionStatus.INCOMPLETE -> R.string.condition_partial_data_short
+        qualifier == PublicForecastQualifier.TRACE_POSSIBLE -> R.string.public_trace_possible
+        qualifier != PublicForecastQualifier.NORMAL -> null
+        hasCorroboratedOccurrence(decision) && decision?.precipitationEvidence == PrecipitationEvidence.WET -> R.string.condition_wet_agreement_short
+        hasCorroboratedOccurrence(decision) && decision?.precipitationEvidence == PrecipitationEvidence.DRY -> R.string.condition_dry_agreement_short
+        else -> null
+    }
 }
 
 @StringRes

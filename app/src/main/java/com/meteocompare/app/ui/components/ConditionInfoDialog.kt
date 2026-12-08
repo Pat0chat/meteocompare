@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -67,16 +68,22 @@ internal fun ConditionInfoDialog(
                 }
                 Column(
                     modifier = Modifier.fillMaxWidth().weight(1f, fill = false)
-                        .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                        // The fixed footer must never cover the scrolling viewport.
+                        .padding(bottom = 16.dp)
+                        .clipToBounds()
+                        .testTag("condition_dialog_scroll_content")
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     content = content
                 )
                 HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.6f))
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                    modifier = Modifier.fillMaxWidth().testTag("condition_dialog_footer")
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.End
                 ) {
-                    Button(onClick = onDismiss) { Text(stringResource(R.string.condition_explanation_close)) }
+                    Button(onClick = onDismiss, modifier = Modifier.testTag("condition_dialog_footer_close")) { Text(stringResource(R.string.condition_explanation_close)) }
                 }
             }
         }

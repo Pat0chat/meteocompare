@@ -76,61 +76,6 @@ class WeatherConditionTest {
         assertEquals(WeatherCondition.UNKNOWN, WeatherCondition.fromWmoCode(100))
     }
 
-    // ─── Fallback inférence depuis précip + temp ────────────────────────────
-
-    @Test
-    fun `inferFromPrecipAndTemp returns null when precip is null`() {
-        assertNull(WeatherCondition.inferFromPrecipAndTemp(null, 15.0))
-    }
-
-    @Test
-    fun `inferFromPrecipAndTemp returns null on dry days`() {
-        // Choix éditorial : on ne peut pas distinguer clair vs couvert sans
-        // donnée de nébulosité — mieux vaut afficher "—" que d'inventer.
-        assertNull(WeatherCondition.inferFromPrecipAndTemp(0.0, 15.0))
-    }
-
-    @Test
-    fun `inferFromPrecipAndTemp yields RAIN for heavy precip when warm`() {
-        assertEquals(
-            WeatherCondition.RAIN,
-            WeatherCondition.inferFromPrecipAndTemp(precipMm = 10.0, tempMinC = 10.0)
-        )
-    }
-
-    @Test
-    fun `inferFromPrecipAndTemp does not guess phase when freezing`() {
-        assertEquals(
-            null,
-            WeatherCondition.inferFromPrecipAndTemp(precipMm = 10.0, tempMinC = -2.0)
-        )
-    }
-
-    @Test
-    fun `inferFromPrecipAndTemp yields generic RAIN for light measurable precipitation`() {
-        assertEquals(
-            WeatherCondition.RAIN,
-            WeatherCondition.inferFromPrecipAndTemp(precipMm = 0.3, tempMinC = 12.0)
-        )
-    }
-
-    @Test
-    fun `inferFromPrecipAndTemp yields generic RAIN for moderate precip`() {
-        assertEquals(
-            WeatherCondition.RAIN,
-            WeatherCondition.inferFromPrecipAndTemp(precipMm = 2.0, tempMinC = 8.0)
-        )
-    }
-
-    @Test
-    fun `inferFromPrecipAndTemp does not guess missing temperature`() {
-        // Missing phase evidence must not silently become warm rain.
-        assertEquals(
-            null,
-            WeatherCondition.inferFromPrecipAndTemp(precipMm = 8.0, tempMinC = null)
-        )
-    }
-
     // ─── currentWeatherCondition ─────────────────────────────────────────────
 
     @Test

@@ -32,8 +32,6 @@ import com.meteocompare.app.core.locale.forecastConditionLabelRes
 import com.meteocompare.app.core.locale.weatherConditionLabelRes
 import com.meteocompare.app.domain.model.WeatherCondition
 import com.meteocompare.app.domain.util.ConditionDecision
-import com.meteocompare.app.domain.util.ConditionOrigin
-import com.meteocompare.app.domain.util.ConditionReason
 import com.meteocompare.app.domain.util.ConditionStatus
 import com.meteocompare.app.domain.util.ConditionVisualTreatment
 import com.meteocompare.app.domain.util.conditionVisualTreatment
@@ -184,19 +182,6 @@ internal fun statusAccent(status: ConditionStatus): Color = when (status) {
     ConditionStatus.UNAVAILABLE -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
-@Composable
-internal fun StatusPill(status: ConditionStatus) {
-    val accent = statusAccent(status)
-    Surface(shape = CircleShape, color = accent.copy(alpha = 0.12f), contentColor = accent) {
-        Text(
-            stringResource(statusLabelRes(status)),
-            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold
-        )
-    }
-}
-
 internal fun statusLabelRes(status: ConditionStatus): Int = when (status) {
     ConditionStatus.RELIABLE -> R.string.condition_status_reliable
     ConditionStatus.ESTIMATED -> R.string.condition_status_estimated
@@ -210,34 +195,4 @@ internal fun statusDescriptionRes(status: ConditionStatus): Int = when (status) 
     ConditionStatus.AMBIGUOUS -> R.string.condition_status_ambiguous_desc
     ConditionStatus.INCOMPLETE -> R.string.condition_status_incomplete_desc
     ConditionStatus.UNAVAILABLE -> R.string.condition_status_unavailable_desc
-}
-internal fun originLabelRes(origin: ConditionOrigin): Int = when (origin) {
-    ConditionOrigin.HOURLY_WMO -> R.string.condition_origin_wmo
-    ConditionOrigin.SAME_MODEL_VARIABLES -> R.string.condition_origin_variables
-    ConditionOrigin.HOURLY_DOMINANT -> R.string.condition_origin_hourly
-    ConditionOrigin.DAILY_WMO_MAXIMUM -> R.string.condition_origin_daily_max
-    ConditionOrigin.MODEL_CONSENSUS -> R.string.condition_origin_consensus
-    ConditionOrigin.NONE -> R.string.condition_origin_none
-}
-internal fun reasonLabelRes(reason: ConditionReason): Int = when (reason) {
-    ConditionReason.MISSING_DATA -> R.string.condition_reason_missing
-    ConditionReason.INVALID_WMO -> R.string.condition_reason_invalid
-    ConditionReason.INVALID_PHYSICAL_VALUE -> R.string.condition_reason_invalid
-    ConditionReason.PARTIAL_CLOUD_LAYERS -> R.string.condition_reason_clouds
-    ConditionReason.PRECEDING_HOUR_PRECIPITATION -> R.string.condition_reason_precip
-    ConditionReason.UPCOMING_HOUR_PRECIPITATION -> R.string.condition_reason_precip_upcoming
-    ConditionReason.PRECIPITATION_PHASE_UNCERTAIN -> R.string.condition_reason_phase
-    ConditionReason.PARTIAL_PERIOD -> R.string.condition_reason_partial
-    ConditionReason.IRREVERSIBLE_MAJORITY -> R.string.condition_reason_majority
-    ConditionReason.REPRESENTATIVE_SAMPLES -> R.string.condition_reason_representative
-    ConditionReason.NO_DOMINANT_CONDITION -> R.string.condition_reason_no_dominant
-    ConditionReason.MISSING_SOLAR_WINDOW -> R.string.condition_reason_sun
-    ConditionReason.MISSING_FOLLOWING_SUNRISE -> R.string.condition_reason_sun
-    ConditionReason.MODEL_DISAGREEMENT -> R.string.condition_reason_disagreement
-    ConditionReason.DAILY_WMO_IS_MAXIMUM -> R.string.condition_reason_daily_max
-    ConditionReason.WMO_PRECIPITATION_DISAGREEMENT -> R.string.condition_reason_wmo_precip_disagreement
-    ConditionReason.POSSIBLE_FOG -> R.string.condition_reason_possible_fog
-    ConditionReason.POSSIBLE_PRECIPITATION -> R.string.condition_reason_possible_precip
-    ConditionReason.SKY_INTERPOLATION -> R.string.condition_reason_sky_interpolation
-    ConditionReason.PRECIPITATION_TYPE_DISAGREEMENT -> R.string.condition_reason_precip_type_disagreement
 }

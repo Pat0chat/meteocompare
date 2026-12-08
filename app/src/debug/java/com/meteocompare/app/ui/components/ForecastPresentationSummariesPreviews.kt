@@ -103,12 +103,10 @@ private fun ForecastDivergenceSummaryPreview() {
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("Multiple divergences — compact")
-            ForecastDivergenceSummary(divergent, compact = true)
-            Text("Multiple divergences — expanded")
+            Text("Multiple divergences")
             ForecastDivergenceSummary(divergent)
-            Text("Single divergence — compact")
-            ForecastDivergenceSummary(single, compact = true)
+            Text("Single divergence")
+            ForecastDivergenceSummary(single)
             Text("No strong divergence (no summary)")
             ForecastDivergenceSummary(base)
         }

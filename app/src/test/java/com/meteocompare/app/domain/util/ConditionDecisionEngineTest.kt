@@ -46,6 +46,27 @@ class ConditionDecisionEngineTest {
         assertEquals(ConditionWindowKind.HOURLY, result.timeWindow?.kind)
     }
 
+    @Test fun `numeric fallback handles dry missing and warm measurable amounts without inventing phase`() {
+        fun classify(amount: Double?, temperature: Double?) = ConditionDecisionEngine.hourly(
+            source(listOf(Instant.EPOCH), precip = listOf(amount), temp = listOf(temperature)).hourly, 0)
+        for (amount in listOf(null, 0.0)) {
+            val result = classify(amount, 15.0)
+            assertEquals(null, result.condition)
+            assertEquals(ConditionStatus.UNAVAILABLE, result.status)
+        }
+        for (amount in listOf(0.3, 2.0, 10.0)) {
+            val result = classify(amount, 12.0)
+            assertEquals(WeatherCondition.RAIN, result.condition)
+            assertEquals(ConditionStatus.ESTIMATED, result.status)
+        }
+        for (temperature in listOf(null, -2.0)) {
+            val result = classify(10.0, temperature)
+            assertEquals(null, result.condition)
+            assertEquals(ConditionStatus.AMBIGUOUS, result.status)
+            assertEquals(true, ConditionReason.PRECIPITATION_PHASE_UNCERTAIN in result.reasons)
+        }
+    }
+
     @Test fun `warm rain with missing WMO is explicitly estimated`() {
         val x = source(listOf(Instant.EPOCH), precip = listOf(2.0), temp = listOf(12.0))
         val result = ConditionDecisionEngine.hourly(x.hourly, 0)

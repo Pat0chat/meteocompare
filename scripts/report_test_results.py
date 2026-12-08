@@ -53,8 +53,14 @@ CONSOLIDATION_CONSUMERS = {
     'convection': ('ConsolidationEquivalenceTest', 'grouped daily convection equals separate days with gaps duplicates and civil transitions', 240),
     'solar_v1251': ('SolarWindowEquivalenceTest', 'sixHundredSolarWindowsMatchIndependentPhysicalReference', 600),
     'archive_v1251': ('ClimateBoundedEquivalenceTest', 'oneHundredFiftyArchivesMatchV1250', 150),
-    'timeline_v1251': ('TimelineV1250EquivalenceTest', 'allFourEnginesPreserveNumericForecastsFromV1251', 128),
+    'timeline_v1251': ('TimelineNumericEquivalenceTest', 'allFourEnginesPreserveNumericForecastsFromV1251', 128),
     'events_v1251': ('TimelineEventAssignmentTest', 'assignmentsRetainFirstTieDuplicateIdentityAndOrder', 300),
+    'real_paris': ('ParisForecastReplayTest', 'allFourEnginesPreserveOriginalParisNumericOutputs', 17000),
+    'real_marseille': ('CoastalForecastReplayTest', 'marseillePreservesAllNumericOutputs', 17000),
+    'real_paris_v2': ('CoastalForecastReplayTest', 'parisV2PreservesAllNumericOutputs', 17000),
+    'real_v3': ('GlobalForecastReplayTest', 'allFiveExportsPreserveNonTargetNumericOutputs', 85000),
+    'real_v4_v6': ('GlobalForecastReplayTest', 'v4ToV6ExportsPreserveNumericAndTechnicalDecisions', 255000),
+    'real_v4_v6_conditions': ('GlobalForecastReplayTest', 'v4ToV6ExportsPreserveNumericAndTechnicalDecisions', 15000),
     'era5_locations': ('Era5FrozenReferenceTest', 'frozen ERA5 archive agrees with independent decimal means for 25 locations', 25),
     'era5_days': ('Era5FrozenReferenceTest', 'frozen ERA5 archive agrees with independent decimal means for 25 locations', 91325),
 }
@@ -362,6 +368,9 @@ def main(argv=None):
               'convection': 'Convection', 'solar_v1251': 'Ensoleillement v1.25.1',
               'archive_v1251': 'Agrégation climatique v1.25.1', 'timeline_v1251': 'Chronologies quatre moteurs',
               'events_v1251': 'Affectation des événements',
+              'real_paris': 'Paris export initial (valeurs)', 'real_marseille': 'Marseille v2 (valeurs)',
+              'real_paris_v2': 'Paris v2 (valeurs)', 'real_v3': '5 exports v3 (valeurs)',
+              'real_v4_v6': '15 exports v4 à v6 (valeurs)', 'real_v4_v6_conditions': '15 exports v4 à v6 (points techniques)',
               'era5_locations': 'ERA5 localités', 'era5_days': 'ERA5 journées d’entrée'}
     for key, label in labels.items():
         debug, release = consolidation['debug'][key], consolidation['release'][key]
