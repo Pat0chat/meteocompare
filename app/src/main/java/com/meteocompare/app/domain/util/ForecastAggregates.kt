@@ -1,7 +1,6 @@
 package com.meteocompare.app.domain.util
 
 import com.meteocompare.app.domain.model.CityForecast
-import com.meteocompare.app.domain.model.ConditionModelScope
 import com.meteocompare.app.domain.model.ForecastEngineContext
 import com.meteocompare.app.domain.model.ForecastEngineVariable
 import com.meteocompare.app.domain.model.PrecipitationThresholds
@@ -57,15 +56,17 @@ internal object ForecastAggregates {
         forecast: CityForecast,
         now: Instant = Instant.now(),
         includeConditions: Boolean = false,
-        engineContext: ForecastEngineContext = ForecastEngineContext.DEFAULT
-    ): HourlyForecastAggregate = nextHours(forecast, now, includeConditions, engineContext, HOME_HOUR_COUNT)
+        engineContext: ForecastEngineContext = ForecastEngineContext.DEFAULT,
+        captureConditionVotes: Boolean = false
+    ): HourlyForecastAggregate = nextHours(forecast, now, includeConditions, engineContext, HOME_HOUR_COUNT, captureConditionVotes)
 
     private fun nextHours(
         forecast: CityForecast,
         now: Instant,
         includeConditions: Boolean,
         engineContext: ForecastEngineContext,
-        hourCount: Int
+        hourCount: Int,
+        captureConditionVotes: Boolean = false
     ): HourlyForecastAggregate {
         val temperatures = ArrayList<Double?>(hourCount)
         val probabilities = ArrayList<Int?>(hourCount)
@@ -105,7 +106,7 @@ internal object ForecastAggregates {
 
         val occurrenceWeights = engineContext.localWeights(ForecastEngineVariable.PRECIPITATION)
         val skyWeights = engineContext.localWeights(ForecastEngineVariable.CLOUD)
-        val conditionScope = if (includeConditions) ConditionModelScope(forecast) else null
+        val conditionScope = if (includeConditions) forecast.conditionModelScope else null
         repeat(hourCount) { hourOffset ->
             val target = startInstant.plusSeconds(hourOffset * 3_600L)
             val tempRows = mutableListOf<ForecastConsensus.Entry<Double>>()
@@ -169,14 +170,15 @@ internal object ForecastAggregates {
                     supportModels = conditionScope?.at(target).orEmpty(),
                     localWeights = occurrenceWeights,
                     skyLocalWeights = skyWeights,
-                    modelDecisions = modelDecisions
+                    modelDecisions = modelDecisions,
+                    captureVotes = captureConditionVotes
                 )
                 // All contributors now describe the SAME displayed slot:
                 // native WMO/cloud at H and rain fallback from accumulation H+1.
                 val window = ConditionTimeWindow(
                     target, target.plusSeconds(3_600L), cityZone, ConditionWindowKind.HOURLY
                 )
-                diagnostics?.add(result.copy(timeWindow = window))
+                diagnostics?.add(result.copy(timeWindow = window, centralPrecipitationMm = precipitation.centralAmountMm))
                 conditions += result.condition
             }
         }

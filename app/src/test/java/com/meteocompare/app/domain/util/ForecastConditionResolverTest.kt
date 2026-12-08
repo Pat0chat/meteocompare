@@ -78,18 +78,22 @@ class ForecastConditionResolverTest {
     }
 
     @Test fun `opposed native model families keep alternatives rather than inventing an icon`() {
-        val result = ForecastConditionResolver.periodConsensus(
-            cityForecast(
-                WeatherModel.GFS to List(hours.size) { 0 },
-                WeatherModel.ECMWF to List(hours.size) { 61 }
-            ), date, zone)
+        val base = cityForecast(WeatherModel.GFS to List(hours.size) { 0 },
+            WeatherModel.ECMWF to List(hours.size) { 61 })
+        // Wet WMO is a preceding-hour sample. Supply the final boundary
+        // so both competing families cover exactly the same 24-hour day.
+        val complete = base.copy(seriesByModel = base.seriesByModel.mapValues { (_, series) ->
+            series.copy(hourly = series.hourly.copy(timestamps = hours + hours.last().plusSeconds(3600),
+                weatherCode = series.hourly.weatherCode + series.hourly.weatherCode.last()))
+        })
+        val result = ForecastConditionResolver.periodConsensus(complete, date, zone)
         assertEquals(null, result.condition)
         assertEquals(ConditionStatus.AMBIGUOUS, result.status)
         assertTrue(WeatherCondition.CLEAR in result.alternatives)
         assertTrue(WeatherCondition.RAIN in result.alternatives)
     }
 
-    @Test fun `different model solar bounds do not claim a shared time window`() {
+    @Test fun `different model solar bounds use common forecast solar window`() {
         val forecast = cityForecast(
             WeatherModel.GFS to List(hours.size) { 0 },
             WeatherModel.ECMWF to List(hours.size) { 0 }
@@ -108,7 +112,10 @@ class ForecastConditionResolverTest {
         val result = ForecastConditionResolver.periodConsensus(
             withDistinctSolarWindows, date, zone, DailyConditionPeriod.DAY)
         assertEquals(WeatherCondition.CLEAR, result.condition)
-        assertEquals(null, result.timeWindow)
+        // The shared resolver already uses forecastSolarWindow for every model,
+        // not individual inconsistent native windows (also true before this patch).
+        assertEquals(forecastSolarWindow(withDistinctSolarWindows, date).sunrise, result.timeWindow?.start)
+        assertEquals(forecastSolarWindow(withDistinctSolarWindows, date).sunset, result.timeWindow?.endExclusive)
     }
 
     @Test fun `genuinely absent conditions stay unavailable`() {

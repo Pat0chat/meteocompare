@@ -86,3 +86,18 @@ fun forecastNightFlags(forecast: CityForecast, instants: List<Instant>): List<Bo
 
 fun forecastIsNightAt(forecast: CityForecast, instant: Instant): Boolean? =
     forecastNightFlags(forecast, listOf(instant)).first()
+
+/** Classification of the whole upcoming slot, not just its start. */
+enum class SolarSlotPhase { DAY, NIGHT, SUNRISE_TRANSITION, SUNSET_TRANSITION, BOTH_TRANSITIONS, UNKNOWN }
+fun solarSlotPhase(window: ForecastSolarWindow, start: Instant, end: Instant = start.plusSeconds(3600)): SolarSlotPhase {
+    if (!window.isValid || end <= start) return SolarSlotPhase.UNKNOWN
+    val sunrise = requireNotNull(window.sunrise); val sunset = requireNotNull(window.sunset)
+    val rises = sunrise > start && sunrise < end; val sets = sunset > start && sunset < end
+    return when {
+        rises && sets -> SolarSlotPhase.BOTH_TRANSITIONS
+        rises -> SolarSlotPhase.SUNRISE_TRANSITION
+        sets -> SolarSlotPhase.SUNSET_TRANSITION
+        start >= sunrise && start < sunset -> SolarSlotPhase.DAY
+        else -> SolarSlotPhase.NIGHT
+    }
+}

@@ -33,9 +33,10 @@ class WeatherResidualBiasTest {
             val central = ForecastAggregates.currentConditionDecision(f,h,context)
             val timeline = buildSimplifiedTimeline(f,DisplayMode.HOURLY,h,context).first { it.instant==h }.conditionDiagnostic!!
             for (decision in listOf(central,timeline)) {
-                assertNull(decision.condition)
+                assertEquals(WeatherCondition.PRECIPITATION_TYPE_UNCERTAIN, decision.condition)
                 assertEquals(PrecipitationEvidence.WET, decision.precipitationEvidence)
-                assertEquals(ConditionStatus.AMBIGUOUS, decision.status)
+                assertEquals(ConditionStatus.ESTIMATED, decision.status)
+                assertTrue(ConditionReason.PRECIPITATION_TYPE_DISAGREEMENT in decision.reasons)
                 assertTrue(ConditionReason.PRECIPITATION_PHASE_UNCERTAIN in decision.reasons)
                 assertTrue(WeatherCondition.RAIN in decision.alternatives)
                 assertTrue(WeatherCondition.SNOW in decision.alternatives)
@@ -44,7 +45,7 @@ class WeatherResidualBiasTest {
         }
         val dailyResult = ForecastConditionResolver.periodConsensus(f,date,ZoneOffset.UTC,DailyConditionPeriod.DAY,
             ForecastSolarWindow(h,h.plusSeconds(3600)))
-        assertNull(dailyResult.condition)
+        assertEquals(WeatherCondition.PRECIPITATION_TYPE_UNCERTAIN, dailyResult.condition)
         assertEquals(PrecipitationEvidence.WET,dailyResult.precipitationEvidence)
     }
 
@@ -93,7 +94,8 @@ class WeatherResidualBiasTest {
         assertEquals(1.0/3,incomplete.coverage,1e-9)
         val snow=rain.copy(weatherCode=List(25){71})
         val phase=slot(forecast(WeatherModel.GFS to rain,WeatherModel.ECMWF to snow))
-        assertNull(phase.condition)
+        assertEquals(WeatherCondition.PRECIPITATION_TYPE_UNCERTAIN, phase.condition)
+        assertEquals(ConditionStatus.ESTIMATED, phase.status)
         assertEquals(PrecipitationEvidence.WET,phase.precipitationEvidence)
     }
 
@@ -141,7 +143,12 @@ class WeatherResidualBiasTest {
         assertTrue(WeatherModel.AROME_FRANCE_HD in scope.at(h))
         val expired=date.plusDays(WeatherModel.AROME_FRANCE_HD.maxForecastDays.toLong()).atStartOfDay(ZoneOffset.UTC).toInstant()
         assertFalse(WeatherModel.AROME_FRANCE_HD in scope.at(expired))
-        assertTrue(WeatherModel.GFS in scope.at(expired))
+        assertFalse(WeatherModel.GFS in scope.at(expired)) // populated series ended earlier than its nominal limit
+        val later = dry.copy(timestamps = dry.timestamps + expired,
+            temperature2m = dry.temperature2m + 10.0)
+        val extended = issued.copy(seriesByModel = issued.seriesByModel + (WeatherModel.GFS to
+            ForecastSeries(WeatherModel.GFS, later, daily)))
+        assertTrue(WeatherModel.GFS in extended.conditionModelScope.at(expired))
         // Without fetch metadata, do not invent an expiry.
         assertTrue(WeatherModel.AROME_FRANCE_HD in ConditionModelScope(issued.copy(fetchedAt=null)).at(expired))
     }

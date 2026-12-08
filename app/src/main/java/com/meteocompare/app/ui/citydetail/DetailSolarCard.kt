@@ -261,7 +261,11 @@ private fun SunshineExplanation(expanded: Boolean, estimate: com.meteocompare.ap
                     kotlin.math.floor(estimate.lowerHours * 60).toInt(),
                     kotlin.math.ceil(estimate.upperHours * 60).toInt(),
                     kotlin.math.round(estimate.familyCoverage * 100).toInt())
-                stringResource(R.string.sunshine_actual_sources, methods) + "\n" + range +
+                val dispersion = if (estimate.familyMinHours != null && estimate.familyMaxHours != null)
+                    "\n" + stringResource(R.string.sunshine_family_dispersion,
+                        kotlin.math.round(estimate.familyMinHours * 60).toInt(),
+                        kotlin.math.round(estimate.familyMaxHours * 60).toInt(), estimate.dispersionFamilyCount) else ""
+                stringResource(R.string.sunshine_actual_sources, methods) + dispersion + "\n" + range +
                     if (estimate.extrapolated) "\n" + stringResource(R.string.sunshine_extrapolated) else ""
             },
             style = MaterialTheme.typography.labelSmall,

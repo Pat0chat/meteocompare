@@ -265,12 +265,16 @@ private val WeatherCondition.animationCycleMillis: Int
         WeatherCondition.OVERCAST -> 9_000
         WeatherCondition.FOG -> 8_000
         WeatherCondition.DRIZZLE -> 3_600
+        WeatherCondition.LIQUID_PRECIPITATION_UNCERTAIN,
+
         WeatherCondition.RAIN -> 3_000
         WeatherCondition.RAIN_SHOWERS -> 3_400
         WeatherCondition.FREEZING_RAIN -> 4_000
+        WeatherCondition.FROZEN_PRECIPITATION_UNCERTAIN,
         WeatherCondition.SNOW -> 5_400
         WeatherCondition.SNOW_SHOWERS -> 5_000
         WeatherCondition.THUNDERSTORM -> 6_000
+        WeatherCondition.PRECIPITATION_TYPE_UNCERTAIN,
         WeatherCondition.UNKNOWN -> 7_000
     }
 
@@ -283,12 +287,16 @@ private val WeatherCondition.staticPreviewProgress: Float
         WeatherCondition.OVERCAST -> 0.42f
         WeatherCondition.FOG -> 0.52f
         WeatherCondition.DRIZZLE -> 0.18f
+        WeatherCondition.LIQUID_PRECIPITATION_UNCERTAIN,
+
         WeatherCondition.RAIN -> 0.32f
         WeatherCondition.RAIN_SHOWERS -> 0.48f
         WeatherCondition.FREEZING_RAIN -> 0.58f
+        WeatherCondition.FROZEN_PRECIPITATION_UNCERTAIN,
         WeatherCondition.SNOW -> 0.27f
         WeatherCondition.SNOW_SHOWERS -> 0.44f
         WeatherCondition.THUNDERSTORM -> 0.63f
+        WeatherCondition.PRECIPITATION_TYPE_UNCERTAIN,
         WeatherCondition.UNKNOWN -> 0.20f
     }
 
@@ -366,6 +374,9 @@ private fun DrawScope.drawWeatherCondition(
             unit = unit
         )
 
+        WeatherCondition.LIQUID_PRECIPITATION_UNCERTAIN,
+
+
         WeatherCondition.RAIN -> drawRain(
             palette = palette,
             progress = progress,
@@ -392,6 +403,8 @@ private fun DrawScope.drawWeatherCondition(
             unit = unit
         )
 
+        WeatherCondition.FROZEN_PRECIPITATION_UNCERTAIN,
+
         WeatherCondition.SNOW -> drawSnow(
             palette = palette,
             progress = progress,
@@ -417,6 +430,8 @@ private fun DrawScope.drawWeatherCondition(
             motionScale = motionScale,
             unit = unit
         )
+
+        WeatherCondition.PRECIPITATION_TYPE_UNCERTAIN,
 
         WeatherCondition.UNKNOWN -> drawUnknown(
             palette = palette,

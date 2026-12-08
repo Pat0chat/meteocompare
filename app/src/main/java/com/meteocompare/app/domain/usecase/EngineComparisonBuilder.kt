@@ -130,7 +130,7 @@ class EngineComparisonBuilder @Inject constructor(
             zone = resolveZoneOrUtc(forecast.city.timezone),
             cloudCoverPercent = cloud,
             cloudCoverFamilyCount = inputs.cloudCoverFamilyCount
-        )
+        ).copy(centralPrecipitationMm = precipitationMeta?.centralAmountMm)
         return EngineComparisonValues(
             tempMax = day.tempMax?.meanValue,
             tempMin = day.tempMin?.meanValue,

@@ -377,7 +377,7 @@ class WeatherConditionConsensusTest {
     }
 
     @Test
-    fun `aggregate WMO sky is refined by robust cloud cover from two families`() {
+    fun `categorical sky majority survives conflicting robust cloud cover`() {
         val result = WeatherConditionConsensus.resolveAggregate(
             nativeEntries = listOf(
                 ForecastConsensus.Entry(WeatherModel.GFS, WeatherCondition.OVERCAST),
@@ -391,7 +391,7 @@ class WeatherConditionConsensusTest {
             supportModels = listOf(WeatherModel.GFS, WeatherModel.ECMWF, WeatherModel.ICON_GLOBAL)
         )
 
-        assertEquals(WeatherCondition.PARTLY_CLOUDY, result.vote.value)
+        assertEquals(WeatherCondition.OVERCAST, result.vote.value)
         assertEquals(WeatherConditionConsensus.AggregateSource.NATIVE_WMO_CONSENSUS, result.source)
     }
 

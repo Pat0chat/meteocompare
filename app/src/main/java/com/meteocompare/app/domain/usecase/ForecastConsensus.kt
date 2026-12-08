@@ -364,8 +364,14 @@ object ForecastConsensus {
         localWeights: Map<WeatherModel, Double> = emptyMap(),
         severity: (T) -> Int = { 0 }
     ): Vote<T> {
+        return voteWithWeights(entries, familyBalancedWeights(entries.map { it.model }, localWeights), severity)
+    }
+
+    /** Internal reuse of the exact family weights already calculated by the condition resolver. */
+    internal fun <T> voteWithWeights(
+        entries: List<Entry<T>>, weights: Map<WeatherModel, Double>, severity: (T) -> Int = { 0 }
+    ): Vote<T> {
         if (entries.isEmpty()) return Vote(null, null, 0, 0)
-        val weights = familyBalancedWeights(entries.map { it.model }, localWeights)
         val votes = linkedMapOf<T, Double>()
         entries.forEach { row -> votes[row.value] = (votes[row.value] ?: 0.0) + (weights[row.model] ?: 0.0) }
         if (votes.isEmpty()) return Vote(null, null, 0, 0)

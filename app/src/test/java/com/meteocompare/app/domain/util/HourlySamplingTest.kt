@@ -10,12 +10,12 @@ import org.junit.Test
 class HourlySamplingTest {
 
     @Test
-    fun `arrondit vers echeance suivante apres la demi heure locale`() {
+    fun `conserve le slot contenant maintenant apres la demi heure locale`() {
         val forecast = forecast(timezone = "Europe/Paris")
         val now = Instant.parse("2026-07-15T12:56:00Z") // 14:56 à Paris
 
         assertEquals(
-            Instant.parse("2026-07-15T13:00:00Z"), // 15:00 à Paris
+            Instant.parse("2026-07-15T12:00:00Z"), // 14:00 à Paris
             HourlySampling.anchor(forecast, now)
         )
     }
@@ -26,7 +26,7 @@ class HourlySamplingTest {
         val now = Instant.parse("2026-07-15T12:10:00Z") // 17:40 en Inde
 
         assertEquals(
-            Instant.parse("2026-07-15T12:30:00Z"), // 18:00 locale
+            Instant.parse("2026-07-15T11:30:00Z"), // 17:00 locale
             HourlySampling.anchor(forecast, now)
         )
     }

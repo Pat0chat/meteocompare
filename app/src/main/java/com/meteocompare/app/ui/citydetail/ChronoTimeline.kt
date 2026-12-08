@@ -993,7 +993,8 @@ private fun ChronoConditionsLane(points: List<SimplifiedTimelinePoint>, mode: Di
                             DayNightConditionIcons(
                                 point.dayCondition, point.nightCondition,
                                 dayDiagnostic = point.dayConditionDiagnostic,
-                                nightDiagnostic = point.nightConditionDiagnostic
+                                nightDiagnostic = point.nightConditionDiagnostic,
+                        fullDayDiagnostic = point.conditionDiagnostic
                             )
                         } else {
                             ConditionStatusIcon(
@@ -1002,7 +1003,8 @@ private fun ChronoConditionsLane(points: List<SimplifiedTimelinePoint>, mode: Di
                                 size = 28.dp,
                                 tint = if (point.isNight == true && point.condition == com.meteocompare.app.domain.model.WeatherCondition.CLEAR)
                                     Color.Unspecified else point.condition?.semanticTint() ?: Color.Unspecified,
-                                isNight = point.isNight == true
+                                isNight = point.isNight == true,
+                                solarSlotPhase = point.solarSlotPhase
                             )
                         }
                     }

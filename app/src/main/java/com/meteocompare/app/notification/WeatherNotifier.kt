@@ -1200,10 +1200,13 @@ private fun evolutionTextColorRes(variable: ForecastEvolutionVariable): Int = wh
 
 @ColorRes
 private fun weatherTextColorRes(condition: WeatherCondition?): Int = when (condition) {
+    WeatherCondition.LIQUID_PRECIPITATION_UNCERTAIN,
+    WeatherCondition.PRECIPITATION_TYPE_UNCERTAIN,
     WeatherCondition.RAIN,
     WeatherCondition.RAIN_SHOWERS,
     WeatherCondition.DRIZZLE,
     WeatherCondition.FREEZING_RAIN,
+    WeatherCondition.FROZEN_PRECIPITATION_UNCERTAIN,
     WeatherCondition.SNOW,
     WeatherCondition.SNOW_SHOWERS -> R.color.notification_text_precipitation
     WeatherCondition.THUNDERSTORM -> R.color.notification_text_low_confidence
@@ -1220,9 +1223,12 @@ private fun weatherAccentColorRes(condition: WeatherCondition?): Int = when (con
     WeatherCondition.OVERCAST -> R.color.notification_accent_overcast
     WeatherCondition.FOG -> R.color.notification_accent_fog
     WeatherCondition.DRIZZLE,
+    WeatherCondition.LIQUID_PRECIPITATION_UNCERTAIN,
+    WeatherCondition.PRECIPITATION_TYPE_UNCERTAIN,
     WeatherCondition.RAIN,
     WeatherCondition.RAIN_SHOWERS -> R.color.notification_accent_rain
     WeatherCondition.FREEZING_RAIN -> R.color.notification_accent_freezing_rain
+    WeatherCondition.FROZEN_PRECIPITATION_UNCERTAIN,
     WeatherCondition.SNOW,
     WeatherCondition.SNOW_SHOWERS -> R.color.notification_accent_snow
     WeatherCondition.THUNDERSTORM -> R.color.notification_accent_thunderstorm

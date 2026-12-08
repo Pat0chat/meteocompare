@@ -10,7 +10,7 @@ import java.time.temporal.ChronoUnit
  * Grille horaire commune aux agrégats Home/widget et aux scénarios.
  *
  * Open-Meteo renvoie des échéances à l'heure locale pleine. On ancre donc la
- * fenêtre sur l'heure locale la plus proche de [now], dans le fuseau de la
+ * fenêtre sur l'heure locale contenant [now], dans le fuseau de la
  * ville, puis on avance par heures absolues. Cela évite le décalage historique
  * où une valeur 13:00 pouvait être affichée sous un label 12h à 12:56.
  */
@@ -22,10 +22,7 @@ internal object HourlySampling {
         // Garder le ZonedDateTime (et donc son offset) est essentiel pendant
         // l'heure répétée du passage heure d'été → heure d'hiver. Passer par
         // LocalDateTime ferait perdre la distinction entre les deux « 02:xx ».
-        val floor = localNow.truncatedTo(ChronoUnit.HOURS)
-        val secondsIntoHour = localNow.minute * 60L + localNow.second
-        val rounded = if (secondsIntoHour > 30L * 60L) floor.plusHours(1) else floor
-        return rounded.toInstant()
+        return localNow.truncatedTo(ChronoUnit.HOURS).toInstant()
     }
 
     /**

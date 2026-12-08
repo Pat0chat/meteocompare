@@ -48,6 +48,13 @@ class KotlinSourceHygieneTest(unittest.TestCase):
                     unused.append(f"{source.relative_to(ROOT)}: {imported}")
         self.assertEqual([], unused)
 
+    def test_debug_weather_gallery_uses_all_conditions_and_shared_labels(self):
+        source = (ROOT / "app/src/debug/java/com/meteocompare/app/ui/components/AnimatedWeatherIconPreview.kt").read_text(encoding="utf-8")
+        self.assertIn("private val previewConditions = WeatherCondition.entries", source)
+        self.assertIn("items = previewConditions", source)
+        self.assertIn("stringResource(weatherConditionLabelRes(condition))", source)
+        self.assertNotIn("previewLabel", source)
+
 
 if __name__ == "__main__":
     unittest.main()

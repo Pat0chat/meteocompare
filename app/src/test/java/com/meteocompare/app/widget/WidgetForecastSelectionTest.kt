@@ -150,13 +150,13 @@ class WidgetForecastSelectionTest {
             forecast = forecast,
             mode = ForecastMode.HOURLY,
             timezone = city.timezone,
-            now = Instant.parse("2026-07-17T12:29:00Z")
+            now = Instant.parse("2026-07-17T12:59:00Z")
         )
         val afterBoundary = buildForecasts(
             forecast = forecast,
             mode = ForecastMode.HOURLY,
             timezone = city.timezone,
-            now = Instant.parse("2026-07-17T12:31:00Z")
+            now = Instant.parse("2026-07-17T13:01:00Z")
         )
 
         assertEquals(10.0, beforeBoundary.first().temp ?: Double.NaN, 0.001)

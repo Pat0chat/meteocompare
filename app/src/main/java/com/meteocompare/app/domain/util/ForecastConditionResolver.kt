@@ -1,7 +1,6 @@
 package com.meteocompare.app.domain.util
 
 import com.meteocompare.app.domain.model.CityForecast
-import com.meteocompare.app.domain.model.ConditionModelScope
 import com.meteocompare.app.domain.model.WeatherModel
 import com.meteocompare.app.domain.model.WeatherCondition
 import com.meteocompare.app.domain.usecase.ForecastConsensus
@@ -23,11 +22,19 @@ internal object ForecastConditionResolver {
         cloudCoverPercent: Double? = null,
         cloudCoverFamilyCount: Int = 0
     ): ConditionDecision {
-        val eligible = ConditionModelScope(forecast).on(date)
-        val byModel = forecast.seriesByModel.filterKeys { it in eligible }.map { (model, series) ->
-            model to ConditionDecisionEngine.period(series, date, zone, period, solar, nextSolar)
+        val scope = forecast.conditionModelScope
+        val window = solar ?: if (period != DailyConditionPeriod.FULL_DAY) forecastSolarWindow(forecast, date) else null
+        val nextWindow = nextSolar ?: if (period == DailyConditionPeriod.NIGHT) forecastSolarWindow(forecast, date.plusDays(1)) else null
+        val eligible = when (period) {
+            DailyConditionPeriod.DAY -> window?.sunrise?.let(scope::at) ?: scope.on(date)
+            DailyConditionPeriod.NIGHT -> window?.sunset?.let(scope::at) ?: scope.on(date)
+            DailyConditionPeriod.FULL_DAY -> scope.on(date)
         }
-        return consensusFromDecisions(byModel, zone, cloudCoverPercent, cloudCoverFamilyCount, eligible - forecast.seriesByModel.keys)
+        val byModel = forecast.seriesByModel.filterKeys { it in eligible }.map { (model, series) ->
+            model to ConditionDecisionEngine.period(series, date, zone, period, window, nextWindow)
+        }
+        val decision = consensusFromDecisions(byModel, zone, cloudCoverPercent, cloudCoverFamilyCount, eligible - forecast.seriesByModel.keys)
+        return if (period == DailyConditionPeriod.FULL_DAY) decision.copy(significantEpisodes = forecast.precipitationEpisodes(date, zone)) else decision
     }
 
     /** Preserve every model decision, including null conditions and diagnostics. */
@@ -36,7 +43,8 @@ internal object ForecastConditionResolver {
         zone: ZoneId,
         cloudCoverPercent: Double? = null,
         cloudCoverFamilyCount: Int = 0,
-        unavailableModels: Collection<WeatherModel> = emptyList()
+        unavailableModels: Collection<WeatherModel> = emptyList(),
+        captureVotes: Boolean = false
     ): ConditionDecision {
         val native = byModel.mapNotNull { (model, decision) ->
             decision.condition?.takeIf {
@@ -54,7 +62,9 @@ internal object ForecastConditionResolver {
             cloudCoverPercent = cloudCoverPercent,
             cloudCoverFamilyCount = cloudCoverFamilyCount,
             supportModels = byModel.map { it.first } + unavailableModels,
-            modelDecisions = byModel
+            modelDecisions = byModel,
+            captureVotes = captureVotes,
+            periodWeighted = true
         )
         val winningModels = byModel.filter { (_, decision) -> decision.condition != null && decision.condition == result.condition }
         val winners = winningModels.map { it.second }
@@ -63,10 +73,10 @@ internal object ForecastConditionResolver {
         // One incomplete sibling must not downgrade a robust, fully covered
         // majority. Compare family-balanced support, not number of model variants.
         val partial = if (result.status == ConditionStatus.RELIABLE || winningModels.isEmpty()) false else {
-            val weights = ForecastConsensus.familyBalancedWeights(winningModels.map { it.first })
-            val incompleteMass = winningModels.filter { it.second.status == ConditionStatus.INCOMPLETE }
-                .sumOf { weights[it.first] ?: 0.0 }
-            incompleteMass > 0.0 && 2 * incompleteMass >= weights.values.sum() - 1e-12
+            val weights = ForecastConsensus.familyBalancedWeights(byModel.map { it.first } + unavailableModels)
+            fun mass(row: Pair<WeatherModel, ConditionDecision>) = (weights[row.first] ?: 0.0) * row.second.coverage
+            val incompleteMass = winningModels.filter { it.second.status == ConditionStatus.INCOMPLETE }.sumOf(::mass)
+            incompleteMass > 0.0 && 2 * incompleteMass >= winningModels.sumOf(::mass) - 1e-12
         }
         val noneUsable = result.condition == null
         val status = when {

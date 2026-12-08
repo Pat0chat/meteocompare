@@ -61,7 +61,10 @@ fun WeatherCondition.semanticTint(): Color = when (this) {
     WeatherCondition.FOG -> Color(0xFF90A4AE)
 
     WeatherCondition.DRIZZLE -> Color(0xFF29B6F6)
+    WeatherCondition.LIQUID_PRECIPITATION_UNCERTAIN,
+    WeatherCondition.PRECIPITATION_TYPE_UNCERTAIN,
     WeatherCondition.RAIN -> Color(0xFF1E88E5)
+    WeatherCondition.FROZEN_PRECIPITATION_UNCERTAIN,
     WeatherCondition.SNOW -> Color(0xFF64B5F6)
     WeatherCondition.THUNDERSTORM -> Color(0xFF7E57C2)
 }

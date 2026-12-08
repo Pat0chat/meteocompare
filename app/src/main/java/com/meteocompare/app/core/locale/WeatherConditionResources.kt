@@ -26,6 +26,9 @@ internal fun weatherConditionLabelRes(condition: WeatherCondition?): Int = when 
     WeatherCondition.RAIN_SHOWERS -> R.string.weather_rain_showers
     WeatherCondition.SNOW_SHOWERS -> R.string.weather_snow_showers
     WeatherCondition.THUNDERSTORM -> R.string.weather_thunderstorm
+    WeatherCondition.LIQUID_PRECIPITATION_UNCERTAIN -> R.string.weather_liquid_uncertain
+    WeatherCondition.FROZEN_PRECIPITATION_UNCERTAIN -> R.string.weather_frozen_uncertain
+    WeatherCondition.PRECIPITATION_TYPE_UNCERTAIN -> R.string.weather_precip_type_uncertain
     WeatherCondition.UNKNOWN,
     null -> R.string.weather_unknown
 }

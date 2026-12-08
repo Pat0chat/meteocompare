@@ -11,8 +11,8 @@ import com.meteocompare.app.domain.util.forecastSolarWindow
 import com.meteocompare.app.domain.util.HourlySampling
 import com.meteocompare.app.domain.util.ForecastSolarWindow
 import com.meteocompare.app.domain.model.CityForecast
+import com.meteocompare.app.domain.model.WeatherModel
 import com.meteocompare.app.domain.model.PrecipitationConfidence
-import com.meteocompare.app.domain.util.SolarTimes
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -153,49 +153,50 @@ data class SunshineEstimate(
     /** Evidence envelope, not a calibrated prediction interval. Native input is exact only as a model forecast. */
     val lowerHours: Double = hours,
     val upperHours: Double = hours,
-    val familyCoverage: Double = 1.0
+    val familyCoverage: Double = 1.0,
+    /** Range of family central estimates, distinct from physical evidence bounds. */
+    val familyMinHours: Double? = null,
+    val familyMaxHours: Double? = null,
+    val dispersionFamilyCount: Int = 0
 )
 
 fun estimatedSunshineDetails(forecast: CityForecast, date: LocalDate): SunshineEstimate? {
     val zone = resolveZoneOrUtc(forecast.city.timezone)
-    // One NOAA fallback per city/date, not one expensive astronomical calculation
-    // per model lacking API sunrise/sunset. Individual API windows retain priority.
-    val fallbackWindow: Pair<Instant, Instant>? by lazy(LazyThreadSafetyMode.NONE) {
-        runCatching {
-            SolarTimes.compute(forecast.city.latitude, forecast.city.longitude, date, zone)
-        }.getOrNull()?.let { solar ->
-            val rise = solar.sunrise?.let { date.atTime(it).atZone(zone).toInstant() }
-            val set = solar.sunset?.let { date.atTime(it).atZone(zone).toInstant() }
-            if (rise != null && set != null && set > rise) rise to set else null
-        }
+    val window = forecastSolarWindow(forecast, date)
+    if (!window.isValid) return null
+    val rise = requireNotNull(window.sunrise)
+    val set = requireNotNull(window.sunset)
+    if (set.epochSecond - rise.epochSecond !in 1L..86400L ||
+        rise < date.atStartOfDay(zone).toInstant() || set > date.plusDays(1).atStartOfDay(zone).toInstant()) return null
+    val geometry by lazy(LazyThreadSafetyMode.NONE) { SolarGeometry(forecast.city.latitude, forecast.city.longitude, date) }
+    var hour = date.atStartOfDay(zone).toInstant()
+    // Use the same local-clock grid as the hourly timeline, including DST and
+    // non-integer UTC offsets. Never extrapolate missing daylight slots.
+    while (hour.plusSeconds(3600) <= rise) hour = hour.plusSeconds(3600)
+    var central = 0.0; var lower = 0.0; var upper = 0.0
+    var coverage = 1.0
+    val sources = linkedSetOf<SunshineSource>()
+    val modelTotals = mutableMapOf<WeatherModel, Double>()
+    val complete = forecast.seriesByModel.keys.toMutableSet()
+    var count = 0
+    while (hour < set) {
+        val inputs = solarModelInputs(forecast, hour, window) { geometry }
+        val slot = familySunshineMedian(inputs, forecast.conditionModelScope.solarAt(hour)) ?: return null
+        central += slot.hours; lower += slot.lowerHours; upper += slot.upperHours
+        coverage = minOf(coverage, slot.familyCoverage)
+        sources += slot.sources
+        complete.retainAll(inputs.map { it.first }.toSet())
+        for ((model, estimate) in inputs) modelTotals[model] = (modelTotals[model] ?: 0.0) + estimate.hours
+        count++
+        hour = hour.plusSeconds(3600)
     }
-    data class DailySolarSample(
-        val model: com.meteocompare.app.domain.model.WeatherModel,
-        val estimate: SunshineEstimate?
-    )
-    val geometry = SolarGeometry(forecast.city.latitude, forecast.city.longitude, date)
-    val samples = forecast.seriesByModel.mapNotNull { (model, series) ->
-        val day = series.daily.indexOfDate(date)
-        val apiRise = series.daily.sunrise.getOrNull(day)
-        val apiSet = series.daily.sunset.getOrNull(day)
-        val (rise, set) = if (apiRise != null && apiSet != null && apiSet > apiRise) {
-            apiRise to apiSet
-        } else fallbackWindow ?: return@mapNotNull null
-        DailySolarSample(
-            model = model,
-            estimate = estimateCloudAdjustedDaylightDetails(
-                rise, set, series.hourly.timestamps, series.hourly.cloudCover,
-                series.hourly.cloudCoverLow, series.hourly.cloudCoverMid,
-                series.hourly.cloudCoverHigh, series.hourly.sunshineDuration,
-                series.hourly.directNormalIrradiance,
-                orderedRandomAccess = series.hourly.orderedRandomAccess,
-                solarGeometry = geometry
-            )
-        )
+    if (count == 0) return null
+    val familyTotals = complete.groupBy(ForecastConsensus::groupFor).values.mapNotNull { family ->
+        medianAvailable(family.mapNotNull(modelTotals::get))
     }
-
-    val inputs = samples.mapNotNull { item -> item.estimate?.let { item.model to it } }
-    return familySunshineMedian(inputs, forecast.seriesByModel.keys + forecast.errors.keys)
+    return SunshineEstimate(central, sources, lowerHours = lower, upperHours = upper,
+        familyCoverage = coverage, familyMinHours = familyTotals.takeIf { it.size >= 2 }?.minOrNull(),
+        familyMaxHours = familyTotals.takeIf { it.size >= 2 }?.maxOrNull(), dispersionFamilyCount = familyTotals.size)
 }
 
 /** A family is one vote, regardless of the number of related regional variants.
@@ -294,15 +295,18 @@ private fun familySunshineMedian(
     inputs: List<Pair<com.meteocompare.app.domain.model.WeatherModel, SunshineEstimate>>,
     eligible: Collection<com.meteocompare.app.domain.model.WeatherModel>): SunshineEstimate? {
     val groups = inputs.groupBy { ForecastConsensus.groupFor(it.first) }
-    val eligibleCount = eligible.map(ForecastConsensus::groupFor).distinct().size
+    val eligibleCount = (eligible + inputs.map { it.first }).map(ForecastConsensus::groupFor).distinct().size
     if (groups.isEmpty() || groups.size * 2 <= eligibleCount) return null
-    val median = medianAvailable(groups.values.map { group -> medianAvailable(group.map { it.second.hours })!! }) ?: return null
+    val familyValues = groups.values.map { group -> requireNotNull(medianAvailable(group.map { it.second.hours })) }
+    val median = medianAvailable(familyValues) ?: return null
     val coverage = groups.size.toDouble()/eligibleCount
     // Envelope of family medians reflects disagreement, not statistical confidence.
     val lower = groups.values.minOf { group -> medianAvailable(group.map { it.second.lowerHours })!! }
     val upper = groups.values.maxOf { group -> medianAvailable(group.map { it.second.upperHours })!! }
     return SunshineEstimate(median, inputs.flatMap { it.second.sources }.toSet(),
-        lowerHours = minOf(lower, median), upperHours = maxOf(upper, median), familyCoverage = coverage)
+        lowerHours = minOf(lower, median), upperHours = maxOf(upper, median), familyCoverage = coverage,
+        familyMinHours = familyValues.takeIf { it.size >= 2 }?.minOrNull(),
+        familyMaxHours = familyValues.takeIf { it.size >= 2 }?.maxOrNull(), dispersionFamilyCount = familyValues.size)
 }
 
 private fun needsSolarPrior(native: Double?, dni: Double?, low: Int?, mid: Int?, high: Int?): Boolean =
@@ -444,9 +448,9 @@ internal fun estimateCloudAdjustedDaylightDetails(
         coveredSeconds += overlap
         sunnySeconds += sunshineSecondsInDaylight(fraction, overlap)
         if (fraction.source == SunshineSource.MODEL_DURATION) {
-            val native = sunshineSecondsInDaylight(fraction, overlap)
-            lowerSeconds += native
-            upperSeconds += native
+            val nativeSeconds = sunshineSecondsInDaylight(fraction, overlap)
+            lowerSeconds += nativeSeconds
+            upperSeconds += nativeSeconds
         } else {
             lowerSeconds += fraction.lower * overlap
             upperSeconds += fraction.upper * overlap
@@ -513,22 +517,85 @@ fun estimatedHourlySunshineDetailsFromModels(forecast: CityForecast, instant: In
         return SunshineEstimate(0.0, emptySet())
     val geometry by lazy(LazyThreadSafetyMode.NONE) { SolarGeometry(forecast.city.latitude, forecast.city.longitude,
         instant.atZone(resolveZoneOrUtc(forecast.city.timezone)).toLocalDate()) }
-    val inputs = forecast.seriesByModel.mapNotNull { (model, series) ->
-        val hourly = series.hourly
-        val index = hourly.indexOfTimestamp(instant)
-        val next = hourly.indexOfTimestamp(instant.plusSeconds(3600))
-        val native = hourly.sunshineDuration.getOrNull(next)
-        val dni = hourly.directNormalIrradiance.getOrNull(next)
-        if (index < 0 && native == null && dni == null) return@mapNotNull null
-        val low = hourly.cloudCoverLow.getOrNull(index)
-        val mid = hourly.cloudCoverMid.getOrNull(index)
-        val high = hourly.cloudCoverHigh.getOrNull(index)
-        hourlySunshineDetails(instant, hourly.cloudCover.getOrNull(index), solarWindow,
-            low, mid, high, native, dni,
-            if (needsSolarPrior(native, dni, low, mid, high)) geometry else null)?.let { model to it }
-    }
+    val inputs = solarModelInputs(forecast, instant, solarWindow) { geometry }
     if (forecast.seriesByModel.isEmpty() && forecast.errors.isEmpty()) return hourlySunshineDetails(instant, cloudCoverFallback, solarWindow)
-    return familySunshineMedian(inputs, forecast.seriesByModel.keys + forecast.errors.keys)
+    return familySunshineMedian(inputs, forecast.conditionModelScope.solarAt(instant))
+}
+
+private fun solarModelInputs(forecast: CityForecast, instant: Instant, solarWindow: ForecastSolarWindow,
+    geometry: () -> SolarGeometry): List<Pair<WeatherModel, SunshineEstimate>> = forecast.seriesByModel.mapNotNull { (model, series) ->
+    val hourly = series.hourly
+    val index = hourly.indexOfTimestamp(instant)
+    val next = hourly.indexOfTimestamp(instant.plusSeconds(3600))
+    val native = hourly.sunshineDuration.getOrNull(next)
+    val dni = hourly.directNormalIrradiance.getOrNull(next)
+    if (index < 0 && native == null && dni == null) return@mapNotNull null
+    val low = hourly.cloudCoverLow.getOrNull(index)
+    val mid = hourly.cloudCoverMid.getOrNull(index)
+    val high = hourly.cloudCoverHigh.getOrNull(index)
+    hourlySunshineDetails(instant, hourly.cloudCover.getOrNull(index), solarWindow,
+        low, mid, high, native, dni,
+        if (needsSolarPrior(native, dni, low, mid, high)) geometry() else null)?.let { model to it }
+}
+
+/** Export-only evidence. Native inputs remain authoritative; flags are diagnostic,
+ * not grounds for silently replacing a model's forecast. */
+internal fun solarModelDiagnostics(forecast: CityForecast, instant: Instant,
+    window: ForecastSolarWindow): Map<WeatherModel, Map<String, Any?>> {
+    if (!window.isValid || instant >= requireNotNull(window.sunset) || instant.plusSeconds(3600) <= requireNotNull(window.sunrise)) return emptyMap()
+    val geometry = SolarGeometry(forecast.city.latitude, forecast.city.longitude,
+        instant.atZone(resolveZoneOrUtc(forecast.city.timezone)).toLocalDate())
+    val inputs = solarModelInputs(forecast, instant, window) { geometry }
+    val estimates = inputs.toMap()
+    val eligible = forecast.conditionModelScope.solarAt(instant)
+    val central = familySunshineMedian(inputs, eligible)?.hours
+    val familyHours = inputs.groupBy { ForecastConsensus.groupFor(it.first) }
+        .mapValues { (_, rows) -> medianAvailable(rows.map { it.second.hours }) }
+    val overlap = (minOf(instant.plusSeconds(3600), requireNotNull(window.sunset)).epochSecond -
+        maxOf(instant, requireNotNull(window.sunrise)).epochSecond).toDouble()
+    return forecast.seriesByModel.filterKeys { it in eligible || it in estimates }.mapValues { (model, series) ->
+        val h = series.hourly
+        val i = h.indexOfTimestamp(instant)
+        val next = h.indexOfTimestamp(instant.plusSeconds(3600))
+        val native = h.sunshineDuration.getOrNull(next)
+        val dni = h.directNormalIrradiance.getOrNull(next)
+        val estimate = estimates[model]
+        val flags = buildList {
+            if (estimate == null) add("MISSING_SOLAR_EVIDENCE")
+            if (native != null && (!native.isFinite() || native !in 0.0..3600.0)) add("INVALID_NATIVE_DURATION")
+            if (native != null && native.isFinite() && native > overlap + 1.0) add("NATIVE_EXCEEDS_DAYLIGHT")
+            if (dni != null && (!dni.isFinite() || dni !in 0.0..1500.0)) add("INVALID_DNI")
+            if (native != null && native in 0.0..3600.0 && dni != null && dni in 0.0..1500.0) {
+                // Mean DNI over the full clock-hour; the non-sunny part can
+                // contribute up to 120 W/m². Bounds are conditional on 1500 cap.
+                val minSeconds = ((dni - 120.0) / 1380.0 * 3600.0).coerceAtLeast(0.0)
+                val maxSeconds = (dni / 120.0 * 3600.0).coerceAtMost(3600.0)
+                if (native + 1.0 < minSeconds || native > maxSeconds + 1.0) add("DURATION_DNI_INCONSISTENT")
+            }
+            // Cloud coverage is instantaneous; DNI and duration describe the
+            // slot. Only flag coexistence, never a contradiction or penalty.
+            if (native != null && native in 1.0..3600.0 && h.cloudCover.getOrNull(i)?.let { it >= 90 } == true) {
+                val low = h.cloudCoverLow.getOrNull(i)?.takeIf { it in 0..100 }
+                val mid = h.cloudCoverMid.getOrNull(i)?.takeIf { it in 0..100 }
+                val high = h.cloudCoverHigh.getOrNull(i)?.takeIf { it in 0..100 }
+                add("SUNSHINE_WITH_HIGH_CLOUD_COVER") // legacy descriptive flag
+                when {
+                    low != null && low >= 80 -> add("SUNSHINE_WITH_DENSE_LOW_CLOUD")
+                    mid != null && mid >= 80 -> add("SUNSHINE_WITH_DENSE_MID_CLOUD")
+                    low != null && mid != null && high != null && low <= 20 && mid <= 20 && high >= 80 ->
+                        add("SUNSHINE_WITH_PREDOMINANT_HIGH_CLOUD")
+                    else -> add("SUNSHINE_WITH_MIXED_OR_UNKNOWN_CLOUD_LAYERS")
+                }
+            }
+        }
+        mapOf("estimate" to estimate, "nativeSeconds" to native, "dni" to dni,
+            "daylightSeconds" to overlap, "totalCloudPercent" to h.cloudCover.getOrNull(i),
+            "lowCloudPercent" to h.cloudCoverLow.getOrNull(i),
+            "midCloudPercent" to h.cloudCoverMid.getOrNull(i), "highCloudPercent" to h.cloudCoverHigh.getOrNull(i),
+            "familyCentralHours" to familyHours[ForecastConsensus.groupFor(model)],
+            "differenceFromConsensusHours" to if (central != null && estimate != null) estimate.hours - central else null,
+            "flags" to flags)
+    }
 }
 
 /** Values for a single **local wall-clock hour**, not an absolute global instant.

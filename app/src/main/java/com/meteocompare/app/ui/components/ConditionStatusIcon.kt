@@ -46,14 +46,15 @@ internal fun ConditionStatusIcon(
     modifier: Modifier = Modifier,
     size: Dp = 28.dp,
     isNight: Boolean = false,
-    tint: Color = Color.Unspecified
+    tint: Color = Color.Unspecified,
+    solarSlotPhase: com.meteocompare.app.domain.util.SolarSlotPhase? = null
 ) {
     val treatment = conditionVisualTreatment(condition, decision)
     val alternatives = visibleConditionAlternatives(decision)
     val label = decision?.status?.let { stringResource(statusLabelRes(it)) }
         ?: if (condition == null) stringResource(R.string.condition_status_unavailable)
            else stringResource(R.string.condition_status_not_specified)
-    val conditionText = condition?.let { stringResource(weatherConditionLabelRes(it)) }
+    val conditionText = if (decision?.reasons?.contains(ConditionReason.SKY_INTERPOLATION) == true) stringResource(R.string.condition_variable_sky) else condition?.let { stringResource(weatherConditionLabelRes(it)) }
         ?: if (decision?.precipitationEvidence == PrecipitationEvidence.WET) stringResource(R.string.condition_wet_unknown_type) else null
     val alternativeText = if (treatment == ConditionVisualTreatment.ALTERNATIVES && alternatives.isNotEmpty()) {
         val first = stringResource(weatherConditionLabelRes(alternatives[0]))
@@ -61,7 +62,14 @@ internal fun ConditionStatusIcon(
                      else null
         listOfNotNull(first, second).joinToString(" / ")
     } else null
-    val talkback = listOfNotNull(conditionText ?: alternativeText, label).joinToString(" · ")
+    val transition = when (solarSlotPhase) {
+        com.meteocompare.app.domain.util.SolarSlotPhase.SUNRISE_TRANSITION -> "↗" to R.string.solar_slot_sunrise
+        com.meteocompare.app.domain.util.SolarSlotPhase.SUNSET_TRANSITION -> "↘" to R.string.solar_slot_sunset
+        com.meteocompare.app.domain.util.SolarSlotPhase.BOTH_TRANSITIONS -> "↕" to R.string.solar_slot_both
+        else -> null
+    }
+    val transitionText = transition?.second?.let { stringResource(it) }
+    val talkback = listOfNotNull(conditionText ?: alternativeText, label, transitionText).joinToString(" · ")
     var showDetails by remember(condition, decision) { mutableStateOf(false) }
 
     Box(
@@ -105,6 +113,7 @@ internal fun ConditionStatusIcon(
                 }
             }
         }
+        transition?.let { StatusMarker(it.first, Modifier.align(Alignment.BottomStart)) }
     }
     if (showDetails) {
         ConditionExplanationDialog(condition, decision, isNight, onDismiss = { showDetails = false })
@@ -194,4 +203,6 @@ internal fun reasonLabelRes(reason: ConditionReason): Int = when (reason) {
     ConditionReason.WMO_PRECIPITATION_DISAGREEMENT -> R.string.condition_reason_wmo_precip_disagreement
     ConditionReason.POSSIBLE_FOG -> R.string.condition_reason_possible_fog
     ConditionReason.POSSIBLE_PRECIPITATION -> R.string.condition_reason_possible_precip
+    ConditionReason.SKY_INTERPOLATION -> R.string.condition_reason_sky_interpolation
+    ConditionReason.PRECIPITATION_TYPE_DISAGREEMENT -> R.string.condition_reason_precip_type_disagreement
 }

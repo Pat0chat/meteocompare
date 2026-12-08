@@ -1145,7 +1145,7 @@ class CityDetailViewModelTest {
 
     @Test
     fun `details avance automatiquement de slot sans refresh reseau`() = runViewModelTest {
-        val mutableClock = MutableClock(Instant.parse("2026-06-28T12:29:30Z"))
+        val mutableClock = MutableClock(Instant.parse("2026-06-28T12:59:30Z"))
         val forecast = buildHourlyShiftForecast(paris)
         coEvery {
             forecastRepo.getCityForecastStream(eq(paris), any(), any(), any(), any())
@@ -1162,7 +1162,7 @@ class CityDetailViewModelTest {
                 0.001
             )
 
-            mutableClock.currentInstant = Instant.parse("2026-06-28T12:31:00Z")
+            mutableClock.currentInstant = Instant.parse("2026-06-28T13:01:00Z")
             advanceTimeBy(30_000L)
             runCurrent()
 
@@ -1181,7 +1181,7 @@ class CityDetailViewModelTest {
     @Test
     fun `reprise hors ligne remet immediatement les details au bon slot`() =
         runViewModelTest {
-            val mutableClock = MutableClock(Instant.parse("2026-06-28T12:29:30Z"))
+            val mutableClock = MutableClock(Instant.parse("2026-06-28T12:59:30Z"))
             coEvery {
                 forecastRepo.getCityForecastStream(eq(paris), any(), any(), any(), any())
             } returns flowOf(ApiResult.Success(buildHourlyShiftForecast(paris)))
@@ -1194,7 +1194,7 @@ class CityDetailViewModelTest {
             )
 
             onlineFlow.value = false
-            mutableClock.currentInstant = Instant.parse("2026-06-28T12:31:00Z")
+            mutableClock.currentInstant = Instant.parse("2026-06-28T13:01:00Z")
             vm.refreshIfStale()
             runCurrent()
 

@@ -46,12 +46,12 @@ class ForecastPresentationTickerTest {
     }
 
     @Test
-    fun `franchir le milieu de lheure avance le slot affiche`() {
+    fun `franchir lheure pleine avance le slot affiche`() {
         assertTrue(
             hasForecastPresentationChanged(
                 forecast = forecast,
-                previouslyCalculatedAt = Instant.parse("2026-06-28T12:30:00Z"),
-                now = Instant.parse("2026-06-28T12:31:00Z")
+                previouslyCalculatedAt = Instant.parse("2026-06-28T12:59:00Z"),
+                now = Instant.parse("2026-06-28T13:00:00Z")
             )
         )
     }

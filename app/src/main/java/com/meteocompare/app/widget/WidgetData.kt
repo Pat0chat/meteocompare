@@ -546,7 +546,7 @@ private suspend fun loadWidgetDataInternal(
                 currentConditionDecision = currentDecision,
                 tempMax = dayConf.tempMax?.meanValue,
                 tempMin = dayConf.tempMin?.meanValue,
-                confidencePct = dayConf.overallPercent,
+                confidencePct = dayConf.comprehensiveConvergencePercent,
                 precipMm = precipAmountMm,
                 precipConfidencePct = rainConfidence?.convergencePercent,
                 currentCloudCover = calc.currentCloudCover(forecast, currentInstant, engineContext),
@@ -613,7 +613,7 @@ internal fun buildForecasts(
         ForecastMode.HOURLY -> {
             val formatter = WeatherTimeFormat.hour(locale, clockPreference)
             buildSimplifiedTimeline(forecast, DisplayMode.HOURLY, now, engineContext)
-                .filter { it.instant != null && it.instant >= now.minusSeconds(30 * 60L) }
+                .filter { it.instant != null }
                 .take(5)
                 .map { point ->
                     val ts = requireNotNull(point.instant)

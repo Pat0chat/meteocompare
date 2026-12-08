@@ -38,11 +38,14 @@ internal fun weatherBadgeFor(
 ) {
     "☂ $precipProbability%"
 } else when (condition) {
+    WeatherCondition.LIQUID_PRECIPITATION_UNCERTAIN,
+    WeatherCondition.PRECIPITATION_TYPE_UNCERTAIN,
     WeatherCondition.RAIN,
     WeatherCondition.DRIZZLE,
     WeatherCondition.RAIN_SHOWERS,
     WeatherCondition.THUNDERSTORM,
     WeatherCondition.FREEZING_RAIN,
+    WeatherCondition.FROZEN_PRECIPITATION_UNCERTAIN,
     WeatherCondition.SNOW,
     WeatherCondition.SNOW_SHOWERS ->
         precipProbability?.let { "$it%" }

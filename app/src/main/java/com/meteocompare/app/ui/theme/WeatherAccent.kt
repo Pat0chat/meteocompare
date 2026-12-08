@@ -50,11 +50,15 @@ internal object WeatherAccent {
         WeatherCondition.FOG -> if (isDark) FogDark else FogLight
 
         WeatherCondition.DRIZZLE,
+        WeatherCondition.LIQUID_PRECIPITATION_UNCERTAIN,
+        WeatherCondition.PRECIPITATION_TYPE_UNCERTAIN,
         WeatherCondition.RAIN,
         WeatherCondition.RAIN_SHOWERS -> if (isDark) RainDark else RainLight
 
         WeatherCondition.FREEZING_RAIN ->
             if (isDark) FreezingRainDark else FreezingRainLight
+
+        WeatherCondition.FROZEN_PRECIPITATION_UNCERTAIN,
 
         WeatherCondition.SNOW,
         WeatherCondition.SNOW_SHOWERS -> if (isDark) SnowDark else SnowLight

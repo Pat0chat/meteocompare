@@ -8,6 +8,9 @@ import com.meteocompare.app.domain.util.ConditionStatus
 import com.meteocompare.app.domain.util.ConditionOrigin
 import com.meteocompare.app.domain.util.ConditionReason
 import com.meteocompare.app.domain.util.PrecipitationEvidence
+import com.meteocompare.app.domain.util.PrecipitationAmountEvidence
+import com.meteocompare.app.domain.util.ConditionAgreementDetails
+import com.meteocompare.app.domain.util.ConditionVoteDetail
 
 /**
  * Moteur de consensus hiérarchique des conditions météorologiques.
@@ -86,6 +89,8 @@ object WeatherConditionConsensus {
             native.size == 1 -> AggregateSource.SINGLE_NATIVE_WMO
             else -> AggregateSource.NATIVE_WMO_CONSENSUS
         }
+        // Legacy WMO-only metric stays separate; ConditionDecision.agreement
+        // now reports selected-leaf support from both native and derived votes.
         return AggregateResolution(if (derived.isNotEmpty()) vote.copy(percent = null) else vote, source)
     }
 
@@ -100,32 +105,69 @@ object WeatherConditionConsensus {
         localWeights: Map<WeatherModel, Double> = emptyMap(),
         skyLocalWeights: Map<WeatherModel, Double> = emptyMap(),
         modelDecisions: List<Pair<WeatherModel, ConditionDecision>> = emptyList(),
-        precomputed: AggregateResolution? = null
+        precomputed: AggregateResolution? = null,
+        captureVotes: Boolean = false,
+        periodWeighted: Boolean = false
     ): ConditionDecision {
-        val aggregate = precomputed ?: resolveAggregate(nativeEntries, null, null, cloudCoverPercent,
-            cloudCoverFamilyCount, supportModels, localWeights, derivedEntries, skyLocalWeights)
         val validEntries = (nativeEntries + derivedEntries)
             .filter { it.value != WeatherCondition.UNKNOWN }
         val choices = (validEntries.map { it.value } + modelDecisions.flatMap { it.second.alternatives }).distinct()
         val decisions = modelDecisions.distinctBy { it.first }.toMap()
         val entries = validEntries.distinctBy { it.model }
+        val entryByModel = entries.associateBy { it.model }
         val available = (entries.map { it.model } + decisions.filterValues {
-            it.precipitationEvidence != PrecipitationEvidence.UNKNOWN
+            it.precipitationEvidence != PrecipitationEvidence.UNKNOWN || (periodWeighted && it.coverage > 0.0)
         }.keys).distinct()
         val availableFamilies = available.map(ForecastConsensus::groupFor).distinct().size
-        val possibleFamilies = (supportModels + available).map(ForecastConsensus::groupFor).distinct().size
-        val coverage = if (possibleFamilies == 0) 0.0 else availableFamilies.toDouble() / possibleFamilies
+        val expectedModels = (supportModels + available).distinct()
+        val possibleFamilies = expectedModels.map(ForecastConsensus::groupFor).distinct().size
+        // For periods use expected sibling weights before multiplying by observed duration.
+        // Missing siblings and uncovered hours cannot inflate the remaining weights.
+        // Daily WMO is a maximum, not dominant-hour evidence; only use it as an
+        // explicitly estimated fallback if no duration evidence exists at all.
+        val maximumOnly = periodWeighted && available.none { model ->
+            decisions[model]?.let { it.coverage > 0.0 && it.origin != ConditionOrigin.DAILY_WMO_MAXIMUM } == true
+        }
+        fun temporal(model: WeatherModel): Double = if (!periodWeighted) 1.0 else
+            decisions[model]?.let { if (it.origin == ConditionOrigin.DAILY_WMO_MAXIMUM)
+                if (maximumOnly) 1.0 else 0.0 else it.coverage } ?: 0.0
+        val rawBase = ForecastConsensus.familyBalancedWeights(if (periodWeighted) expectedModels else available)
+        fun effective(models: Collection<WeatherModel>, local: Map<WeatherModel, Double>): Map<WeatherModel, Double> {
+            val base = if (local.isEmpty() && (periodWeighted || models == available)) rawBase
+                else ForecastConsensus.familyBalancedWeights(if (periodWeighted) expectedModels else models, local)
+            return if (!periodWeighted) base else models.associateWith { (base[it] ?: 0.0) * temporal(it) }
+        }
+        val rawWeights = effective(available, emptyMap())
+        val coverage = if (possibleFamilies == 0) 0.0 else if (periodWeighted)
+            (available.sumOf { (rawBase[it] ?: 0.0) * (decisions[it]?.coverage ?: 0.0) } / possibleFamilies).coerceIn(0.0,1.0)
+        else availableFamilies.toDouble() / possibleFamilies
         val special = decisions.values.any { it.precipitationEvidence == PrecipitationEvidence.UNCERTAIN ||
             (it.condition == null && it.precipitationEvidence != PrecipitationEvidence.UNKNOWN) }
-        var central = aggregate.vote.value
+        // The Home only needs the selected category, not the legacy WMO-only
+        // Vote object. Reuse its diagnostic weights instead of resolving twice.
+        val robustCloud = cloudCoverPercent?.takeIf { cloudCoverFamilyCount >= 2 && entries.size > 1 && it.isFinite() && it in 0.0..100.0 }
+            ?.let(WeatherCondition::fromCloudCover)
+        var central = if (periodWeighted || special) null else if (precomputed != null) precomputed.vote.value
+            else if (entries.isEmpty()) null else {
+                val models = entries.map { it.model }
+                val weights = effective(models, localWeights)
+                val skyWeights = if (skyLocalWeights == localWeights) weights else effective(models, skyLocalWeights)
+                selectWeighted(entries, weights, skyWeights, robustCloud)
+            }
         var occurrence = when {
             central == null -> PrecipitationEvidence.UNKNOWN
             central in PRECIPITATION_CONDITIONS -> PrecipitationEvidence.WET
             else -> PrecipitationEvidence.DRY
         }
-        if (special || (central == null && available.isNotEmpty())) {
-            val weights = ForecastConsensus.familyBalancedWeights(available, localWeights)
-            val skyWeights = ForecastConsensus.familyBalancedWeights(available, skyLocalWeights)
+        val occurrenceBranch = periodWeighted || special || (central == null && available.isNotEmpty())
+        val votingModels = if (occurrenceBranch) available else entries.map { it.model }
+        // Compute effective vote weights once and reuse them for export.
+        val occurrenceWeights = if (occurrenceBranch || captureVotes) effective(votingModels, localWeights) else emptyMap()
+        val selectionSkyWeights = if (skyLocalWeights == localWeights) occurrenceWeights
+            else if (occurrenceBranch || captureVotes) effective(votingModels, skyLocalWeights) else emptyMap()
+        if (occurrenceBranch && available.isNotEmpty()) {
+            val weights = occurrenceWeights
+            val skyWeights = selectionSkyWeights
             val totals = mutableMapOf<WeatherCondition, Double>()
             val skyTotals = mutableMapOf<WeatherCondition, Double>()
             var unknownWet = 0.0
@@ -135,7 +177,7 @@ object WeatherConditionConsensus {
             var unresolved = 0.0
             for (model in available) {
                 val decision = decisions[model]
-                val leaf = decision?.condition ?: entries.firstOrNull { it.model == model }?.value
+                val leaf = decision?.condition ?: entryByModel[model]?.value
                 val weight = weights[model] ?: 0.0
                 val evidence = decision?.precipitationEvidence ?: if (leaf in PRECIPITATION_CONDITIONS)
                     PrecipitationEvidence.WET else PrecipitationEvidence.DRY
@@ -179,46 +221,199 @@ object WeatherConditionConsensus {
                 else -> null
             }
         }
+        // Preserve the occurrence decision but do not assert a minority subtype.
+        // Use the effective weights of the actual selection (including temporal coverage).
+        var genericType = false
+        if (occurrence == PrecipitationEvidence.WET) {
+            val weights = if (occurrenceBranch) occurrenceWeights else effective(entries.map { it.model }, localWeights)
+            var wetTotal = 0.0; var liquid = 0.0; var frozen = 0.0; var selected = 0.0
+            for (model in weights.keys) {
+                val leaf = decisions[model]?.condition ?: entryByModel[model]?.value
+                val evidence = decisions[model]?.precipitationEvidence ?: if (leaf in PRECIPITATION_CONDITIONS)
+                    PrecipitationEvidence.WET else PrecipitationEvidence.DRY
+                if (evidence != PrecipitationEvidence.WET) continue
+                val weight = weights[model] ?: 0.0
+                wetTotal += weight
+                if (leaf in LIQUID_PRECIPITATION_CONDITIONS) liquid += weight
+                if (leaf in FROZEN_PRECIPITATION_CONDITIONS) frozen += weight
+                if (leaf != null && leaf == central) selected += weight
+            }
+            if (wetTotal > 0.0 && (central == null || selected <= wetTotal / 2.0 + 1e-12)) {
+                central = when {
+                    liquid > wetTotal / 2.0 + 1e-12 -> WeatherCondition.LIQUID_PRECIPITATION_UNCERTAIN
+                    frozen > wetTotal / 2.0 + 1e-12 -> WeatherCondition.FROZEN_PRECIPITATION_UNCERTAIN
+                    else -> WeatherCondition.PRECIPITATION_TYPE_UNCERTAIN
+                }
+                genericType = true
+            }
+        }
         // Reliability means strong evidence for the selected leaf, not
         // unanimity or a calibrated probability. Count each lineage once,
         // include eligible missing families as possible dissent, and require
         // a native majority plus at least 75% exact support overall. A derived
         // vote confirming the native majority must not invalidate it.
-        val strongAgreement = if (central == null || special || availableFamilies < 2 || coverage < 0.75) false else {
-            val rawWeights = ForecastConsensus.familyBalancedWeights(available)
-            val matching = entries.filter { it.value == central }
-            val nativeMatching = nativeEntries.filter { it.value == central }.distinctBy { it.model }
-            val nativeFamilies = nativeMatching.map { ForecastConsensus.groupFor(it.model) }.distinct().size
-            val supportMass = matching.sumOf { rawWeights[it.model] ?: 0.0 }
-            val nativeMass = nativeMatching.sumOf { rawWeights[it.model] ?: 0.0 }
-            nativeFamilies >= 2 && supportMass + 1e-12 >= 0.75 * possibleFamilies &&
-                nativeMass > 0.5 * possibleFamilies + 1e-12
+        val nativeModels = nativeEntries.mapTo(hashSetOf()) { it.model }
+        val expectedMass = possibleFamilies.toDouble()
+        fun amountShare(mass: Double): Double? = if (expectedMass > 0)
+            (mass / expectedMass).coerceIn(0.0, 1.0) else null
+        fun share(mass: Double): Double? = if (availableFamilies >= 2) amountShare(mass) else null
+        fun modelEvidence(model: WeatherModel): PrecipitationEvidence = decisions[model]?.precipitationEvidence
+            ?: entryByModel[model]?.value?.let {
+                if (it in PRECIPITATION_CONDITIONS) PrecipitationEvidence.WET else PrecipitationEvidence.DRY
+            } ?: PrecipitationEvidence.UNKNOWN
+        var exactMass = 0.0; var nativeMass = 0.0
+        var wetMass = 0.0; var dryMass = 0.0; var uncertainMass = 0.0
+        val wetFamilies = hashSetOf<ForecastConsensus.Group>()
+        val nativeFamilies = hashSetOf<ForecastConsensus.Group>()
+        val phaseMass = mutableMapOf<WeatherCondition, Double>()
+        var snowWithAmount = 0.0; var stormWithAmount = 0.0; var freezingWithAmount = 0.0
+        for (model in available) {
+            val leaf = entryByModel[model]?.value
+            val weight = rawWeights[model] ?: 0.0
+            when (modelEvidence(model)) {
+                PrecipitationEvidence.WET -> {
+                    wetMass += weight
+                    if (!periodWeighted && model in nativeModels && (decisions[model]?.amountEvidence == PrecipitationAmountEvidence.TRACE ||
+                        decisions[model]?.amountEvidence == PrecipitationAmountEvidence.MEASURABLE)) {
+                        when (leaf) {
+                            WeatherCondition.SNOW, WeatherCondition.SNOW_SHOWERS -> snowWithAmount += weight
+                            WeatherCondition.THUNDERSTORM -> stormWithAmount += weight
+                            WeatherCondition.FREEZING_RAIN -> freezingWithAmount += weight
+                            else -> Unit
+                        }
+                    }
+                    wetFamilies += ForecastConsensus.groupFor(model)
+                    if (leaf in PRECIPITATION_CONDITIONS && leaf != null)
+                        phaseMass[leaf] = (phaseMass[leaf] ?: 0.0) + weight
+                }
+                PrecipitationEvidence.DRY -> dryMass += weight
+                else -> { uncertainMass += weight; continue }
+            }
+            if (central != null && leaf == central) {
+                exactMass += weight
+                if (model in nativeModels) {
+                    nativeMass += weight
+                    nativeFamilies += ForecastConsensus.groupFor(model)
+                }
+            }
         }
+        val strongAgreement = central != null && !maximumOnly && !special && availableFamilies >= 2 && coverage >= 0.75 &&
+            nativeFamilies.size >= 2 && exactMass + 1e-12 >= 0.75 * possibleFamilies &&
+            nativeMass > 0.5 * possibleFamilies + 1e-12
         val status = when {
             central == null && (choices.isNotEmpty() || occurrence != PrecipitationEvidence.UNKNOWN) -> ConditionStatus.AMBIGUOUS
             central == null -> ConditionStatus.UNAVAILABLE
-            coverage <= 0.5 -> ConditionStatus.INCOMPLETE
+            coverage <= 0.5 && !maximumOnly -> ConditionStatus.INCOMPLETE
             strongAgreement -> ConditionStatus.RELIABLE
             else -> ConditionStatus.ESTIMATED
         }
+        val exactSupport = central?.let { share(exactMass) }
+        val occurrenceSupport = when (occurrence) {
+            PrecipitationEvidence.WET -> share(wetMass)
+            PrecipitationEvidence.DRY -> share(dryMass)
+            else -> null
+        }
+        // Independent cloud votes include fog/wet models if they report sky
+        // evidence. They are NOT used to replace a precipitation/fog icon.
+        val skyByModel = buildMap {
+            for (row in entries) if (row.value.isSky && row.model !in decisions) put(row.model, row.value)
+            for ((model, decision) in decisions) decision.skyCondition?.takeIf { it.isSky }?.let { put(model, it) }
+        }
+        val skyFamilies = if (skyByModel.keys == rawWeights.keys) availableFamilies
+            else skyByModel.keys.map(ForecastConsensus::groupFor).distinct().size
+        val independentSkyWeights = if (!periodWeighted && skyByModel.keys == rawWeights.keys) rawWeights else effective(skyByModel.keys, emptyMap())
+        val skyMass = mutableMapOf<WeatherCondition, Double>()
+        for ((model, sky) in skyByModel) skyMass[sky] = (skyMass[sky] ?: 0.0) + (independentSkyWeights[model] ?: 0.0)
+        val bestSkyMass = skyMass.values.maxOrNull()
+        val bestSky = bestSkyMass?.let { maxMass -> skyMass.filterValues { abs(it - maxMass) < 1e-12 }.keys.singleOrNull() }
+        val observedSkyMass = skyMass.values.sum()
+        val skyAgreement = if (skyFamilies >= 2 && bestSkyMass != null && observedSkyMass > 0.0)
+            (bestSkyMass / observedSkyMass).coerceIn(0.0,1.0) else null
+        val skyReference = central?.takeIf { it.isSky } ?: bestSky
+        val hierarchicalSkyAgreement = if (skyReference != null && skyFamilies >= 2 && observedSkyMass > 0.0)
+            (skyMass.entries.sumOf { (leaf, mass) -> if (adjacentSky(skyReference, leaf)) mass else 0.0 } / observedSkyMass).coerceIn(0.0,1.0) else null
+        val phaseAgreement = if (wetFamilies.size >= 2 && wetMass > 0)
+            ((phaseMass.values.maxOrNull() ?: 0.0) / wetMass).coerceIn(0.0,1.0) else null
+        // Amount-only evidence participates here even if no valid sky/phase
+        // vote is available. Rebalance these models separately by family.
+        val amountModels = decisions.filterValues { it.amountEvidence != PrecipitationAmountEvidence.UNKNOWN }.keys
+        val amountWeights = if (amountModels == rawWeights.keys && !periodWeighted) rawWeights else ForecastConsensus.familyBalancedWeights(amountModels)
+        val amountFamilies = if (amountModels == rawWeights.keys) availableFamilies
+            else amountModels.map(ForecastConsensus::groupFor).distinct().size
+        val amountDenominator = if (expectedModels.containsAll(amountModels)) possibleFamilies
+            else (expectedModels + amountModels).map(ForecastConsensus::groupFor).distinct().size
+        var traceMass = 0.0; var measurableMass = 0.0; var zeroMass = 0.0
+        for (model in amountModels) {
+            val weight = amountWeights[model] ?: 0.0
+            when (decisions[model]?.amountEvidence) {
+                PrecipitationAmountEvidence.TRACE -> traceMass += weight
+                PrecipitationAmountEvidence.MEASURABLE -> measurableMass += weight
+                PrecipitationAmountEvidence.ZERO -> zeroMass += weight
+                else -> Unit
+            }
+        }
+        fun amountFraction(mass: Double): Double? = if (amountFamilies > 0 && amountDenominator > 0)
+            (mass / amountDenominator).coerceIn(0.0,1.0) else null
+        val details = ConditionAgreementDetails(
+            occurrenceSupport, skyAgreement, phaseAgreement,
+            central?.let { share(nativeMass) }, share(uncertainMass),
+            amountFraction(traceMass), amountFraction(measurableMass), amountFraction(amountFamilies.toDouble()),
+            share(wetMass), share(dryMass),
+            if (skyFamilies > 0) amountShare(observedSkyMass) else null,
+            hierarchicalSkyAgreement,
+            occurrenceSupport != null && occurrenceSupport >= 0.75 && availableFamilies >= 2 && coverage >= 0.75,
+            amountFraction(zeroMass),
+            if (!periodWeighted && amountFamilies > 0) share(snowWithAmount) else null,
+            if (!periodWeighted && amountFamilies > 0) share(stormWithAmount) else null,
+            if (!periodWeighted && amountFamilies > 0) share(freezingWithAmount) else null
+        )
+        val aggregateAmount = when {
+            details.measurableShare?.let { it > 0.5 } == true -> PrecipitationAmountEvidence.MEASURABLE
+            details.traceShare?.let { it > 0.5 } == true -> PrecipitationAmountEvidence.TRACE
+            amountFraction(zeroMass)?.let { it >= 1.0 - 1e-12 } == true -> PrecipitationAmountEvidence.ZERO
+            ((if (zeroMass > 1e-12) 1 else 0) + (if (traceMass > 1e-12) 1 else 0) + (if (measurableMass > 1e-12) 1 else 0)) >= 2 -> PrecipitationAmountEvidence.MIXED
+            else -> PrecipitationAmountEvidence.UNKNOWN
+        }
+        val audit = if (captureVotes) {
+            // Exactly the family-balancing input set used by the selected
+            // hierarchical branch; no reweighting on a fabricated model set.
+            (supportModels + available + amountModels + skyByModel.keys).distinct().map { model ->
+                val leaf = decisions[model]?.condition ?: entryByModel[model]?.value
+                ConditionVoteDetail(model, leaf, modelEvidence(model),
+                    decisions[model]?.amountEvidence ?: PrecipitationAmountEvidence.UNKNOWN,
+                    model in nativeModels, model in supportModels || model in available,
+                    rawWeights[model] ?: 0.0, occurrenceWeights[model] ?: 0.0,
+                    if (leaf in NON_PRECIPITATION_CONDITIONS && (!occurrenceBranch || modelEvidence(model) == PrecipitationEvidence.DRY))
+                        selectionSkyWeights[model] ?: 0.0 else 0.0,
+                    skyByModel[model], independentSkyWeights[model] ?: 0.0, amountWeights[model] ?: 0.0,
+                    if (periodWeighted) decisions[model]?.coverage ?: 0.0 else null)
+            }
+        } else null
         return ConditionDecision(
             condition = central,
             status = status,
             origin = if (status == ConditionStatus.UNAVAILABLE) ConditionOrigin.NONE else ConditionOrigin.MODEL_CONSENSUS,
             coverage = coverage,
-            agreement = aggregate.vote.percent?.div(100.0)?.takeUnless { special },
+            agreement = exactSupport,
             alternatives = choices.filter { it != central },
             notablePhenomenon = (entries.map { it.value } + modelDecisions.mapNotNull { it.second.notablePhenomenon })
                 .filter { !it.isSky }.maxByOrNull { it.severityRank },
             reasons = buildSet {
                 if (status == ConditionStatus.AMBIGUOUS || entries.any { it.value != central }) add(ConditionReason.MODEL_DISAGREEMENT)
                 if (status == ConditionStatus.UNAVAILABLE || coverage < 1.0) add(ConditionReason.MISSING_DATA)
+                if (central?.isSky == true && exactMass <= 1e-12) add(ConditionReason.SKY_INTERPOLATION)
+                if (genericType) add(ConditionReason.PRECIPITATION_TYPE_DISAGREEMENT)
+                if (periodWeighted && coverage < 1.0) add(ConditionReason.PARTIAL_PERIOD)
                 decisions.values.forEach { decision -> decision.reasons.forEach { reason ->
                     if (reason == ConditionReason.PRECIPITATION_PHASE_UNCERTAIN || reason == ConditionReason.WMO_PRECIPITATION_DISAGREEMENT ||
                         reason == ConditionReason.POSSIBLE_PRECIPITATION || reason == ConditionReason.POSSIBLE_FOG) add(reason)
                 } }
             },
-            precipitationEvidence = occurrence
+            precipitationEvidence = occurrence,
+            amountEvidence = aggregateAmount,
+            agreementDetails = details,
+            votes = audit,
+            skyCondition = bestSky
         )
     }
 
@@ -238,13 +433,21 @@ object WeatherConditionConsensus {
         skyLocalWeights: Map<WeatherModel, Double> = emptyMap()
     ): ForecastConsensus.Vote<WeatherCondition> {
         val valid = entries.filter { it.value != WeatherCondition.UNKNOWN }.distinctBy { it.model }
-        val rawVote = ForecastConsensus.vote(valid)
+        val models = valid.map { it.model }
+        val rawWeights = ForecastConsensus.familyBalancedWeights(models)
+        val rawVote = ForecastConsensus.voteWithWeights(valid, rawWeights)
         val cloudCondition = cloudCoverPercent?.takeIf { it.isFinite() && it in 0.0..100.0 }
             ?.let(WeatherCondition::fromCloudCover)
         if (valid.isEmpty()) return rawVote.copy(value = cloudCondition)
-        val weights = ForecastConsensus.familyBalancedWeights(valid.map { it.model }, localWeights)
-        val skyWeights = if (skyLocalWeights == localWeights) weights else
-            ForecastConsensus.familyBalancedWeights(valid.map { it.model }, skyLocalWeights)
+        val weights = if (localWeights.isEmpty()) rawWeights else ForecastConsensus.familyBalancedWeights(models, localWeights)
+        val skyWeights = if (skyLocalWeights == localWeights) weights else if (skyLocalWeights.isEmpty()) rawWeights else
+            ForecastConsensus.familyBalancedWeights(models, skyLocalWeights)
+        return rawVote.copy(value = selectWeighted(valid, weights, skyWeights, cloudCondition))
+    }
+
+    private fun selectWeighted(valid: List<ForecastConsensus.Entry<WeatherCondition>>,
+        weights: Map<WeatherModel, Double>, skyWeights: Map<WeatherModel, Double>,
+        cloudCondition: WeatherCondition?): WeatherCondition? {
         val totals = mutableMapOf<WeatherCondition, Double>()
         val skyTotals = mutableMapOf<WeatherCondition, Double>()
         for (row in valid) {
@@ -252,7 +455,7 @@ object WeatherConditionConsensus {
             if (row.value in NON_PRECIPITATION_CONDITIONS)
                 skyTotals[row.value] = (skyTotals[row.value] ?: 0.0) + (skyWeights[row.model] ?: 0.0)
         }
-        return rawVote.copy(value = resolveWeightedNode(HIERARCHY, totals, skyTotals, cloudCondition))
+        return resolveWeightedNode(HIERARCHY, totals, skyTotals, cloudCondition)
     }
 
     /**
@@ -319,7 +522,8 @@ object WeatherConditionConsensus {
         SNOW_SHOWERS,
         SNOW,
         FREEZING_RAIN,
-        THUNDERSTORM
+        THUNDERSTORM,
+        LIQUID_UNCERTAIN, FROZEN_UNCERTAIN, TYPE_UNCERTAIN
     }
 
     private data class Node(
@@ -344,19 +548,21 @@ object WeatherConditionConsensus {
     private val LIQUID_PRECIPITATION_CONDITIONS = setOf(
         WeatherCondition.DRIZZLE,
         WeatherCondition.RAIN_SHOWERS,
-        WeatherCondition.RAIN
+        WeatherCondition.RAIN,
+        WeatherCondition.LIQUID_PRECIPITATION_UNCERTAIN
     )
 
     private val FROZEN_PRECIPITATION_CONDITIONS = setOf(
         WeatherCondition.SNOW_SHOWERS,
-        WeatherCondition.SNOW
+        WeatherCondition.SNOW,
+        WeatherCondition.FROZEN_PRECIPITATION_UNCERTAIN
     )
 
     private val PRECIPITATION_CONDITIONS =
         LIQUID_PRECIPITATION_CONDITIONS +
             FROZEN_PRECIPITATION_CONDITIONS +
             WeatherCondition.FREEZING_RAIN +
-            WeatherCondition.THUNDERSTORM
+            WeatherCondition.THUNDERSTORM + WeatherCondition.PRECIPITATION_TYPE_UNCERTAIN
 
     private val NON_PRECIPITATION_CONDITIONS = SKY_CONDITIONS + WeatherCondition.FOG
 
@@ -393,7 +599,8 @@ object WeatherConditionConsensus {
                         children = listOf(
                             leaf(NodeId.DRIZZLE, WeatherCondition.DRIZZLE),
                             leaf(NodeId.RAIN_SHOWERS, WeatherCondition.RAIN_SHOWERS),
-                            leaf(NodeId.RAIN, WeatherCondition.RAIN)
+                            leaf(NodeId.RAIN, WeatherCondition.RAIN),
+                            leaf(NodeId.LIQUID_UNCERTAIN, WeatherCondition.LIQUID_PRECIPITATION_UNCERTAIN)
                         )
                     ),
                     Node(
@@ -401,11 +608,13 @@ object WeatherConditionConsensus {
                         conditions = FROZEN_PRECIPITATION_CONDITIONS,
                         children = listOf(
                             leaf(NodeId.SNOW_SHOWERS, WeatherCondition.SNOW_SHOWERS),
-                            leaf(NodeId.SNOW, WeatherCondition.SNOW)
+                            leaf(NodeId.SNOW, WeatherCondition.SNOW),
+                            leaf(NodeId.FROZEN_UNCERTAIN, WeatherCondition.FROZEN_PRECIPITATION_UNCERTAIN)
                         )
                     ),
                     leaf(NodeId.FREEZING_RAIN, WeatherCondition.FREEZING_RAIN),
-                    leaf(NodeId.THUNDERSTORM, WeatherCondition.THUNDERSTORM)
+                    leaf(NodeId.THUNDERSTORM, WeatherCondition.THUNDERSTORM),
+                    leaf(NodeId.TYPE_UNCERTAIN, WeatherCondition.PRECIPITATION_TYPE_UNCERTAIN)
                 )
             )
         )
@@ -442,6 +651,17 @@ object WeatherConditionConsensus {
         node.children.forEach(::validateHierarchy)
     }
 
+    private fun skyRank(condition: WeatherCondition): Int? = when (condition) {
+        WeatherCondition.CLEAR -> 0
+        WeatherCondition.MAINLY_CLEAR -> 1
+        WeatherCondition.PARTLY_CLOUDY -> 2
+        WeatherCondition.OVERCAST -> 3
+        else -> null // VEILED describes optical thickness, not ordinal cloud amount.
+    }
+
+    private fun adjacentSky(a: WeatherCondition, b: WeatherCondition): Boolean = a == b ||
+        (skyRank(a)?.let { x -> skyRank(b)?.let { y -> abs(x - y) == 1 } } == true)
+
     private fun resolveWeightedNode(
         node: Node,
         occurrence: Map<WeatherCondition, Double>,
@@ -451,9 +671,14 @@ object WeatherConditionConsensus {
         val weights = if (node.id == NodeId.NON_PRECIPITATION || node.id == NodeId.SKY) sky else occurrence
         if (node.resolveSkyFromCloudCover && cloudCondition != null && cloudCondition in node.conditions) {
             val skyMass = node.conditions.sumOf { weights[it] ?: 0.0 }
-            if ((cloudCondition == WeatherCondition.OVERCAST || cloudCondition == WeatherCondition.PARTLY_CLOUDY) &&
-                (weights[WeatherCondition.VEILED] ?: 0.0) > skyMass / 2.0) return WeatherCondition.VEILED
-            return cloudCondition
+            val majority = node.conditions.firstOrNull { (weights[it] ?: 0.0) > skyMass / 2.0 + 1e-12 }
+            if (majority != null) return majority
+            if ((weights[cloudCondition] ?: 0.0) > 0.0) return cloudCondition
+            val rank = skyRank(cloudCondition)
+            if (rank != null && node.conditions.any { (weights[it] ?: 0.0) > 0.0 && (skyRank(it) ?: rank) < rank } &&
+                node.conditions.any { (weights[it] ?: 0.0) > 0.0 && (skyRank(it) ?: rank) > rank }) return cloudCondition
+            // Unsupported extrapolation is not an interpolation. Fall through to
+            // categorical mode (or ambiguity on an exact tie).
         }
         if (node.children.isEmpty()) return node.conditions.singleOrNull()
         var best: Node? = null

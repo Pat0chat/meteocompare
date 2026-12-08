@@ -93,7 +93,8 @@ object ForecastEngineV3 {
         val occurrenceCalibrationCoverage: Double,
         val fallback: Boolean,
         val fallbackReason: FallbackReason?,
-        val explanation: Explanation?
+        val explanation: Explanation?,
+        val probabilityRaw: Double? = null
     )
 
     data class ContinuousOptions(
@@ -284,7 +285,8 @@ object ForecastEngineV3 {
             occurrenceCalibrationCoverage = occurrence.coverage,
             fallback = amountResult.fallback,
             fallbackReason = amountResult.fallbackReason,
-            explanation = amountResult.explanation
+            explanation = amountResult.explanation,
+            probabilityRaw = probability
         )
     }
 

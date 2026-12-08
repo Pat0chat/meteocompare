@@ -68,15 +68,16 @@ class TimelineV1250EquivalenceTest {
                     val enrichedHour = hourly.withAdaptationMetrics(forecast, DisplayMode.HOURLY, now).withUvIndex(uv)
                     val enrichedDay = daily.withAdaptationMetrics(forecast, DisplayMode.DAILY, now).withUvIndex(uv)
                     fun numeric(points: List<SimplifiedTimelinePoint>) = points.map { point -> point.copy(
-                        estimatedSunHours = null, condition = null, conditionDiagnostic = null,
+                        estimatedSunHours = null, solarSlotPhase = null, precipitationProbabilityRaw = null, condition = null, conditionDiagnostic = null,
                         dayCondition = null, dayConditionDiagnostic = null, nightCondition = null,
                         nightConditionDiagnostic = null, conditionModelCount = 0, familyCount = 0,
                         hasMultiModelEvidence = false, consensusPercent = null, consensusLevel = null,
                         metricConsensus = point.metricConsensus.filterKeys { it != ForecastMetric.CONDITION },
                         divergenceReasons = point.divergenceReasons - DivergenceReason.CONDITION
                     ) }
+                    // Preserve the original serialized projection layout: solarSlotPhase is new nonnumeric metadata.
                     val bytes = listOf(hourly, daily, enrichedHour, enrichedDay).map(::numeric)
-                        .toString().toByteArray(Charsets.UTF_8)
+                        .toString().replace(", solarSlotPhase=null", "").replace(", precipitationProbabilityRaw=null", "").toByteArray(Charsets.UTF_8)
                     val digest = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
                     add("$locationIndex/$variant/${engine.name}\t$digest")
                 }

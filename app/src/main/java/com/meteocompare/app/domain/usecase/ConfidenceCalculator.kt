@@ -107,6 +107,11 @@ class ConfidenceCalculator @Inject constructor(
                 variable = ForecastEngineVariable.WIND,
                 allowCalibration = false
             ),
+            dailyWetTypeConvergencePercent = dailyWetTypeConvergence(modelsAtDate.mapNotNull { (model, series, idx) ->
+                WeatherCondition.fromWmoCode(series.daily.weatherCode.getOrNull(idx))?.takeIf {
+                    !it.isSky && it != WeatherCondition.FOG && it != WeatherCondition.UNKNOWN
+                }?.let { ForecastConsensus.Entry(model, it) }
+            }),
             precipitation = precipitationConfidence(
                 rows = modelsAtDate.map { (model, series, idx) ->
                     ForecastConsensus.PrecipitationRow(
@@ -119,6 +124,15 @@ class ConfidenceCalculator @Inject constructor(
                 calibrationLeadDay = calibrationLeadDay
             )
         )
+    }
+
+    /** Agreement on native daily maximum wet type, conditional on wet codes.
+     * Not a daily dominant condition and not a calibrated probability. */
+    private fun dailyWetTypeConvergence(entries: List<ForecastConsensus.Entry<WeatherCondition>>): Int? {
+        val weights = ForecastConsensus.familyBalancedWeights(entries.map { it.model })
+        if (entries.map { ForecastConsensus.groupFor(it.model) }.distinct().size < 2) return null
+        val mass = entries.groupBy { it.value }.values.map { group -> group.sumOf { weights[it.model] ?: 0.0 } }
+        return ((mass.maxOrNull() ?: return null) / mass.sum() * 100).roundToInt()
     }
 
     /** Convenience : confidence par jour sur tout l'horizon disponible. */

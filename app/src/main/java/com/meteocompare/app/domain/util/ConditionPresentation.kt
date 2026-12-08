@@ -15,7 +15,8 @@ internal fun conditionVisualTreatment(
     decision: ConditionDecision?
 ): ConditionVisualTreatment = when (decision?.status) {
     ConditionStatus.RELIABLE -> if (condition == null) ConditionVisualTreatment.NO_DATA else ConditionVisualTreatment.NORMAL
-    ConditionStatus.ESTIMATED -> if (condition == null) ConditionVisualTreatment.NO_DATA else ConditionVisualTreatment.ESTIMATE_MARKER
+    ConditionStatus.ESTIMATED -> if (condition == null) ConditionVisualTreatment.NO_DATA else if (ConditionReason.SKY_INTERPOLATION in decision.reasons ||
+        (condition == WeatherCondition.PRECIPITATION_TYPE_UNCERTAIN && decision.alternatives.size >= 2)) ConditionVisualTreatment.ALTERNATIVES else ConditionVisualTreatment.ESTIMATE_MARKER
     ConditionStatus.INCOMPLETE -> ConditionVisualTreatment.PARTIAL_MARKER
     ConditionStatus.AMBIGUOUS -> ConditionVisualTreatment.ALTERNATIVES
     ConditionStatus.UNAVAILABLE -> ConditionVisualTreatment.NO_DATA
@@ -25,7 +26,26 @@ internal fun conditionVisualTreatment(
 /** Use distinct, genuine alternatives; never repeat the same icon twice. */
 internal fun visibleConditionAlternatives(decision: ConditionDecision?): List<WeatherCondition> {
     val alternatives = decision?.alternatives.orEmpty().filter { it != WeatherCondition.UNKNOWN }.distinct()
-    return if (decision?.condition == null && decision?.precipitationEvidence == PrecipitationEvidence.WET)
+    if (decision != null && ConditionReason.SKY_INTERPOLATION in decision.reasons) {
+        val ordinal = listOf(WeatherCondition.CLEAR, WeatherCondition.MAINLY_CLEAR, WeatherCondition.PARTLY_CLOUDY, WeatherCondition.OVERCAST)
+        val sky = alternatives.filter { it in ordinal }.sortedBy { ordinal.indexOf(it) }
+        if (sky.size >= 2) return listOf(sky.first(), sky.last())
+    }
+    return if ((decision?.condition == null || decision.condition == WeatherCondition.PRECIPITATION_TYPE_UNCERTAIN) && decision?.precipitationEvidence == PrecipitationEvidence.WET)
         alternatives.sortedBy { it.isSky || it == WeatherCondition.FOG }.take(2)
     else alternatives.take(2)
 }
+
+/** Do not reinterpret a wet WMO code as dry. Explain a trace/weak-amount
+ * signal when known quantities do not support majority measurable rain. */
+fun hasWeakAmountWetSignal(decision: ConditionDecision?): Boolean {
+    if (decision?.precipitationEvidence != PrecipitationEvidence.WET) return false
+    val details = decision.agreementDetails
+    return if (details != null) (details.amountCoverage ?: 0.0) >= 0.75 &&
+        (details.measurableShare ?: 1.0) <= 0.5 && (details.traceShare ?: 0.0) > 0.0
+    else decision.amountEvidence == PrecipitationAmountEvidence.TRACE
+}
+
+/** A wet categorical scenario is not a promise of positive central accumulation. */
+fun hasWetZeroCentralAmount(decision: ConditionDecision?): Boolean =
+    decision?.precipitationEvidence == PrecipitationEvidence.WET && decision.centralPrecipitationMm == 0.0

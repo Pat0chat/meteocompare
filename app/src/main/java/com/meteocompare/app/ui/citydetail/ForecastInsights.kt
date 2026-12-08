@@ -1053,9 +1053,12 @@ private fun WeatherCondition.conditionFamily(): WeatherConditionFamily = when (t
     WeatherCondition.OVERCAST -> WeatherConditionFamily.CLOUDY
     WeatherCondition.FOG -> WeatherConditionFamily.FOG
     WeatherCondition.DRIZZLE,
+    WeatherCondition.LIQUID_PRECIPITATION_UNCERTAIN,
+    WeatherCondition.PRECIPITATION_TYPE_UNCERTAIN,
     WeatherCondition.RAIN,
     WeatherCondition.RAIN_SHOWERS -> WeatherConditionFamily.WET
     WeatherCondition.FREEZING_RAIN,
+    WeatherCondition.FROZEN_PRECIPITATION_UNCERTAIN,
     WeatherCondition.SNOW,
     WeatherCondition.SNOW_SHOWERS -> WeatherConditionFamily.WINTRY
     WeatherCondition.THUNDERSTORM -> WeatherConditionFamily.STORM

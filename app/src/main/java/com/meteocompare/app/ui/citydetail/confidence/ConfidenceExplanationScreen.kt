@@ -177,7 +177,7 @@ private fun HeaderCard(state: ConfidenceExplanationUiState.Loaded) {
     val dateFmt = remember(locale) {
         DateTimeFormatter.ofPattern("EEEE d MMMM", locale)
     }
-    val overall = state.dayConfidence.overallPercent
+    val overall = state.dayConfidence.comprehensiveConvergencePercent
 
     Card(
         colors = CardDefaults.cardColors(
@@ -200,7 +200,16 @@ private fun HeaderCard(state: ConfidenceExplanationUiState.Loaded) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
             )
+            val convergence = state.dayConfidence
+            listOf(
+                R.string.convergence_occurrence_dimension to convergence.occurrenceConvergencePercent,
+                R.string.convergence_intensity_dimension to convergence.intensityConvergencePercent,
+                R.string.convergence_type_dimension to convergence.dailyWetTypeConvergencePercent
+            ).forEach { (label, score) ->
+                if (score != null) Text(stringResource(label, score), style = MaterialTheme.typography.bodySmall)
+            }
             if (overall != null) {
+                Text(stringResource(R.string.convergence_comprehensive_explanation), style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(12.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),

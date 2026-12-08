@@ -130,7 +130,7 @@ object A11yFormatter {
                     parts += weatherString(resources, units, R.string.var_wind_gust_max) + " " +
                         windDescription(resources, it, units = units)
                 }
-                f.today.overallPercent?.let { parts += resources.getString(R.string.a11y_overall_confidence, it) }
+                f.today.comprehensiveConvergencePercent?.let { parts += resources.getString(R.string.a11y_overall_confidence, it) }
                 "$base. " + parts.joinToString(". ") + "."
             }
         }

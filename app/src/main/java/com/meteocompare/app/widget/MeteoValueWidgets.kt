@@ -596,8 +596,12 @@ private fun ValueWeatherGlyph(condition: WeatherCondition?, sizeDp: Int, isNight
     }
     Image(
         provider = ImageProvider(bitmap),
-        contentDescription = context.getString(weatherConditionLabelRes(condition)) +
-            (decision?.status?.let { " · " + context.getString(statusLabelRes(it)) } ?: ""),
+        contentDescription = (if (decision?.reasons?.contains(com.meteocompare.app.domain.util.ConditionReason.SKY_INTERPOLATION) == true)
+            context.getString(R.string.condition_variable_sky) else context.getString(weatherConditionLabelRes(condition))) +
+            (decision?.status?.let { " · " + context.getString(statusLabelRes(it)) } ?: "") +
+            (decision?.significantEpisodes?.map { it.condition }?.distinct()?.joinToString("") {
+                " · " + context.getString(R.string.condition_episode_icon, context.getString(weatherConditionLabelRes(it)))
+            } ?: ""),
         modifier = GlanceModifier.width(sizeDp.dp).height(sizeDp.dp)
     )
 }

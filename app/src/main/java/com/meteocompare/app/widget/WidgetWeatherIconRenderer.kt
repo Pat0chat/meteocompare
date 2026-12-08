@@ -62,6 +62,8 @@ internal object WidgetWeatherIconRenderer {
                 drawCloud(canvas, scale, palette, 0f, -4f, 0.95f, depth = 0.70f)
                 drawRain(canvas, scale, palette, light = true, fine = true)
             }
+            WeatherCondition.LIQUID_PRECIPITATION_UNCERTAIN,
+
             WeatherCondition.RAIN -> {
                 drawCloud(canvas, scale, palette.copy(cloudDark = 0xFF708390.toInt()), 0f, -4f, 1f, depth = 0.82f)
                 drawRain(canvas, scale, palette, light = false, fine = false)
@@ -77,6 +79,7 @@ internal object WidgetWeatherIconRenderer {
                 drawRain(canvas, scale, palette, light = true, fine = false)
                 drawSnowflake(canvas, scale, 26f, 40f, 3.7f, palette.freeze)
             }
+            WeatherCondition.FROZEN_PRECIPITATION_UNCERTAIN,
             WeatherCondition.SNOW -> {
                 drawCloud(canvas, scale, palette, 0f, -5f, 0.96f, depth = 0.66f)
                 drawSnow(canvas, scale, palette, showers = false)
@@ -99,20 +102,25 @@ internal object WidgetWeatherIconRenderer {
                     floatArrayOf(32f, 34f, 30f, 40f)
                 ), 2.2f)
             }
+            WeatherCondition.PRECIPITATION_TYPE_UNCERTAIN,
             WeatherCondition.UNKNOWN, null -> drawUnknown(canvas, scale, palette.outline)
         }
 
         // Compact, portable diagnostic: Glance and bitmap forecasts cannot open
         // the Compose explanation dialog, but must not silently erase the status.
         val status = decision?.status
-        if (status == ConditionStatus.AMBIGUOUS && decision.alternatives.size >= 2) {
+        val alternatives = com.meteocompare.app.domain.util.visibleConditionAlternatives(decision)
+        val alternativesTreatment = com.meteocompare.app.domain.util.conditionVisualTreatment(condition, decision) ==
+            com.meteocompare.app.domain.util.ConditionVisualTreatment.ALTERNATIVES
+        if (alternativesTreatment && alternatives.size >= 2) {
+            canvas.drawColor(android.graphics.Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR)
             val iconSize = (sizePx * 0.56f).toInt().coerceAtLeast(1)
-            decision.alternatives.take(2).forEachIndexed { index, alternative ->
+            alternatives.forEachIndexed { index, alternative ->
                 val icon = render(alternative, iconSize, isNight)
                 canvas.drawBitmap(icon, index * (sizePx - iconSize).toFloat(), (sizePx - iconSize) / 2f, null)
             }
         }
-        val marker = when (status) {
+        val marker = if (alternativesTreatment) "≠" else when (status) {
             ConditionStatus.ESTIMATED -> "≈"
             ConditionStatus.AMBIGUOUS -> "≠"
             ConditionStatus.INCOMPLETE -> "◔"
@@ -131,6 +139,14 @@ internal object WidgetWeatherIconRenderer {
                 isFakeBoldText = true
             }
             canvas.drawText(marker, cx, cy - (paint.ascent() + paint.descent()) / 2f, paint)
+        }
+        // Preserve the dominant daily icon; a small secondary glyph signals a corroborated episode.
+        val episode = decision?.significantEpisodes?.firstOrNull { it.condition != condition }
+        if (episode != null && sizePx >= 24) {
+            val diameter = (sizePx * 0.46f).toInt().coerceAtLeast(1)
+            canvas.drawCircle(diameter / 2f, diameter / 2f, diameter / 2f,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE6EDF3.toInt() })
+            canvas.drawBitmap(render(episode.condition, diameter, isNight), 0f, 0f, null)
         }
         return bitmap
     }
@@ -380,13 +396,18 @@ internal object WidgetWeatherIconRenderer {
         )
 
         WeatherCondition.DRIZZLE,
+        WeatherCondition.LIQUID_PRECIPITATION_UNCERTAIN,
+
         WeatherCondition.RAIN,
         WeatherCondition.FREEZING_RAIN -> Palette(
             cloud = 0xFFE5EDF4.toInt(), cloudDark = 0xFF708390.toInt()
         )
 
+        WeatherCondition.FROZEN_PRECIPITATION_UNCERTAIN,
+
         WeatherCondition.SNOW -> Palette(cloud = 0xFFF2F7FB.toInt(), snow = 0xFFF6FBFF.toInt())
         WeatherCondition.THUNDERSTORM -> Palette(cloud = 0xFFB9C6D0.toInt(), cloudDark = 0xFF60717D.toInt())
+        WeatherCondition.PRECIPITATION_TYPE_UNCERTAIN,
         WeatherCondition.UNKNOWN, null -> Palette()
     }
 

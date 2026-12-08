@@ -39,6 +39,8 @@ import com.meteocompare.app.domain.util.ConditionReason
 import com.meteocompare.app.domain.util.ConditionStatus
 import com.meteocompare.app.domain.util.PrecipitationEvidence
 import com.meteocompare.app.domain.util.visibleConditionAlternatives
+import com.meteocompare.app.domain.util.hasWeakAmountWetSignal
+import com.meteocompare.app.domain.util.hasWetZeroCentralAmount
 import kotlin.math.roundToInt
 
 /** One themed, scrollable explanation shared by Home, chronologies, tables and charts. */
@@ -71,6 +73,26 @@ internal fun ConditionExplanationDialog(
             color = scheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium
         )
+        if (decision?.reasons?.contains(ConditionReason.SKY_INTERPOLATION) == true) {
+            Text(stringResource(R.string.condition_variable_sky), style = MaterialTheme.typography.bodyMedium)
+        }
+        decision?.significantEpisodes.orEmpty().forEach { episode ->
+            val zone = decision?.timeWindow?.zone ?: java.time.ZoneOffset.UTC
+            val locale = LocalConfiguration.current.locales[0]
+            val clock = WeatherTimeFormat.clock(locale, LocalClockFormatPreference.current)
+            val time = formatConditionTimeWindow(ConditionTimeWindow(episode.start, episode.endExclusive, zone), locale, clock)
+            Text(stringResource(R.string.condition_episode_summary,
+                stringResource(weatherConditionLabelRes(episode.condition)), time),
+                style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.condition_episode_support,
+                (episode.minimumFamilySupport * 100).roundToInt(), episode.minimumSupportingFamilies),
+                style = MaterialTheme.typography.bodySmall)
+            episode.conditionalWaterEquivalentMm?.let { amount ->
+                Text(stringResource(R.string.condition_episode_amount, java.text.NumberFormat.getNumberInstance(locale).apply {
+                    maximumFractionDigits = 2
+                }.format(amount)), style = MaterialTheme.typography.bodySmall)
+            }
+        }
         val alternatives = visibleConditionAlternatives(decision)
         if (alternatives.isNotEmpty()) {
             DiagnosticSectionTitle(stringResource(R.string.condition_explanation_alternatives_title))
@@ -124,6 +146,52 @@ internal fun ConditionExplanationDialog(
                             progress = agreement.toFloat(),
                             tag = "condition_agreement"
                         )
+                    }
+                    decision.agreementDetails?.let { detail ->
+                        if (detail.wetShare != null && detail.dryShare != null && detail.uncertainShare != null) {
+                            Text(stringResource(R.string.condition_occurrence_shares,
+                                (detail.wetShare * 100).roundToInt(), (detail.dryShare * 100).roundToInt(),
+                                (detail.uncertainShare * 100).roundToInt()), style = MaterialTheme.typography.bodySmall)
+                        }
+                        detail.occurrenceAgreement?.let { value ->
+                            DiagnosticProgress(stringResource(R.string.condition_occurrence_agreement, (value * 100).roundToInt()),
+                                value.toFloat(), "condition_occurrence_agreement")
+                        }
+                        if (detail.occurrenceCorroborated) Text(stringResource(R.string.condition_occurrence_corroborated),
+                            style = MaterialTheme.typography.bodySmall)
+                        detail.hierarchicalSkyAgreement?.let { value ->
+                            DiagnosticProgress(stringResource(R.string.condition_hierarchical_sky_agreement, (value * 100).roundToInt()),
+                                value.toFloat(), "condition_hierarchical_sky_agreement")
+                        }
+                        detail.skyAgreement?.let { value ->
+                            DiagnosticProgress(stringResource(R.string.condition_sky_agreement,
+                                (value * 100).roundToInt(), ((detail.skyCoverage ?: 0.0) * 100).roundToInt()),
+                                value.toFloat(), "condition_sky_agreement")
+                        }
+                        detail.phaseAgreement?.let { value ->
+                            DiagnosticProgress(stringResource(R.string.condition_phase_agreement, (value * 100).roundToInt()),
+                                value.toFloat(), "condition_phase_agreement")
+                        }
+                        detail.nativeSupport?.let { value ->
+                            DiagnosticProgress(stringResource(R.string.condition_native_support, (value * 100).roundToInt()),
+                                value.toFloat(), "condition_native_support")
+                        }
+                        if (detail.traceShare != null && detail.measurableShare != null && detail.amountCoverage != null) {
+                            Text(stringResource(R.string.condition_amount_shares,
+                                (detail.traceShare * 100).roundToInt(), (detail.measurableShare * 100).roundToInt(),
+                                (detail.amountCoverage * 100).roundToInt()), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    if (decision.amountEvidence == com.meteocompare.app.domain.util.PrecipitationAmountEvidence.MIXED) {
+                        Text(stringResource(R.string.condition_amount_mixed), style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (hasWetZeroCentralAmount(decision)) {
+                        Text(stringResource(R.string.condition_wet_zero_central),
+                            color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (hasWeakAmountWetSignal(decision)) {
+                        Text(stringResource(R.string.condition_weak_amount_wet_signal),
+                            color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }

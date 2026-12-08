@@ -18,26 +18,14 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.meteocompare.app.core.locale.weatherConditionLabelRes
 import com.meteocompare.app.domain.model.WeatherCondition
 
-private val previewConditions = listOf(
-    WeatherCondition.CLEAR,
-    WeatherCondition.MAINLY_CLEAR,
-    WeatherCondition.PARTLY_CLOUDY,
-    WeatherCondition.VEILED,
-    WeatherCondition.OVERCAST,
-    WeatherCondition.FOG,
-    WeatherCondition.DRIZZLE,
-    WeatherCondition.RAIN,
-    WeatherCondition.RAIN_SHOWERS,
-    WeatherCondition.FREEZING_RAIN,
-    WeatherCondition.SNOW,
-    WeatherCondition.SNOW_SHOWERS,
-    WeatherCondition.THUNDERSTORM,
-    WeatherCondition.UNKNOWN
-)
+// Keep the debug gallery in sync with all domain conditions.
+private val previewConditions = WeatherCondition.entries
 
 @Composable
 fun WeatherIconGallery(
@@ -76,7 +64,7 @@ fun WeatherIconGallery(
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = condition.previewLabel(),
+                            text = stringResource(weatherConditionLabelRes(condition)),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -87,28 +75,11 @@ fun WeatherIconGallery(
     }
 }
 
-private fun WeatherCondition.previewLabel(): String = when (this) {
-    WeatherCondition.CLEAR -> "Ciel dégagé"
-    WeatherCondition.MAINLY_CLEAR -> "Globalement dégagé"
-    WeatherCondition.PARTLY_CLOUDY -> "Partiellement nuageux"
-    WeatherCondition.VEILED -> "Ciel voilé"
-    WeatherCondition.OVERCAST -> "Couvert"
-    WeatherCondition.FOG -> "Brouillard"
-    WeatherCondition.DRIZZLE -> "Bruine"
-    WeatherCondition.RAIN -> "Pluie"
-    WeatherCondition.RAIN_SHOWERS -> "Averses"
-    WeatherCondition.FREEZING_RAIN -> "Pluie verglaçante"
-    WeatherCondition.SNOW -> "Neige"
-    WeatherCondition.SNOW_SHOWERS -> "Averses de neige"
-    WeatherCondition.THUNDERSTORM -> "Orage"
-    WeatherCondition.UNKNOWN -> "Condition inconnue"
-}
-
 @Preview(
     name = "Weather icons - light",
     showBackground = true,
     widthDp = 390,
-    heightDp = 900
+    heightDp = 1700
 )
 @Composable
 private fun WeatherIconGalleryLightPreview() {
@@ -125,7 +96,7 @@ private fun WeatherIconGalleryLightPreview() {
     showBackground = true,
     backgroundColor = 0xFF10151D,
     widthDp = 390,
-    heightDp = 900
+    heightDp = 1700
 )
 @Composable
 private fun WeatherIconGalleryDarkPreview() {

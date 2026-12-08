@@ -1,7 +1,6 @@
 package com.meteocompare.app.ui.citylist
 
 import com.meteocompare.app.core.util.resolveZoneOrUtc
-import com.meteocompare.app.domain.model.ConditionModelScope
 import com.meteocompare.app.domain.model.ConfidenceScore
 import com.meteocompare.app.domain.model.DailyForecast
 import com.meteocompare.app.domain.model.DayConfidence
@@ -23,7 +22,10 @@ import com.meteocompare.app.domain.usecase.ForecastConsensus
 import com.meteocompare.app.domain.usecase.SunshineEstimate
 import com.meteocompare.app.domain.usecase.estimatedHourlySunshineDetailsFromModels
 import com.meteocompare.app.domain.usecase.estimatedSunshineDetails
+import com.meteocompare.app.domain.usecase.solarModelDiagnostics
 import com.meteocompare.app.domain.util.ConditionDecision
+import com.meteocompare.app.domain.util.ConditionAgreementDetails
+import com.meteocompare.app.domain.util.ConditionVoteDetail
 import com.meteocompare.app.domain.util.ConditionDecisionEngine
 import com.meteocompare.app.domain.util.ConditionTimeWindow
 import com.meteocompare.app.domain.util.ConvectiveHour
@@ -72,7 +74,7 @@ internal object ForecastDiagnosticExport {
         val now = requireNotNull(loaded.calculatedAt)
         val selected = snapshot.engineContext
         val zone = resolveZoneOrUtc(forecast.city.timezone)
-        val scope = ConditionModelScope(forecast)
+        val scope = forecast.conditionModelScope
         val dates = forecast.seriesByModel.values.flatMap { series ->
             series.daily.dates + series.hourly.timestamps.map { it.atZone(zone).toLocalDate() }
         }.distinct().sorted().filterNot { it < now.atZone(zone).toLocalDate() }
@@ -89,6 +91,8 @@ internal object ForecastDiagnosticExport {
                 "availability" to forecast.modelAvailability(model),
                 "nominalForecastDays" to model.maxForecastDays,
                 "nativeStepMinutes" to model.nativeStepMinutes,
+                "effectiveHourlyEndExclusive" to scope.hourlyEndByModel[model],
+                "effectiveDailyEndExclusive" to scope.dailyEndByModel[model],
                 "hourly" to series?.hourly,
                 "daily" to series?.daily,
                 // Arrays are aligned with the raw timestamps, not shifted or deduplicated.
@@ -114,9 +118,9 @@ internal object ForecastDiagnosticExport {
                 else -> ForecastEngineContext(engine = engine)
             }
             val hourly = buildSimplifiedTimeline(forecast, DisplayMode.HOURLY, now, context,
-                hourlyHorizonHours = ForecastDisplayHorizon.GRAPHIC_HOURS)
+                hourlyHorizonHours = ForecastDisplayHorizon.GRAPHIC_HOURS, captureConditionVotes = true)
             val daily = buildSimplifiedTimeline(forecast, DisplayMode.DAILY, now, context,
-                dailyHorizonDays = ForecastDisplayHorizon.DAYS)
+                dailyHorizonDays = ForecastDisplayHorizon.DAYS, captureConditionVotes = true)
             obj(
                 "context" to context,
                 "contextOrigin" to when {
@@ -129,7 +133,7 @@ internal object ForecastDiagnosticExport {
                 "currentTemperatureC" to confidenceCalculator.currentTemperature(forecast, now, context),
                 "currentApparentTemperatureC" to confidenceCalculator.currentApparentTemperature(forecast, now, context),
                 "currentCloudCoverPercent" to confidenceCalculator.currentCloudCover(forecast, now, context),
-                "next24h" to ForecastAggregates.next24h(forecast, now, true, context),
+                "next24h" to ForecastAggregates.next24h(forecast, now, true, context, captureConditionVotes = true),
                 "hourlyTimeline" to hourly,
                 "dailyTimeline" to daily,
                 "dayConfidence" to dates.map { confidenceCalculator.dayConfidence(forecast, it, context) }
@@ -140,7 +144,7 @@ internal object ForecastDiagnosticExport {
         val hourStart = now.atZone(zone).withMinute(0).withSecond(0).withNano(0).toInstant()
         val hours = instants.filter { it >= hourStart && it < hourStart.plusSeconds(ForecastDisplayHorizon.GRAPHIC_HOURS * 3600L) }
         return obj(
-            "schemaVersion" to 1,
+            "schemaVersion" to 4,
             "appVersion" to appVersion,
             "exportedAt" to exportedAt,
             "calculatedAt" to now,
@@ -158,7 +162,15 @@ internal object ForecastDiagnosticExport {
                 "timelineHourly" to "Precipitation and condition concern the upcoming slot; see diagnostic timeWindow. Missing slots are not interpolated.",
                 "null" to "missing, unavailable or non-finite numeric input; never zero",
                 "confidence" to "Agreement and coverage are not calibrated probabilities of accuracy.",
-                "sunshineBounds" to "Evidence bounds, not statistical confidence intervals."
+                "sunshineBounds" to "Evidence bounds, not statistical confidence intervals. Family dispersion is the range of family central values; daily central is the sum of the hourly central estimates.",
+                "conditionAgreement" to "Selected exact condition support among expected families; sky mode support conditional on sky evidence; strongest precipitation type support conditional on wet evidence, including unknown phases in its denominator. Raw weights are uncalibrated family-balanced shares; for periods they are multiplied by actual temporal coverage, except a separately labelled daily WMO maximum fallback when no dominant hourly evidence exists. Effective weights are used for the hierarchy. Hierarchical sky agreement includes adjacent ordinal sky categories, not fog or optical veil.",
+                "precipitationAmountEvidence" to "ZERO = 0 mm; TRACE = strictly positive up to 0.1 mm; MEASURABLE = above 0.1 mm. PoP refers to strictly above 0.1 mm; trace is not proof of drizzle. MIXED = conflicting known quantity categories without a selected majority trace or measurable category; UNKNOWN = insufficient quantity evidence. The central amount is independent of the wet/dry categorical scenario.",
+                "precipitationType" to "A generic type means wet occurrence was selected but no concrete subtype had a strict majority of effective wet weight; generic labels are not native WMO codes.",
+                "significantEpisodes" to "Contiguous hourly intervals; at least two independent families and at least half the eligible family mass each hour. Conditional amount is liquid-equivalent, not snow depth or probability. CAPE is ancillary, never a thunderstorm vote alone.",
+                "convergenceDimensions" to "Legacy overallPercent retained; comprehensiveConvergencePercent averages available temperature extrema, occurrence, amount, wind, gust and native daily wet maximum type scores. None are accuracy probabilities.",
+                "solarSlotPhase" to "Full upcoming interval: DAY, NIGHT, SUNRISE_TRANSITION, SUNSET_TRANSITION, BOTH_TRANSITIONS or UNKNOWN; isNight still refers to its start.",
+                "currentSlot" to "Home, widgets and timeline use the city-local hour containing the calculation instant; no rounding forward.",
+                "horizon" to "Last usable physical row, not padded timestamps, sunrise or probability-only rows; trailing outages cannot be distinguished from actual run end."
             ),
             "homeDisplayed" to loaded,
             "rawModels" to raw,
@@ -167,7 +179,9 @@ internal object ForecastDiagnosticExport {
             "sunshine" to obj(
                 "hourly" to hours.associate { it.toString() to estimatedHourlySunshineDetailsFromModels(
                     forecast, it, solar(it.atZone(zone).toLocalDate())) },
-                "daily" to dates.associate { it.toString() to estimatedSunshineDetails(forecast, it) }
+                "daily" to dates.associate { it.toString() to estimatedSunshineDetails(forecast, it) },
+                "eligibleModelsByHour" to hours.associate { it.toString() to scope.solarAt(it) },
+                "modelDiagnosticsByHour" to hours.associate { it.toString() to solarModelDiagnostics(forecast, it, solar(it.atZone(zone).toLocalDate())) }
             ),
             "engines" to engines
         )
@@ -335,6 +349,8 @@ internal object ForecastDiagnosticExport {
             "nightConditionDiagnostic" to value.nightConditionDiagnostic,
             "uvIndex" to value.uvIndex,
             "isNight" to value.isNight,
+            "solarSlotPhase" to value.solarSlotPhase,
+            "centralAmountAudit" to centralAmountAudit(value.precipitationPercent, value.precipitationProbabilityRaw, value.precipitationMm, value.precipitationConditionalMm, value.precipitationExpectedMm),
             "modelCount" to value.modelCount,
             "familyCount" to value.familyCount,
             "temperatureModelCount" to value.temperatureModelCount,
@@ -367,7 +383,48 @@ internal object ForecastDiagnosticExport {
             "reasons" to value.reasons,
             "notablePhenomenon" to value.notablePhenomenon,
             "timeWindow" to value.timeWindow,
-            "precipitationEvidence" to value.precipitationEvidence
+            "precipitationEvidence" to value.precipitationEvidence,
+            "amountEvidence" to value.amountEvidence,
+            "agreementDetails" to value.agreementDetails,
+            "votes" to value.votes,
+            "skyCondition" to value.skyCondition,
+            "centralPrecipitationMm" to value.centralPrecipitationMm,
+            "significantEpisodes" to value.significantEpisodes
+        )
+        is com.meteocompare.app.domain.util.SignificantPrecipitationEpisode -> obj(
+            "condition" to value.condition, "start" to value.start, "endExclusive" to value.endExclusive,
+            "minimumFamilySupport" to value.minimumFamilySupport, "minimumSupportingFamilies" to value.minimumSupportingFamilies,
+            "conditionalWaterEquivalentMm" to value.conditionalWaterEquivalentMm, "maximumCapeJkg" to value.maximumCapeJkg
+        )
+        is ConditionAgreementDetails -> obj(
+            "occurrenceAgreement" to value.occurrenceAgreement,
+            "skyAgreement" to value.skyAgreement,
+            "phaseAgreement" to value.phaseAgreement,
+            "nativeSupport" to value.nativeSupport,
+            "uncertainShare" to value.uncertainShare,
+            "traceShare" to value.traceShare,
+            "measurableShare" to value.measurableShare,
+            "amountCoverage" to value.amountCoverage,
+            "wetShare" to value.wetShare,
+            "dryShare" to value.dryShare,
+            "skyCoverage" to value.skyCoverage,
+            "hierarchicalSkyAgreement" to value.hierarchicalSkyAgreement,
+            "occurrenceCorroborated" to value.occurrenceCorroborated,
+            "zeroShare" to value.zeroShare,
+            "snowWithAmountShare" to value.snowWithAmountShare,
+            "thunderstormWithAmountShare" to value.thunderstormWithAmountShare,
+            "freezingWithAmountShare" to value.freezingWithAmountShare
+        )
+        is ConditionVoteDetail -> obj(
+            "model" to value.model, "family" to ForecastConsensus.groupFor(value.model),
+            "condition" to value.condition, "occurrence" to value.occurrence,
+            "amount" to value.amount, "native" to value.native, "eligible" to value.eligible,
+            "rawWeight" to value.rawWeight, "occurrenceWeight" to value.occurrenceWeight,
+            "skyWeight" to value.skyWeight,
+            "skyCondition" to value.skyCondition,
+            "independentSkyWeight" to value.independentSkyWeight,
+            "amountWeight" to value.amountWeight,
+            "temporalCoverage" to value.temporalCoverage
         )
         is ConditionTimeWindow -> obj(
             "start" to value.start,
@@ -383,6 +440,10 @@ internal object ForecastDiagnosticExport {
             "windMax" to value.windMax,
             "windGustMax" to value.windGustMax,
             "overallPercent" to value.overallPercent,
+            "comprehensiveConvergencePercent" to value.comprehensiveConvergencePercent,
+            "occurrenceConvergencePercent" to value.occurrenceConvergencePercent,
+            "intensityConvergencePercent" to value.intensityConvergencePercent,
+            "dailyWetTypeConvergencePercent" to value.dailyWetTypeConvergencePercent,
             "convergencePercent" to value.convergencePercent
         )
         is ConfidenceScore -> obj(
@@ -456,7 +517,10 @@ internal object ForecastDiagnosticExport {
             "extrapolated" to value.extrapolated,
             "lowerHours" to value.lowerHours,
             "upperHours" to value.upperHours,
-            "familyCoverage" to value.familyCoverage
+            "familyCoverage" to value.familyCoverage,
+            "familyMinHours" to value.familyMinHours,
+            "familyMaxHours" to value.familyMaxHours,
+            "dispersionFamilyCount" to value.dispersionFamilyCount
         )
         is DailyPrecipitationPeak -> obj(
             "byModel" to value.byModel,
@@ -530,3 +594,10 @@ internal object ForecastDiagnosticExport {
         else -> error("Unsupported diagnostic value: ${value::class.simpleName}")
     }
 }
+
+/** Diagnostic only: expose the exact unrounded threshold input. */
+internal fun centralAmountAudit(probability: Int?, rawProbability: Double?, central: Double?, conditional: Double?, expected: Double?): Map<String, Any?> =
+    mapOf("roundedProbabilityPercent" to probability, "rawProbability" to rawProbability,
+        "selectionThreshold" to 0.5, "centralMm" to central, "conditionalMm" to conditional,
+        "expectedMm" to expected, "roundedThresholdDisagreement" to
+            (probability == 50 && rawProbability != null && rawProbability < 0.5 && central == 0.0))

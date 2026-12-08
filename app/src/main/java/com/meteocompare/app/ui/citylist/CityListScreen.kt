@@ -1027,11 +1027,12 @@ private fun CompactCityCardContent(
         is ForecastState.Error -> forecast.message
             ?: forecast.messageRes?.let { stringResource(it) }
             ?: stringResource(R.string.error_unknown)
-        is ForecastState.Loaded -> forecast.currentCondition?.let {
+        is ForecastState.Loaded -> if (forecast.currentConditionDecision?.reasons?.contains(com.meteocompare.app.domain.util.ConditionReason.SKY_INTERPOLATION) == true)
+            stringResource(R.string.condition_variable_sky) else forecast.currentCondition?.let {
             stringResource(weatherConditionLabelRes(it))
         } ?: stringResource(R.string.weather_unknown)
     }
-    val agreement = loaded?.today?.overallPercent
+    val agreement = loaded?.today?.comprehensiveConvergencePercent
     val upcomingTemperature = remember(loaded?.currentTemp, loaded?.next24hTemps) {
         homeTemperatureTrend(currentTemp = loaded?.currentTemp, hourlyTemps = loaded?.next24hTemps.orEmpty())
     }
@@ -1478,7 +1479,7 @@ private fun CityCardLoaded(
             currentCondition = currentCondition,
             currentConditionDecision = currentConditionDecision,
             currentCloudCover = currentCloudCover,
-            agreementPercent = today.overallPercent,
+            agreementPercent = today.comprehensiveConvergencePercent,
             accentColor = accentColor,
             hourlyTemps = next24hTemps,
             isNight = currentIsNight
@@ -1607,10 +1608,21 @@ private fun CurrentWeatherHero(
                 }
                 currentCondition?.let {
                     Text(
-                        text = stringResource(weatherConditionLabelRes(it)),
+                        text = if (currentConditionDecision?.reasons?.contains(com.meteocompare.app.domain.util.ConditionReason.SKY_INTERPOLATION) == true)
+                            stringResource(R.string.condition_variable_sky) else stringResource(weatherConditionLabelRes(it)),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium
                     )
+                }
+
+                if (com.meteocompare.app.domain.util.hasWetZeroCentralAmount(currentConditionDecision)) {
+                    Text(stringResource(R.string.condition_wet_zero_central),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else if (com.meteocompare.app.domain.util.hasWeakAmountWetSignal(currentConditionDecision)) {
+                    Text(stringResource(R.string.condition_weak_amount_wet_signal),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
 
                 if (currentCloudCover != null) {

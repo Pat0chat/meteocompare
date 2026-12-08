@@ -1000,7 +1000,7 @@ private fun LoadedView(
         if (hasConfidenceData || localRankings.hasAnyRanking) {
             item("local_reliability") {
                 LocalReliabilitySection(
-                    overallConfidencePercent = summaryDay?.overallPercent,
+                    overallConfidencePercent = summaryDay?.comprehensiveConvergencePercent,
                     familyCount = forecast.availableModels
                         .map(ForecastConsensus::groupFor)
                         .distinct()
@@ -1940,7 +1940,7 @@ internal fun TodaySummaryCard(
                             }
                         }
 
-                        today.overallPercent?.let { percent ->
+                        today.comprehensiveConvergencePercent?.let { percent ->
                             ConfidenceBadge(percent, onClick = onConfidenceClick)
                         }
                     }

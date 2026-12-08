@@ -26,6 +26,13 @@ data class CityForecast(
     val errors: Map<WeatherModel, String> = emptyMap(),
     val fetchedAt: Instant? = null
 ) {
+    /** Immutable forecast snapshot: scan horizons only once, shared by every consumer. */
+    internal val conditionModelScope by lazy { ConditionModelScope(this) }
+
+    private val precipitationEpisodeCache by lazy { java.util.concurrent.ConcurrentHashMap<Pair<java.time.LocalDate, java.time.ZoneId>, List<com.meteocompare.app.domain.util.SignificantPrecipitationEpisode>>() }
+    internal fun precipitationEpisodes(date: java.time.LocalDate, zone: java.time.ZoneId): List<com.meteocompare.app.domain.util.SignificantPrecipitationEpisode> =
+        precipitationEpisodeCache.computeIfAbsent(date to zone) { com.meteocompare.app.domain.util.significantPrecipitationEpisodes(this, date, zone) }
+
     /** Modèles disponibles, triés par résolution (du plus fin au plus grossier). */
     val availableModels: List<WeatherModel>
         get() = seriesByModel.keys.sortedBy { it.resolutionKm }

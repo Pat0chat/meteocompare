@@ -33,7 +33,10 @@ enum class WeatherCondition {
     RAIN_SHOWERS,
     SNOW_SHOWERS,
     THUNDERSTORM,
-    UNKNOWN;
+    UNKNOWN,
+    LIQUID_PRECIPITATION_UNCERTAIN,
+    FROZEN_PRECIPITATION_UNCERTAIN,
+    PRECIPITATION_TYPE_UNCERTAIN;
 
     /** Vrai pour les quatre états qui décrivent uniquement la nébulosité du ciel. */
     val isSky: Boolean
@@ -61,6 +64,8 @@ enum class WeatherCondition {
             SNOW -> 9
             FREEZING_RAIN -> 10
             THUNDERSTORM -> 11
+            LIQUID_PRECIPITATION_UNCERTAIN, PRECIPITATION_TYPE_UNCERTAIN -> 5
+            FROZEN_PRECIPITATION_UNCERTAIN -> 8
             UNKNOWN -> -1
         }
 

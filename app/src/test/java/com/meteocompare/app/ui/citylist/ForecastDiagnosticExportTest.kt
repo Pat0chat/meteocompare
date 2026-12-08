@@ -93,7 +93,7 @@ class ForecastDiagnosticExportTest {
         val forecast = forecast()
         val loaded = loaded(forecast)
         val document = export(loaded)
-        assertEquals(JsonPrimitive(1), document["schemaVersion"])
+        assertEquals(JsonPrimitive(4), document["schemaVersion"])
         assertEquals(JsonPrimitive(now.toString()), document["calculatedAt"])
         assertEquals(JsonPrimitive("CALIBRATION"), document["selectedEngine"])
         val home = document.getValue("homeDisplayed").jsonObject
@@ -158,6 +158,33 @@ class ForecastDiagnosticExportTest {
         assertFalse(serialized.contains("DO_NOT_EXPORT"))
         assertFalse(serialized.contains("test-id-not-exported"))
         assertEquals(document, Json.parseToJsonElement(serialized))
+    }
+
+    @Test
+    fun `audit exports weights and separate evidence without changing the displayed snapshot`() {
+        val document = export(loaded(forecast()))
+        val home = document.getValue("homeDisplayed").jsonObject
+        assertEquals(JsonNull, home.getValue("currentConditionDecision").jsonObject["votes"])
+        val raw = document.getValue("rawModels").jsonObject.getValue("ECMWF").jsonObject
+        assertEquals(JsonPrimitive(now.plusSeconds(48 * 3600L).toString()), raw["effectiveHourlyEndExclusive"])
+        val engines = document.getValue("engines").jsonObject
+        for (engine in engines.values) {
+            val row = engine.jsonObject.getValue("hourlyTimeline").jsonArray.first().jsonObject
+            val diagnostic = row.getValue("conditionDiagnostic").jsonObject
+            val votes = diagnostic.getValue("votes").jsonArray.map { it.jsonObject }
+            assertEquals(setOf(JsonPrimitive("ECMWF"), JsonPrimitive("GFS"), JsonPrimitive("ICON_EU")),
+                votes.map { it.getValue("model") }.toSet())
+            val ecmwf = votes.single { it["model"] == JsonPrimitive("ECMWF") }
+            assertEquals(JsonPrimitive("MEASURABLE"), ecmwf["amount"])
+            assertTrue(ecmwf.keys.containsAll(listOf("rawWeight", "occurrenceWeight", "skyWeight",
+                "independentSkyWeight", "amountWeight", "skyCondition")))
+            val details = diagnostic.getValue("agreementDetails").jsonObject
+            assertTrue(details.keys.containsAll(listOf("occurrenceAgreement", "skyAgreement", "phaseAgreement",
+                "traceShare", "measurableShare", "amountCoverage")))
+        }
+        val solar = document.getValue("sunshine").jsonObject
+        assertTrue(solar.getValue("eligibleModelsByHour").jsonObject.isNotEmpty())
+        assertTrue(solar.getValue("modelDiagnosticsByHour").jsonObject.values.any { it.jsonObject.isNotEmpty() })
     }
 
     @Test

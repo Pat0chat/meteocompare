@@ -307,8 +307,9 @@ class ForecastAggregatesTest {
 
         val result = ForecastAggregates.next12h(forecast, lateNow)
 
-        assertEquals(Instant.parse("2026-07-15T13:00:00Z"), result.startInstant)
-        assertEquals(19.0, result.temperatures.first() ?: error("temperature manquante"), 0.001)
+        assertEquals(Instant.parse("2026-07-15T12:00:00Z"), result.startInstant)
+        assertNull(result.temperatures.first())
+        assertEquals(19.0, result.temperatures[1] ?: error("temperature manquante"), 0.001)
     }
 
     @Test

@@ -16,7 +16,8 @@ data class DayConfidence(
     val precipitation: PrecipitationConfidence?,
     val windMax: ConfidenceScore?,
     /** Rafales maximales à 10 m sur la journée, agrégées entre modèles. */
-    val windGustMax: ConfidenceScore? = null
+    val windGustMax: ConfidenceScore? = null,
+    val dailyWetTypeConvergencePercent: Int? = null
 ) {
     /**
      * Score global de la journée — moyenne arithmétique des confidences disponibles.
@@ -34,6 +35,17 @@ data class DayConfidence(
             )
             return if (scores.isEmpty()) null else scores.average().toInt()
         }
+
+    /** Separate scenario and intensity; absent variables are not zero scores. */
+    val occurrenceConvergencePercent: Int? get() = precipitation?.convergencePercent
+    val intensityConvergencePercent: Int?
+        get() = listOfNotNull(precipitation?.amountConvergencePercent, windGustMax?.convergencePercent)
+            .takeIf { it.isNotEmpty() }?.average()?.toInt()
+    val comprehensiveConvergencePercent: Int?
+        get() = listOfNotNull(tempMax?.convergencePercent, tempMin?.convergencePercent,
+            occurrenceConvergencePercent, precipitation?.amountConvergencePercent,
+            windMax?.convergencePercent, windGustMax?.convergencePercent, dailyWetTypeConvergencePercent)
+            .takeIf { it.isNotEmpty() }?.average()?.toInt()
 
     /** Nom explicite consensus robuste : dispersion actuelle, pas probabilité de justesse. */
     val convergencePercent: Int? get() = overallPercent

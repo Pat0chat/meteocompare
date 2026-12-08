@@ -225,6 +225,7 @@ class ForecastEngineV3Test {
             ForecastConsensus.PrecipitationRow(WeatherModel.ECMWF, 0.0, 50)
         ))
         assertEquals(50, result.probabilityPercent)
+        assertEquals(0.495, checkNotNull(result.probabilityRaw), 1e-12)
         assertEquals(1, result.wetModelCount)
         assertEquals(0.0, requireNotNull(result.centralAmountMm), 1e-9)
         assertTrue(requireNotNull(result.conditionalAmountMm) > 0.0)
