@@ -50,8 +50,9 @@ class WeatherHierarchyDiagnosticsTest {
         assertEquals(WeatherCondition.OVERCAST, d.condition)
         assertEquals(0.8, d.coverage, 1e-12)
         assertEquals(0.5, checkNotNull(d.agreement), 1e-12)
-        assertEquals(3.2, checkNotNull(d.votes).sumOf { it.occurrenceWeight }, 1e-12)
-        assertEquals(0.6, checkNotNull(d.votes?.single { it.model == models[2] }?.temporalCoverage), 1e-12)
+        val votes = checkNotNull(d.votes)
+        assertEquals(3.2, votes.sumOf { it.occurrenceWeight }, 1e-12)
+        assertEquals(0.6, checkNotNull(votes.single { it.model == models[2] }.temporalCoverage), 1e-12)
     }
 
     @Test fun dailyMaximumDoesNotOutvoteObservedPeriodButRemainsAlternative() {
@@ -96,8 +97,9 @@ class WeatherHierarchyDiagnosticsTest {
             WeatherCondition.SNOW, WeatherCondition.SNOW_SHOWERS)) { m, c -> ForecastConsensus.Entry(m, c) }
         val d = WeatherConditionConsensus.resolveDecision(entries, supportModels = models)
         assertEquals(WeatherCondition.PRECIPITATION_TYPE_UNCERTAIN, d.condition)
-        assertEquals(1.0, checkNotNull(d.agreementDetails?.parentConditionAgreement), 1e-12)
-        assertEquals(0.25, checkNotNull(d.agreementDetails?.phaseAgreement), 1e-12)
+        val detail = checkNotNull(d.agreementDetails)
+        assertEquals(1.0, checkNotNull(detail.parentConditionAgreement), 1e-12)
+        assertEquals(0.25, checkNotNull(detail.phaseAgreement), 1e-12)
         assertNull(d.agreement)
         assertEquals(ConditionVisualTreatment.ALTERNATIVES, conditionVisualTreatment(d.condition, d))
     }

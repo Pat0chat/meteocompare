@@ -176,7 +176,7 @@ class WeatherConditionTest {
     }
 
     @Test
-    fun `currentWeatherCondition refines dry WMO sky with robust cloud cover`() {
+    fun `currentWeatherCondition preserves dry WMO majority and uses cloud cover on a tie`() {
         val now = Instant.parse("2026-09-02T16:00:00Z")
 
         fun skySeries(model: WeatherModel, code: Int, cloud: Int) = ForecastSeries(
@@ -202,7 +202,16 @@ class WeatherConditionTest {
             )
         )
 
-        assertEquals(WeatherCondition.PARTLY_CLOUDY, calculator.currentWeatherCondition(forecast, now))
+        // The numerical cloud cover stays in the PARTLY_CLOUDY band, but
+        // must not override two independent OVERCAST votes out of three.
+        val cloudCover = checkNotNull(calculator.currentCloudCover(forecast, now))
+        assertEquals(WeatherCondition.PARTLY_CLOUDY, WeatherCondition.fromCloudCover(cloudCover.toDouble()))
+        assertEquals(WeatherCondition.OVERCAST, calculator.currentWeatherCondition(forecast, now))
+
+        // Without a strict categorical majority, cloud cover can still
+        // resolve a tie between two actually supported sky categories.
+        val tiedForecast = forecast.copy(seriesByModel = forecast.seriesByModel.filterKeys { it != WeatherModel.ECMWF })
+        assertEquals(WeatherCondition.PARTLY_CLOUDY, calculator.currentWeatherCondition(tiedForecast, now))
     }
 
     @Test
