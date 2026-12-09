@@ -9,4 +9,8 @@
     <color name="notification_text_low_confidence">#FFB4AB</color>
     <color name="notification_text_info">#7DD3FC</color>
     <color name="notification_text_separator">#FFFFFFFF</color>
+    <color name="notification_text_convergence_high">#81C784</color>
+    <color name="notification_text_convergence_medium">#FFB74D</color>
+    <color name="notification_forecast_tile">#12FFFFFF</color>
+    <color name="notification_text_probability_zero">#B7C0CD</color>
 </resources>

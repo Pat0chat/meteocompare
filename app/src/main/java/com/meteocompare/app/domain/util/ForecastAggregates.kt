@@ -60,6 +60,14 @@ internal object ForecastAggregates {
         captureConditionVotes: Boolean = false
     ): HourlyForecastAggregate = nextHours(forecast, now, includeConditions, engineContext, HOME_HOUR_COUNT, captureConditionVotes)
 
+    /** Notification strip reuses the Home calculation but does not calculate hidden hours. */
+    fun notificationHours(
+        forecast: CityForecast,
+        now: Instant,
+        engineContext: ForecastEngineContext,
+        expanded: Boolean
+    ): HourlyForecastAggregate = nextHours(forecast, now, true, engineContext, if (expanded) 6 else 1)
+
     private fun nextHours(
         forecast: CityForecast,
         now: Instant,

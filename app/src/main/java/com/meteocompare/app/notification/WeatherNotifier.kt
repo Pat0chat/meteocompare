@@ -1208,7 +1208,7 @@ private fun weatherTextColorRes(condition: WeatherCondition?): Int = when (condi
 
 /** Palette cohérente avec WeatherAccent, utilisée ici par le template système. */
 @ColorRes
-private fun weatherAccentColorRes(condition: WeatherCondition?): Int = when (condition) {
+internal fun weatherAccentColorRes(condition: WeatherCondition?): Int = when (condition) {
     WeatherCondition.CLEAR,
     WeatherCondition.MAINLY_CLEAR -> R.color.notification_accent_sunny
     WeatherCondition.PARTLY_CLOUDY,

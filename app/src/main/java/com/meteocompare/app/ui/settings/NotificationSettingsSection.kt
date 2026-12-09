@@ -175,7 +175,7 @@ private fun NotificationToggleRow(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(text = title, style = MaterialTheme.typography.bodyLarge)
-            Text(
+            if (description.isNotBlank()) Text(
                 text = description,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -191,14 +191,15 @@ private fun NotificationToggleRow(
 private fun NotificationCityRow(
     city: City,
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+    onCheckedChange: (Boolean) -> Unit,
+    tagPrefix: String = TAG_SETTINGS_NOTIFICATION_CITY_PREFIX
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .toggleable(value = checked, role = Role.Checkbox, onValueChange = onCheckedChange)
             .padding(vertical = 4.dp)
-            .testTag(TAG_SETTINGS_NOTIFICATION_CITY_PREFIX + city.id),
+            .testTag(tagPrefix + city.id),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Checkbox(checked = checked, onCheckedChange = null)
@@ -277,3 +278,31 @@ internal const val TAG_SETTINGS_NOTIFICATION_TIME = "settings_notification_time"
 internal const val TAG_SETTINGS_NOTIFICATION_DIVERGENCE = "settings_notification_divergence"
 internal const val TAG_SETTINGS_NOTIFICATION_CHANGE = "settings_notification_change"
 internal const val TAG_SETTINGS_NOTIFICATION_CITY_PREFIX = "settings_notification_city_"
+
+
+@Composable
+internal fun PersistentWeatherSettingsSection(
+    favorites: List<City>,
+    actions: com.meteocompare.app.notification.PersistentWeatherActions
+) {
+    val settings = actions.settings
+    Column(Modifier.padding(16.dp).testTag("settings_persistent_weather")) {
+        Text(stringResource(R.string.persistent_weather_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.persistent_weather_channel_desc), style = MaterialTheme.typography.bodySmall)
+        NotificationToggleRow(stringResource(R.string.persistent_weather_title),
+            stringResource(R.string.persistent_weather_cadence), settings.enabled,
+            actions.toggleEnabled, "persistent_weather_master")
+        if (favorites.isEmpty()) Text(stringResource(R.string.settings_notifications_no_city), style = MaterialTheme.typography.bodySmall)
+        favorites.forEach { city ->
+            NotificationCityRow(city, com.meteocompare.app.notification.persistentCityKey(city.id) in settings.cityIds,
+                { actions.toggleCity(city.id, it) }, tagPrefix = "persistent_weather_city_")
+        }
+        NotificationToggleRow(stringResource(R.string.persistent_weather_temperature_icon), "", settings.temperatureIcon,
+            { value -> actions.updateOptions { it.copy(temperatureIcon = value) } }, "persistent_weather_temperature_icon")
+        NotificationToggleRow(stringResource(R.string.persistent_weather_hourly), "", settings.hourly,
+            { value -> actions.updateOptions { it.copy(hourly = value) } }, "persistent_weather_hourly")
+        NotificationToggleRow(stringResource(R.string.persistent_weather_convergence), "", settings.convergence,
+            { value -> actions.updateOptions { it.copy(convergence = value) } }, "persistent_weather_convergence")
+        TextButton(onClick = actions.openSettings) { Text(stringResource(R.string.settings_notifications_open_system)) }
+    }
+}

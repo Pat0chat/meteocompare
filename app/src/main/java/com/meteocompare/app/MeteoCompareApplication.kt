@@ -10,6 +10,7 @@ import com.meteocompare.app.core.locale.initializePersistedLocaleCache
 import com.meteocompare.app.core.util.runSuspendCatching
 import com.meteocompare.app.data.worker.BiasRefreshScheduler
 import com.meteocompare.app.notification.WeatherNotificationEntryPoint
+import com.meteocompare.app.notification.PersistentWeatherScheduler
 import com.meteocompare.app.notification.WeatherNotificationScheduler
 import com.meteocompare.app.widget.WidgetReceivers
 import com.meteocompare.app.widget.WidgetRefreshScheduler
@@ -102,6 +103,7 @@ class MeteoCompareApplication : Application() {
         // peut consulter sa base interne. Ces opérations ne participent pas au
         // premier rendu : les exécuter sur IO évite toute lecture disque sur
         // Main et réduit la contention pendant la première frame Compose.
+        PersistentWeatherScheduler.observeChanges(this, applicationScope)
         applicationScope.launch {
             runCatching {
                 BiasRefreshScheduler.schedule(this@MeteoCompareApplication)

@@ -5,8 +5,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import androidx.work.await
 import com.meteocompare.app.BuildConfig
 import com.meteocompare.app.data.worker.BiasRefreshScheduler
+import com.meteocompare.app.notification.PersistentWeatherScheduler
 import com.meteocompare.app.notification.WeatherNotificationEntryPoint
 import com.meteocompare.app.notification.WeatherNotificationScheduler
 import dagger.hilt.android.EntryPointAccessors
@@ -69,6 +71,9 @@ class WidgetRefreshRepairReceiver : BroadcastReceiver() {
                 }.onFailure { error ->
                     Log.w("MeteoCompare/Notif", "Unable to repair notification scheduling", error)
                 }
+
+                runCatching { PersistentWeatherScheduler.reconcile(appContext, kick = true)?.await() }
+                    .onFailure { Log.w("MeteoCompare/Notif", "Persistent weather repair", it) }
 
                 runCatching {
                     val hasWidgets = WidgetReceivers.anyAlive(

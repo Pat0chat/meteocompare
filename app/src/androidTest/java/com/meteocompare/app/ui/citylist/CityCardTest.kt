@@ -53,6 +53,28 @@ class CityCardTest {
     }
 
     @Test
+    fun persistent_notification_menu_dispatches_independently_of_forecast_loading() {
+        var calls = 0
+        val selected = mutableStateOf(false)
+        composeRule.setContent {
+            MeteoCompareTheme {
+                Surface {
+                    CityCard(state = CityCardState(TestFixtures.paris, ForecastState.Loading),
+                        onClick = {}, onRemove = {}, onRetry = {}, persistentEnabled = selected.value,
+                        onPersistentToggle = { calls++; selected.value = !selected.value })
+                }
+            }
+        }
+        val tag = "city_persistent_weather_${TestFixtures.paris.id}"
+        composeRule.onNodeWithContentDescription(context.getString(R.string.action_more_options)).performClick()
+        composeRule.onNodeWithTag(tag).assertIsDisplayed().performClick()
+        composeRule.runOnIdle { assertEquals(1, calls); assertTrue(selected.value) }
+        composeRule.onNodeWithContentDescription(context.getString(R.string.action_more_options)).performClick()
+        composeRule.onNodeWithTag(tag).performClick()
+        composeRule.runOnIdle { assertEquals(2, calls); assertTrue(!selected.value) }
+    }
+
+    @Test
     fun export_menu_is_disabled_without_data_and_dispatches_for_loaded_snapshot() {
         var calls = 0
         val forecast = mutableStateOf<ForecastState>(ForecastState.Loading)

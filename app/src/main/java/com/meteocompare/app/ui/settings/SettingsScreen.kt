@@ -76,6 +76,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import com.meteocompare.app.notification.rememberPersistentWeatherActions
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -151,10 +152,12 @@ fun SettingsScreen(
     val forecastEngine by viewModel.forecastEngine.collectAsStateWithLifecycle()
     val notificationSettings by viewModel.notificationSettings.collectAsStateWithLifecycle()
     val favoriteCities by viewModel.favoriteCities.collectAsStateWithLifecycle()
+    val persistentWeatherCities by viewModel.persistentWeatherCities.collectAsStateWithLifecycle()
     AppToastEffect(viewModel.feedback)
     var showDonationDialog by rememberSaveable { mutableStateOf(false) }
     var biasRefreshRequested by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
+    val persistentWeather = rememberPersistentWeatherActions()
     val scope = rememberCoroutineScope()
     val showToast = rememberAppToastDispatcher()
     var modelCommitInProgress by remember { mutableStateOf(false) }
@@ -297,6 +300,8 @@ fun SettingsScreen(
                         }
                     }
                 )
+                HorizontalDivider()
+                PersistentWeatherSettingsSection(persistentWeatherCities, persistentWeather)
                 HorizontalDivider()
             }
         )

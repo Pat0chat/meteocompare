@@ -1410,4 +1410,18 @@ dato</string>
     <string name="public_freezing_possible">Possibile pioggia gelata</string>
     <string name="public_thunder_possible">Possibile temporale</string>
     <string name="public_variable_sky_explanation">Le indicazioni sul cielo variano. Nessuna singola condizione descrive tutto il periodo.</string>
+
+    <!-- Persistent weather (issue #69) -->
+    <string name="persistent_weather_title">Notifiche meteo persistenti</string>
+    <string name="persistent_weather_channel_desc">Previsione locale silenziosa nell’area delle notifiche. Disattivabile in qualsiasi momento.</string>
+    <string name="persistent_weather_enable">Attiva notifica persistente</string>
+    <string name="persistent_weather_disable">Disattiva notifica persistente</string>
+    <string name="persistent_weather_cadence">Aggiornamento dalla cache ogni 15 min circa; Android può ritardarlo.</string>
+    <string name="persistent_weather_temperature_icon">Temperatura nella barra di stato</string>
+    <string name="persistent_weather_hourly">Prossime sei ore</string>
+    <string name="persistent_weather_convergence">Mostra convergenza</string>
+    <string name="persistent_weather_open">Vedi previsione</string>
+    <string name="persistent_weather_data_time">Dati del %1$s</string>
+    <string name="persistent_weather_no_data">Dati non disponibili</string>
+    <string name="persistent_weather_wind">Vento · %1$s</string>
 </resources>

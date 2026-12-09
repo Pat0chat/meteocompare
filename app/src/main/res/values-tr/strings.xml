@@ -1418,4 +1418,18 @@
     <string name="public_freezing_possible">Donan yağmur olası</string>
     <string name="public_thunder_possible">Gök gürültülü fırtına olası</string>
     <string name="public_variable_sky_explanation">Gökyüzü göstergeleri değişiyor. Tek bir durum tüm dönemi açıklamıyor.</string>
+
+    <!-- Persistent weather (issue #69) -->
+    <string name="persistent_weather_title">Kalıcı hava durumu bildirimleri</string>
+    <string name="persistent_weather_channel_desc">Bildirim alanında sessiz yerel tahmin. İstediğiniz zaman kapatabilirsiniz.</string>
+    <string name="persistent_weather_enable">Kalıcı bildirimi etkinleştir</string>
+    <string name="persistent_weather_disable">Kalıcı bildirimi kapat</string>
+    <string name="persistent_weather_cadence">Yaklaşık 15 dakikada bir önbellekten güncellenir; Android geciktirebilir.</string>
+    <string name="persistent_weather_temperature_icon">Durum çubuğunda sıcaklık</string>
+    <string name="persistent_weather_hourly">Sonraki altı saat</string>
+    <string name="persistent_weather_convergence">Model uyumunu göster</string>
+    <string name="persistent_weather_open">Tahmini göster</string>
+    <string name="persistent_weather_data_time">Veri zamanı: %1$s</string>
+    <string name="persistent_weather_no_data">Veri yok</string>
+    <string name="persistent_weather_wind">Rüzgâr · %1$s</string>
 </resources>

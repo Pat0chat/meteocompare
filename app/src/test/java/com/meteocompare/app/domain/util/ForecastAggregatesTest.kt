@@ -20,6 +20,25 @@ class ForecastAggregatesTest {
     private val now = Instant.parse("2026-07-15T12:00:00Z")
 
     @Test
+    fun notificationHoursReuseTheSameAnchorAndValues() {
+        val forecast = forecastOf(WeatherModel.GFS to hourly(
+            temperatures = listOf(10.0, 20.0),
+            precipitationProbabilities = listOf(20, 40),
+            precipitationAmounts = listOf(0.2, 1.0)
+        ))
+        val full = ForecastAggregates.next12h(forecast, now, true)
+        for (expanded in listOf(false, true)) {
+            val count = if (expanded) 6 else 1
+            val notification = ForecastAggregates.notificationHours(forecast, now, ForecastEngineContext.DEFAULT, expanded)
+            assertEquals(full.startInstant, notification.startInstant)
+            assertEquals(full.temperatures.take(count), notification.temperatures)
+            assertEquals(full.precipitationProbabilities.take(count), notification.precipitationProbabilities)
+            assertEquals(full.precipitationAmountsMm.take(count), notification.precipitationAmountsMm)
+            assertEquals(full.conditionDiagnostics.take(count), notification.conditionDiagnostics)
+        }
+    }
+
+    @Test
     fun `precipitation est attribuee au creneau prochain tandis que temperature reste instantanee`() {
         val forecast = forecastOf(
             WeatherModel.GFS to hourly(

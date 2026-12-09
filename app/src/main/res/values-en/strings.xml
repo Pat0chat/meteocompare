@@ -1421,4 +1421,18 @@
     <string name="public_freezing_possible">Freezing rain possible</string>
     <string name="public_thunder_possible">Thunderstorm possible</string>
     <string name="public_variable_sky_explanation">Sky indications vary. No single condition describes the whole period.</string>
+
+    <!-- Persistent weather (issue #69) -->
+    <string name="persistent_weather_title">Persistent weather notifications</string>
+    <string name="persistent_weather_channel_desc">Silent local forecast in the notification shade. You can turn it off at any time.</string>
+    <string name="persistent_weather_enable">Enable persistent notification</string>
+    <string name="persistent_weather_disable">Disable persistent notification</string>
+    <string name="persistent_weather_cadence">Updates from cache about every 15 min; Android may delay them.</string>
+    <string name="persistent_weather_temperature_icon">Temperature in status bar</string>
+    <string name="persistent_weather_hourly">Next six hours</string>
+    <string name="persistent_weather_convergence">Show convergence</string>
+    <string name="persistent_weather_open">View forecast</string>
+    <string name="persistent_weather_data_time">Data from %1$s</string>
+    <string name="persistent_weather_no_data">Data unavailable</string>
+    <string name="persistent_weather_wind">Wind · %1$s</string>
 </resources>

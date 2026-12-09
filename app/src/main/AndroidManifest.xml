@@ -60,6 +60,8 @@
             l'application en veille ; le travail météo réel est ensuite confié
             à WorkManager par le receiver.
         -->
+        <receiver android:name=".notification.PersistentWeatherReceiver" android:exported="false" />
+
         <receiver
             android:name=".notification.WeatherNotificationAlarmReceiver"
             android:enabled="true"

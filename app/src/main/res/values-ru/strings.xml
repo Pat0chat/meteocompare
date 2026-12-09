@@ -1310,4 +1310,18 @@
     <string name="public_freezing_possible">Возможен ледяной дождь</string>
     <string name="public_thunder_possible">Возможна гроза</string>
     <string name="public_variable_sky_explanation">Данные о небе различаются. Ни одно состояние не описывает весь период.</string>
+
+    <!-- Persistent weather (issue #69) -->
+    <string name="persistent_weather_title">Постоянные уведомления о погоде</string>
+    <string name="persistent_weather_channel_desc">Беззвучный местный прогноз в области уведомлений. Можно отключить в любое время.</string>
+    <string name="persistent_weather_enable">Включить постоянное уведомление</string>
+    <string name="persistent_weather_disable">Отключить постоянное уведомление</string>
+    <string name="persistent_weather_cadence">Обновление из кэша примерно раз в 15 мин; Android может его задержать.</string>
+    <string name="persistent_weather_temperature_icon">Температура в строке состояния</string>
+    <string name="persistent_weather_hourly">Следующие шесть часов</string>
+    <string name="persistent_weather_convergence">Показывать согласие моделей</string>
+    <string name="persistent_weather_open">Открыть прогноз</string>
+    <string name="persistent_weather_data_time">Данные от %1$s</string>
+    <string name="persistent_weather_no_data">Данные недоступны</string>
+    <string name="persistent_weather_wind">Ветер · %1$s</string>
 </resources>

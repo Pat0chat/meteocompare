@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical" android:paddingTop="2dp" android:paddingBottom="2dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center_vertical" android:baselineAligned="false">
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+            <TextView android:id="@+id/persistent_weather_expanded_title" style="@style/TextAppearance.Compat.Notification.Title"
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:includeFontPadding="false" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
+            <TextView android:id="@+id/persistent_weather_expanded_condition" style="@style/TextAppearance.Compat.Notification"
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:includeFontPadding="false" android:textStyle="bold" android:maxLines="2" android:ellipsize="end" />
+        </LinearLayout>
+        <TextView android:id="@+id/persistent_weather_expanded_temperature" style="@style/TextAppearance.Compat.Notification.Title"
+            android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp"
+            android:includeFontPadding="false" android:textSize="26sp" android:textStyle="bold" android:maxLines="1" />
+    </LinearLayout>
+    <TextView android:id="@+id/persistent_weather_freshness" style="@style/TextAppearance.Compat.Notification.Info"
+        android:layout_width="match_parent" android:layout_height="wrap_content" android:includeFontPadding="false" android:textSize="11sp" android:maxLines="2" />
+    <LinearLayout android:id="@+id/persistent_weather_current_metrics" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:orientation="horizontal" android:baselineAligned="false">
+        <LinearLayout android:id="@+id/persistent_weather_apparent_group" android:background="@drawable/notification_forecast_tile" android:layout_marginEnd="3dp" android:paddingTop="2dp" android:paddingBottom="2dp" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="horizontal" android:gravity="center" android:paddingStart="2dp" android:paddingEnd="2dp">
+            <TextView android:id="@+id/persistent_weather_apparent_label" style="@style/TextAppearance.Compat.Notification.Info" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="@string/apparent_temperature_widget_prefix" android:includeFontPadding="false" android:textSize="11sp" android:maxLines="2" android:ellipsize="end" android:gravity="center" />
+            <TextView android:id="@+id/persistent_weather_apparent" android:layout_marginStart="4dp" style="@style/TextAppearance.Compat.Notification" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:textStyle="bold" android:textSize="14sp" android:gravity="center" android:maxLines="1" android:ellipsize="end" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/persistent_weather_probability_group" android:background="@drawable/notification_forecast_tile" android:layout_marginEnd="0dp" android:paddingTop="2dp" android:paddingBottom="2dp" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="horizontal" android:gravity="center" android:paddingStart="2dp" android:paddingEnd="2dp">
+            <TextView android:id="@+id/persistent_weather_probability_label" style="@style/TextAppearance.Compat.Notification.Info" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="@string/metric_precipitation" android:includeFontPadding="false" android:textSize="11sp" android:maxLines="2" android:ellipsize="end" android:gravity="center" />
+            <TextView android:id="@+id/persistent_weather_probability" android:layout_marginStart="4dp" style="@style/TextAppearance.Compat.Notification" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:textStyle="bold" android:textSize="14sp" android:gravity="center" android:maxLines="1" android:ellipsize="end" android:textColor="@color/notification_text_precipitation" />
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:id="@+id/persistent_weather_daily_metrics" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:orientation="horizontal" android:baselineAligned="false">
+        <LinearLayout android:id="@+id/persistent_weather_range_group" android:background="@drawable/notification_forecast_tile" android:layout_marginEnd="3dp" android:paddingTop="2dp" android:paddingBottom="2dp" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1.25" android:orientation="vertical" android:gravity="center" android:paddingStart="2dp" android:paddingEnd="2dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:orientation="horizontal" android:baselineAligned="false">
+                <TextView android:id="@+id/persistent_weather_min_label" style="@style/TextAppearance.Compat.Notification.Info" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/today_summary_temp_min_short" android:includeFontPadding="false" android:textSize="11sp" />
+                <TextView style="@style/TextAppearance.Compat.Notification.Info" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingStart="2dp" android:paddingEnd="2dp" android:text="@string/notification_temperature_separator" android:includeFontPadding="false" android:textSize="11sp" />
+                <TextView android:id="@+id/persistent_weather_max_label" style="@style/TextAppearance.Compat.Notification.Info" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/today_summary_temp_max_short" android:includeFontPadding="false" android:textSize="11sp" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:orientation="horizontal" android:baselineAligned="false">
+                <TextView android:id="@+id/persistent_weather_min" style="@style/TextAppearance.Compat.Notification" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:textStyle="bold" android:textSize="14sp" android:textColor="@color/notification_text_temperature_min" android:maxLines="1" />
+                <TextView style="@style/TextAppearance.Compat.Notification" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingStart="2dp" android:paddingEnd="2dp" android:text="@string/notification_temperature_separator" android:textSize="12sp" />
+                <TextView android:id="@+id/persistent_weather_max" style="@style/TextAppearance.Compat.Notification" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:textStyle="bold" android:textSize="14sp" android:textColor="@color/notification_text_temperature" android:maxLines="1" />
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/persistent_weather_wind_group" android:background="@drawable/notification_forecast_tile" android:layout_marginEnd="3dp" android:paddingTop="2dp" android:paddingBottom="2dp" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center" android:paddingStart="2dp" android:paddingEnd="2dp">
+            <TextView android:id="@+id/persistent_weather_wind_label" style="@style/TextAppearance.Compat.Notification.Info" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/metric_wind" android:includeFontPadding="false" android:textSize="11sp" android:maxLines="2" android:ellipsize="end" android:gravity="center" />
+            <TextView android:id="@+id/persistent_weather_wind" style="@style/TextAppearance.Compat.Notification" android:layout_width="match_parent" android:layout_height="wrap_content" android:includeFontPadding="false" android:textStyle="bold" android:textSize="14sp" android:gravity="center" android:maxLines="1" android:ellipsize="end" android:textColor="@color/notification_text_wind" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/persistent_weather_convergence_group" android:background="@drawable/notification_forecast_tile" android:layout_marginEnd="0dp" android:paddingTop="2dp" android:paddingBottom="2dp" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center" android:paddingStart="2dp" android:paddingEnd="2dp">
+            <TextView android:id="@+id/persistent_weather_convergence_label" style="@style/TextAppearance.Compat.Notification.Info" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/home_agreement_label" android:includeFontPadding="false" android:textSize="11sp" android:maxLines="2" android:ellipsize="end" android:gravity="center" />
+            <TextView android:id="@+id/persistent_weather_convergence" style="@style/TextAppearance.Compat.Notification" android:layout_width="match_parent" android:layout_height="wrap_content" android:includeFontPadding="false" android:textStyle="bold" android:textSize="14sp" android:gravity="center" android:maxLines="1" android:ellipsize="end" />
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:id="@+id/persistent_weather_hour_row_0" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:orientation="horizontal" android:baselineAligned="false">
+        <LinearLayout android:id="@+id/persistent_weather_cell_0" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:orientation="vertical" android:gravity="center" android:background="@drawable/notification_forecast_tile"
+            android:layout_marginEnd="3dp" android:padding="2dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center" android:baselineAligned="false">
+                <ImageView android:id="@+id/persistent_weather_icon_0" android:layout_width="22dp" android:layout_height="22dp" android:layout_marginEnd="2dp" android:contentDescription="@null" />
+                <TextView android:id="@+id/persistent_weather_hour_0" style="@style/TextAppearance.Compat.Notification.Info" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:includeFontPadding="false" android:textSize="11sp" android:gravity="center" android:maxLines="2" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:baselineAligned="false">
+                <TextView android:id="@+id/persistent_weather_temperature_0" style="@style/TextAppearance.Compat.Notification" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:includeFontPadding="false" android:textSize="13sp" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:ellipsize="end" />
+                <TextView android:id="@+id/persistent_weather_probability_0" style="@style/TextAppearance.Compat.Notification" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:includeFontPadding="false" android:textSize="11sp" android:textColor="@color/notification_text_precipitation" android:gravity="center" android:maxLines="1" android:ellipsize="end" />
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/persistent_weather_cell_1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:orientation="vertical" android:gravity="center" android:background="@drawable/notification_forecast_tile"
+            android:layout_marginEnd="3dp" android:padding="2dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center" android:baselineAligned="false">
+                <ImageView android:id="@+id/persistent_weather_icon_1" android:layout_width="22dp" android:layout_height="22dp" android:layout_marginEnd="2dp" android:contentDescription="@null" />
+                <TextView android:id="@+id/persistent_weather_hour_1" style="@style/TextAppearance.Compat.Notification.Info" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:includeFontPadding="false" android:textSize="11sp" android:gravity="center" android:maxLines="2" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:baselineAligned="false">
+                <TextView android:id="@+id/persistent_weather_temperature_1" style="@style/TextAppearance.Compat.Notification" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:includeFontPadding="false" android:textSize="13sp" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:ellipsize="end" />
+                <TextView android:id="@+id/persistent_weather_probability_1" style="@style/TextAppearance.Compat.Notification" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:includeFontPadding="false" android:textSize="11sp" android:textColor="@color/notification_text_precipitation" android:gravity="center" android:maxLines="1" android:ellipsize="end" />
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/persistent_weather_cell_2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:orientation="vertical" android:gravity="center" android:background="@drawable/notification_forecast_tile"
+            android:layout_marginEnd="0dp" android:padding="2dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center" android:baselineAligned="false">
+                <ImageView android:id="@+id/persistent_weather_icon_2" android:layout_width="22dp" android:layout_height="22dp" android:layout_marginEnd="2dp" android:contentDescription="@null" />
+                <TextView android:id="@+id/persistent_weather_hour_2" style="@style/TextAppearance.Compat.Notification.Info" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:includeFontPadding="false" android:textSize="11sp" android:gravity="center" android:maxLines="2" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:baselineAligned="false">
+                <TextView android:id="@+id/persistent_weather_temperature_2" style="@style/TextAppearance.Compat.Notification" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:includeFontPadding="false" android:textSize="13sp" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:ellipsize="end" />
+                <TextView android:id="@+id/persistent_weather_probability_2" style="@style/TextAppearance.Compat.Notification" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:includeFontPadding="false" android:textSize="11sp" android:textColor="@color/notification_text_precipitation" android:gravity="center" android:maxLines="1" android:ellipsize="end" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:id="@+id/persistent_weather_hour_row_1" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:orientation="horizontal" android:baselineAligned="false">
+        <LinearLayout android:id="@+id/persistent_weather_cell_3" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:orientation="vertical" android:gravity="center" android:background="@drawable/notification_forecast_tile"
+            android:layout_marginEnd="3dp" android:padding="2dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center" android:baselineAligned="false">
+                <ImageView android:id="@+id/persistent_weather_icon_3" android:layout_width="22dp" android:layout_height="22dp" android:layout_marginEnd="2dp" android:contentDescription="@null" />
+                <TextView android:id="@+id/persistent_weather_hour_3" style="@style/TextAppearance.Compat.Notification.Info" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:includeFontPadding="false" android:textSize="11sp" android:gravity="center" android:maxLines="2" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:baselineAligned="false">
+                <TextView android:id="@+id/persistent_weather_temperature_3" style="@style/TextAppearance.Compat.Notification" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:includeFontPadding="false" android:textSize="13sp" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:ellipsize="end" />
+                <TextView android:id="@+id/persistent_weather_probability_3" style="@style/TextAppearance.Compat.Notification" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:includeFontPadding="false" android:textSize="11sp" android:textColor="@color/notification_text_precipitation" android:gravity="center" android:maxLines="1" android:ellipsize="end" />
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/persistent_weather_cell_4" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:orientation="vertical" android:gravity="center" android:background="@drawable/notification_forecast_tile"
+            android:layout_marginEnd="3dp" android:padding="2dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center" android:baselineAligned="false">
+                <ImageView android:id="@+id/persistent_weather_icon_4" android:layout_width="22dp" android:layout_height="22dp" android:layout_marginEnd="2dp" android:contentDescription="@null" />
+                <TextView android:id="@+id/persistent_weather_hour_4" style="@style/TextAppearance.Compat.Notification.Info" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:includeFontPadding="false" android:textSize="11sp" android:gravity="center" android:maxLines="2" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:baselineAligned="false">
+                <TextView android:id="@+id/persistent_weather_temperature_4" style="@style/TextAppearance.Compat.Notification" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:includeFontPadding="false" android:textSize="13sp" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:ellipsize="end" />
+                <TextView android:id="@+id/persistent_weather_probability_4" style="@style/TextAppearance.Compat.Notification" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:includeFontPadding="false" android:textSize="11sp" android:textColor="@color/notification_text_precipitation" android:gravity="center" android:maxLines="1" android:ellipsize="end" />
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/persistent_weather_cell_5" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:orientation="vertical" android:gravity="center" android:background="@drawable/notification_forecast_tile"
+            android:layout_marginEnd="0dp" android:padding="2dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center" android:baselineAligned="false">
+                <ImageView android:id="@+id/persistent_weather_icon_5" android:layout_width="22dp" android:layout_height="22dp" android:layout_marginEnd="2dp" android:contentDescription="@null" />
+                <TextView android:id="@+id/persistent_weather_hour_5" style="@style/TextAppearance.Compat.Notification.Info" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:includeFontPadding="false" android:textSize="11sp" android:gravity="center" android:maxLines="2" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:baselineAligned="false">
+                <TextView android:id="@+id/persistent_weather_temperature_5" style="@style/TextAppearance.Compat.Notification" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:includeFontPadding="false" android:textSize="13sp" android:textStyle="bold" android:gravity="center" android:maxLines="1" android:ellipsize="end" />
+                <TextView android:id="@+id/persistent_weather_probability_5" style="@style/TextAppearance.Compat.Notification" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:includeFontPadding="false" android:textSize="11sp" android:textColor="@color/notification_text_precipitation" android:gravity="center" android:maxLines="1" android:ellipsize="end" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

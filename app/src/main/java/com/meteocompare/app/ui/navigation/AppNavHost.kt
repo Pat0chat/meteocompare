@@ -86,13 +86,13 @@ internal fun tabletListPaneWidth(availableWidth: Dp): Dp =
  * les fenêtres expanded (tablette, grand pliable ou fenêtre redimensionnée).
  */
 @Composable
-fun AppNavHost() {
+fun AppNavHost(notificationCity: String? = null, onNotificationCityConsumed: () -> Unit = {}) {
     AppToastLayer(
         modifier = Modifier.semantics { testTagsAsResourceId = true }
     ) {
         AdaptiveNavigationContent(
-            phoneContent = { PhoneAppNavHost() },
-            tabletContent = { TabletAppNavHost() },
+            phoneContent = { PhoneAppNavHost(notificationCity, onNotificationCityConsumed) },
+            tabletContent = { TabletAppNavHost(notificationCity, onNotificationCityConsumed) },
             modifier = Modifier.fillMaxSize()
         )
     }
@@ -114,8 +114,17 @@ internal fun AdaptiveNavigationContent(
 }
 
 @Composable
-private fun PhoneAppNavHost() {
+private fun PhoneAppNavHost(notificationCity: String?, onNotificationCityConsumed: () -> Unit) {
     val navController = rememberNavController()
+    LaunchedEffect(notificationCity) {
+        if (notificationCity != null) {
+            navController.navigate(Destinations.cityDetail(notificationCity)) {
+                popUpTo(Destinations.CITY_LIST)
+                launchSingleTop = true
+            }
+            onNotificationCityConsumed()
+        }
+    }
 
     NavHost(
         navController = navController,
@@ -151,8 +160,11 @@ private fun PhoneAppNavHost() {
 }
 
 @Composable
-private fun TabletAppNavHost() {
+private fun TabletAppNavHost(notificationCity: String?, onNotificationCityConsumed: () -> Unit) {
     val navController = rememberNavController()
+    LaunchedEffect(notificationCity) {
+        if (notificationCity != null) navController.popBackStack(Destinations.CITY_LIST, inclusive = false)
+    }
 
     NavHost(
         navController = navController,
@@ -160,6 +172,8 @@ private fun TabletAppNavHost() {
     ) {
         composable(Destinations.CITY_LIST) {
             TabletHomeScreen(
+                notificationCity = notificationCity,
+                onNotificationCityConsumed = onNotificationCityConsumed,
                 onCompareClick = { navController.navigate(Destinations.LOCALITY_COMPARE) },
                 onSettingsClick = {
                     navController.navigate(Destinations.SETTINGS)
@@ -184,11 +198,19 @@ private fun TabletHomeScreen(
     onCompareClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onHelpClick: () -> Unit,
-    cityListViewModel: CityListViewModel = hiltViewModel()
+    cityListViewModel: CityListViewModel = hiltViewModel(),
+    notificationCity: String? = null,
+    onNotificationCityConsumed: () -> Unit = {}
 ) {
     val listState by cityListViewModel.uiState.collectAsStateWithLifecycle()
     val homeExpansion by cityListViewModel.homeExpansion.collectAsStateWithLifecycle()
     val availableCityIds = listState.items.map { it.city.id }
+    LaunchedEffect(notificationCity, availableCityIds, homeExpansion.isReady) {
+        if (notificationCity != null && homeExpansion.isReady && notificationCity in availableCityIds) {
+            cityListViewModel.onHomeCityExpanded(notificationCity)
+            onNotificationCityConsumed()
+        }
+    }
     var directCityId by rememberSaveable { mutableStateOf<String?>(null) }
     var directDestination by rememberSaveable { mutableStateOf<String?>(null) }
     var directRequest by rememberSaveable { mutableIntStateOf(0) }

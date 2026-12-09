@@ -63,3 +63,17 @@ private fun NotificationSettingsPreview() {
         )
     }
 }
+
+@MeteoScreenPreview
+@Composable
+private fun PersistentWeatherSettingsPreview() {
+    MeteoPreviewSurface {
+        PersistentWeatherSettingsSection(
+            favorites = listOf(com.meteocompare.app.domain.model.City("paris", "Paris", country = "France", latitude = 48.85, longitude = 2.35)),
+            actions = com.meteocompare.app.notification.PersistentWeatherActions(
+                com.meteocompare.app.notification.PersistentWeatherSettings(enabled = true, cityIds = setOf("paris")),
+                { _, _ -> }, {}, {}
+            )
+        )
+    }
+}

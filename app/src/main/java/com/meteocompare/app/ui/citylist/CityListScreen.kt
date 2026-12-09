@@ -13,6 +13,8 @@ import com.meteocompare.app.core.units.LocalWeatherUnits
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import com.meteocompare.app.notification.rememberPersistentWeatherActions
+import com.meteocompare.app.notification.persistentCityKey
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
@@ -59,6 +61,8 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Radar
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Refresh
@@ -206,6 +210,7 @@ fun CityListScreen(
 ) {
     val locationVm: CurrentLocationViewModel = hiltViewModel()
     val context = LocalContext.current
+    val persistentWeather = rememberPersistentWeatherActions()
     val locationState by locationVm.locationState.collectAsStateWithLifecycle(
         initialValue = CurrentLocationSnapshot()
     )
@@ -311,6 +316,8 @@ fun CityListScreen(
             onReorderClick = { showReorderSheet = true },
             onSettingsClick = onSettingsClick,
             onRemoveCity = viewModel::onRemoveCity,
+            persistentCityIds = persistentWeather.settings.activeIds,
+            onPersistentCityToggled = persistentWeather.toggleCity,
             onExportCity = { card ->
                 viewModel.prepareForecastExport(card.city.id, card.forecast as? ForecastState.Loaded)?.let { fileName ->
                     try {
@@ -438,7 +445,9 @@ internal fun CityListContent(
     onHomeCityExpanded: ((String) -> Unit)? = null,
     showManualRefresh: Boolean = false,
     onManualRefresh: () -> Unit = {},
-    onExportCity: ((CityCardState) -> Unit)? = null
+    onExportCity: ((CityCardState) -> Unit)? = null,
+    persistentCityIds: Set<String> = emptySet(),
+    onPersistentCityToggled: ((String, Boolean) -> Unit)? = null
 ) {
     // Les actions flottantes ordinaires de Home partagent la même palette que
     // « Ajouter une ville », y compris avec Material You et le thème sombre.
@@ -562,6 +571,8 @@ internal fun CityListContent(
                         onRadarClick = onRadarClick,
                         onRemove = onRemoveCity,
                         onExport = onExportCity,
+                        persistentCityIds = persistentCityIds,
+                        onPersistentCityToggled = onPersistentCityToggled,
                         onRetry = onRetry,
                         onMarineAction = onMarineAction,
                         currentLocationUpdatedAt = currentLocationUpdatedAt,
@@ -595,7 +606,9 @@ internal fun CityList(
     selectionEnabled: Boolean = false,
     homeExpandedCityId: String? = null,
     onHomeCityExpanded: ((String) -> Unit)? = null,
-    onExport: ((CityCardState) -> Unit)? = null
+    onExport: ((CityCardState) -> Unit)? = null,
+    persistentCityIds: Set<String> = emptySet(),
+    onPersistentCityToggled: ((String, Boolean) -> Unit)? = null
 ) {
     val cityIds = items.map { it.city.id }
     var knownCityIds by rememberSaveable { mutableStateOf<List<String>>(arrayListOf()) }
@@ -666,6 +679,8 @@ internal fun CityList(
                 onRadarClick = { onRadarClick(state.city.id) },
                 onRemove = { onRemove(state.city.id) },
                 onExport = onExport?.let { action -> { action(state) } },
+                persistentEnabled = persistentCityKey(state.city.id) in persistentCityIds,
+                onPersistentToggle = onPersistentCityToggled?.let { action -> { action(state.city.id, persistentCityKey(state.city.id) !in persistentCityIds) } },
                 onRetry = { onRetry(state.city) },
                 onMarineAction = { onMarineAction(state.city) },
                 currentLocationUpdatedAt = currentLocationUpdatedAt,
@@ -754,7 +769,9 @@ internal fun CityCard(
     selectionEnabled: Boolean = false,
     expanded: Boolean = true,
     units: WeatherUnits = LocalWeatherUnits.current,
-    onExport: (() -> Unit)? = null
+    onExport: (() -> Unit)? = null,
+    persistentEnabled: Boolean = false,
+    onPersistentToggle: (() -> Unit)? = null
 ) {
     val resources = LocalResources.current
     val loaded = state.forecast as? ForecastState.Loaded
@@ -937,7 +954,9 @@ internal fun CityCard(
                                 onRadarClick = onRadarClick,
                                 onRemove = onRemove,
                                 onExport = onExport,
-                                exportEnabled = loaded?.exportSnapshot != null
+                                exportEnabled = loaded?.exportSnapshot != null,
+                                persistentEnabled = persistentEnabled,
+                                onPersistentToggle = onPersistentToggle
                             )
 
                             AnimatedContent(
@@ -1301,7 +1320,9 @@ private fun CityCardHeader(
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
     onExport: (() -> Unit)? = null,
-    exportEnabled: Boolean = false
+    exportEnabled: Boolean = false,
+    persistentEnabled: Boolean = false,
+    onPersistentToggle: (() -> Unit)? = null
 ) {
     Row(
         modifier = modifier.padding(start = 24.dp).fillMaxWidth(),
@@ -1359,7 +1380,9 @@ private fun CityCardHeader(
             onRadarClick = onRadarClick,
             onRemove = onRemove,
             onExport = onExport,
-            exportEnabled = exportEnabled
+            exportEnabled = exportEnabled,
+            persistentEnabled = persistentEnabled,
+            onPersistentToggle = onPersistentToggle
         )
     }
 }
@@ -2308,7 +2331,9 @@ private fun CityCardMenu(
     onRadarClick: () -> Unit,
     onRemove: () -> Unit,
     onExport: (() -> Unit)?,
-    exportEnabled: Boolean
+    exportEnabled: Boolean,
+    persistentEnabled: Boolean,
+    onPersistentToggle: (() -> Unit)?
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box {
@@ -2379,6 +2404,14 @@ private fun CityCardMenu(
                     onRadarClick()
                 }
             )
+            if (onPersistentToggle != null) {
+                DropdownMenuItem(
+                    modifier = menuItemModifier.testTag("city_persistent_weather_$cityId"),
+                    text = { Text(stringResource(if (persistentEnabled) R.string.persistent_weather_disable else R.string.persistent_weather_enable)) },
+                    leadingIcon = { Icon(if (persistentEnabled) Icons.Filled.NotificationsOff else Icons.Filled.Notifications, contentDescription = null) },
+                    onClick = { expanded = false; onPersistentToggle() }
+                )
+            }
             if (onExport != null) {
                 DropdownMenuItem(
                     modifier = menuItemModifier.testTag("$TAG_CITY_EXPORT_MENU$cityId"),

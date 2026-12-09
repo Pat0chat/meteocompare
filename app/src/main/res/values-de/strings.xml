@@ -1404,4 +1404,18 @@ Daten</string>
     <string name="public_freezing_possible">Gefrierender Regen möglich</string>
     <string name="public_thunder_possible">Gewitter möglich</string>
     <string name="public_variable_sky_explanation">Die Hinweise zum Himmel unterscheiden sich. Keine einzelne Bedingung beschreibt den gesamten Zeitraum.</string>
+
+    <!-- Persistent weather (issue #69) -->
+    <string name="persistent_weather_title">Dauerhafte Wetterbenachrichtigungen</string>
+    <string name="persistent_weather_channel_desc">Stille lokale Vorhersage im Benachrichtigungsbereich. Jederzeit deaktivierbar.</string>
+    <string name="persistent_weather_enable">Dauerhafte Benachrichtigung aktivieren</string>
+    <string name="persistent_weather_disable">Dauerhafte Benachrichtigung deaktivieren</string>
+    <string name="persistent_weather_cadence">Aktualisierung etwa alle 15 Min. aus dem Cache; Android kann sie verzögern.</string>
+    <string name="persistent_weather_temperature_icon">Temperatur in der Statusleiste</string>
+    <string name="persistent_weather_hourly">Nächste sechs Stunden</string>
+    <string name="persistent_weather_convergence">Übereinstimmung anzeigen</string>
+    <string name="persistent_weather_open">Vorhersage anzeigen</string>
+    <string name="persistent_weather_data_time">Daten vom %1$s</string>
+    <string name="persistent_weather_no_data">Daten nicht verfügbar</string>
+    <string name="persistent_weather_wind">Wind · %1$s</string>
 </resources>

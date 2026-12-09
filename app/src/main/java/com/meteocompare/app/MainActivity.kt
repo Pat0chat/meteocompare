@@ -7,6 +7,14 @@ import com.meteocompare.app.core.units.WeatherUnits
 
 import android.appwidget.AppWidgetManager
 import android.content.Context
+import android.content.Intent
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.meteocompare.app.notification.PersistentWeatherReceiver
+import com.meteocompare.app.notification.PersistentWeatherScheduler
+import com.meteocompare.app.notification.persistentCityKey
+import com.meteocompare.app.domain.repository.CityRepository
+import kotlinx.coroutines.flow.first
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -35,6 +43,9 @@ class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels()
     @Inject lateinit var currentLocation: CurrentLocationController
     private var foregroundLocationJob: Job? = null
+    @Inject lateinit var cities: CityRepository
+    private var notificationCity by mutableStateOf<String?>(null)
+    private var notificationNavigationJob: Job? = null
 
     /**
      * Applique la locale persistée AVANT que les ressources soient résolues.
@@ -51,6 +62,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
+        if (savedInstanceState == null) openNotificationCity(intent)
         setContent {
             val themePreference by viewModel.themePreference.collectAsStateWithLifecycle()
             val unitSystem by viewModel.unitSystem.collectAsStateWithLifecycle()
@@ -61,9 +73,24 @@ class MainActivity : ComponentActivity() {
                 LocalClockFormatPreference provides clockFormat
             ) {
                 MeteoCompareTheme(themePreference = themePreference) {
-                    AppNavHost()
+                    AppNavHost(notificationCity = notificationCity, onNotificationCityConsumed = { notificationCity = null })
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        openNotificationCity(intent)
+    }
+
+    private fun openNotificationCity(intent: Intent?) {
+        if (intent?.action != PersistentWeatherReceiver.OPEN) return
+        val key = intent.data?.lastPathSegment ?: return
+        notificationNavigationJob?.cancel()
+        notificationNavigationJob = lifecycleScope.launch {
+            notificationCity = cities.observeFavorites().first().firstOrNull { persistentCityKey(it.id) == key }?.id
         }
     }
 
@@ -86,6 +113,8 @@ class MainActivity : ComponentActivity() {
         // le worker conserve son garde de 15 minutes afin qu'un simple aller-
         // retour app ↔ launcher ne reconstruise pas le widget en boucle.
         lifecycleScope.launch(Dispatchers.IO) {
+            runCatching { PersistentWeatherScheduler.reconcile(applicationContext, kick = true) }
+                .onFailure { android.util.Log.w("MeteoCompare/Notif", "Persistent weather resume", it) }
             val hasWidgets = runCatching {
                 WidgetReceivers.anyAlive(
                     applicationContext,

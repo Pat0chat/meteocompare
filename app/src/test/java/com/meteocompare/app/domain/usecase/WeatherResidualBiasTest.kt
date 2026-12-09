@@ -233,8 +233,21 @@ class WeatherResidualBiasTest {
         assertEquals(WeatherScenarioKind.SHOWERS,WeatherScenarioBuilder.next12h(forecast(WeatherModel.GFS to shower),h).single().kind)
         val conflicting=rain.copy(weatherCode=List(25){51},precipitation=List(25){0.0},precipitationProbability=List(25){5})
         val possible=WeatherScenarioBuilder.next12h(forecast(WeatherModel.GFS to conflicting),h).single()
-        assertEquals(WeatherScenarioKind.PRECIPITATION_UNCERTAIN,possible.kind)
+        // Zero known amounts and low PoP no longer turn the dominant sky into
+        // a rain scenario. Native wet-code disagreement must remain unknown,
+        // not be silently relabelled as a dry hourly vote.
+        assertEquals(WeatherScenarioKind.OVERCAST,possible.kind)
+        assertEquals(WeatherScenarioKind.OVERCAST,possible.dominantSkyKind)
+        assertEquals(WeatherScenarioTiming.NONE,possible.timing)
         assertTrue(possible.wetWindows.isEmpty())
+        assertTrue(possible.traceWindows.isEmpty())
+        assertTrue(possible.measurableWindows.isEmpty())
         assertTrue(possible.members.single().hours.all { it.wet == null })
+        // Missing quantities are not zero and must not suppress a native wet signal.
+        val missing = conflicting.copy(precipitation=List(25){null})
+        val unknownAmount = WeatherScenarioBuilder.next12h(forecast(WeatherModel.GFS to missing),h).single()
+        assertEquals(WeatherScenarioKind.RAIN,unknownAmount.kind)
+        assertNull(unknownAmount.precipitationMinMm)
+        assertNull(unknownAmount.precipitationMaxMm)
     }
 }

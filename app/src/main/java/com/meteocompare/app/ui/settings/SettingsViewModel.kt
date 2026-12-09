@@ -137,6 +137,9 @@ class SettingsViewModel @Inject constructor(
         )
 
     /** Villes proposées pour les notifications : uniquement les favoris. */
+    val persistentWeatherCities: StateFlow<List<City>> = cityRepository.observeFavorites()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     val favoriteCities: StateFlow<List<City>> = cityRepository.observeFavorites()
         .map { cities -> cities.filterNot { CurrentLocationStore.isCurrentCity(it.id) } }
         .stateIn(
