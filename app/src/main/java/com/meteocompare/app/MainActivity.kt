@@ -113,7 +113,7 @@ class MainActivity : ComponentActivity() {
         // le worker conserve son garde de 15 minutes afin qu'un simple aller-
         // retour app ↔ launcher ne reconstruise pas le widget en boucle.
         lifecycleScope.launch(Dispatchers.IO) {
-            runCatching { PersistentWeatherScheduler.reconcile(applicationContext, kick = true) }
+            runCatching { PersistentWeatherScheduler.reconcileOnResume(applicationContext) }
                 .onFailure { android.util.Log.w("MeteoCompare/Notif", "Persistent weather resume", it) }
             val hasWidgets = runCatching {
                 WidgetReceivers.anyAlive(

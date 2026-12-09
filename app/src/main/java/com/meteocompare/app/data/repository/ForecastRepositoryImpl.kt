@@ -195,9 +195,9 @@ class ForecastRepositoryImpl @Inject constructor(
                         val latest = readCacheSafely(city, models)
                         fetchDiagnostics.cacheRead(latest != null)
                         logFetchDiagnostics()
-                        if (latest != null && latest.isComplete &&
-                            latest.coversForecastHorizon(effectiveForecastDays(models, forecastDays)) &&
-                            (clock.millis() - latest.oldestFetchedAtMs).coerceAtLeast(0L) <= maxCacheAgeMs
+                        if (latest != null && (maxCacheAgeMs == Long.MAX_VALUE ||
+                            (latest.isComplete && latest.coversForecastHorizon(effectiveForecastDays(models, forecastDays)) &&
+                                (clock.millis() - latest.oldestFetchedAtMs).coerceAtLeast(0L) <= maxCacheAgeMs))
                         ) {
                             ApiResult.Success(latest.forecast)
                         } else {
@@ -252,6 +252,12 @@ class ForecastRepositoryImpl @Inject constructor(
             fetchDiagnostics.cacheRead(cached != null)
             logFetchDiagnostics()
             if (cached != null) {
+                // MANUAL: reuse any usable cache, even if a model/horizon is missing.
+                // Only an empty cache may bootstrap automatically; explicit refresh still bypasses it.
+                if (maxCacheAgeMs == Long.MAX_VALUE) {
+                    emit(ApiResult.Success(cached.forecast))
+                    return@flow
+                }
                 hasCached = true
                 cachedFetchedAtMs = cached.oldestFetchedAtMs
                 cacheComplete = cached.isComplete

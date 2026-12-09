@@ -1432,4 +1432,6 @@
     <string name="persistent_weather_data_time">Veri zamanı: %1$s</string>
     <string name="persistent_weather_no_data">Veri yok</string>
     <string name="persistent_weather_wind">Rüzgâr · %1$s</string>
+    <string name="persistent_weather_precip_short">Yağış</string>
+    <string name="persistent_weather_agreement_short">Uyum</string>
 </resources>

@@ -130,6 +130,45 @@ class PersistentWeatherNotificationTest {
         }
     }
 
+    @Suppress("DEPRECATION")
+    @Test fun expandedGridUsesFullContentWidthAndEqualTilesWithoutSystemLargeIcon() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val notification = build()
+            // A system large icon reserves an end column outside our RemoteViews.
+            assertNull(notification.getLargeIcon())
+            val configuration = android.content.res.Configuration(context.resources.configuration).apply { fontScale = 1f }
+            val display = context.createConfigurationContext(configuration)
+            for (widthDp in listOf(280, 340)) {
+                val full = checkNotNull(notification.bigContentView).apply(display, FrameLayout(display))
+                val width = (widthDp * display.resources.displayMetrics.density).toInt()
+                full.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+                full.layout(0, 0, full.measuredWidth, full.measuredHeight)
+                assertEquals(View.VISIBLE, full.findViewById<View>(R.id.persistent_weather_current_icon).visibility)
+                val rows = listOf(R.id.persistent_weather_current_metrics, R.id.persistent_weather_daily_metrics,
+                    R.id.persistent_weather_hour_row_0, R.id.persistent_weather_hour_row_1)
+                for (id in rows) {
+                    val row = full.findViewById<android.widget.LinearLayout>(id)
+                    assertEquals(width, row.width)
+                    assertEquals(3, row.childCount)
+                    val tiles = (0 until row.childCount).map { row.getChildAt(it) }
+                    assertTrue(tiles.maxOf { it.width } - tiles.minOf { it.width } <= 1)
+                    assertEquals(1, tiles.map { it.height }.distinct().size)
+                    assertTrue(tiles.all { it.width > 0 && it.height > 0 })
+                }
+                assertTrue(full.findViewById<View>(R.id.persistent_weather_cell_5).bottom > 0)
+                fun field(id: Int) = full.findViewById<TextView>(id)
+                assertEquals(field(R.id.persistent_weather_min).textSize, field(R.id.persistent_weather_probability_5).textSize, 0.01f)
+                assertEquals(field(R.id.persistent_weather_wind_label).textSize, field(R.id.persistent_weather_hour_5).textSize, 0.01f)
+                for (id in listOf(R.id.persistent_weather_wind, R.id.persistent_weather_convergence_label,
+                    R.id.persistent_weather_hour_5, R.id.persistent_weather_temperature_5, R.id.persistent_weather_probability_5)) {
+                    val textLayout = checkNotNull(field(id).layout)
+                    assertEquals(0, textLayout.getEllipsisCount(0))
+                }
+            }
+        }
+    }
+
     @Test fun dynamicTemperatureIconIsMonochromeAndBounded() {
         for (value in listOf(-35, 0, 8, 105)) {
             val bitmap = PersistentWeatherNotifier.temperatureBitmap(value)

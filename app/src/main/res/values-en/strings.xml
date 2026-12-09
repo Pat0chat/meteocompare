@@ -1435,4 +1435,6 @@
     <string name="persistent_weather_data_time">Data from %1$s</string>
     <string name="persistent_weather_no_data">Data unavailable</string>
     <string name="persistent_weather_wind">Wind · %1$s</string>
+    <string name="persistent_weather_precip_short">Precip.</string>
+    <string name="persistent_weather_agreement_short">Agreement</string>
 </resources>

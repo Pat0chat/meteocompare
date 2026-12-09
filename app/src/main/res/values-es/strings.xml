@@ -1424,4 +1424,6 @@ datos</string>
     <string name="persistent_weather_data_time">Datos del %1$s</string>
     <string name="persistent_weather_no_data">Datos no disponibles</string>
     <string name="persistent_weather_wind">Viento · %1$s</string>
+    <string name="persistent_weather_precip_short">Precip.</string>
+    <string name="persistent_weather_agreement_short">Acuerdo</string>
 </resources>

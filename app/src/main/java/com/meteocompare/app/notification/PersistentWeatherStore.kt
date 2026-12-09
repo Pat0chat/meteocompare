@@ -51,6 +51,7 @@ internal class PersistentWeatherStore(context: Context) {
             }
             (previous.activeIds - next.activeIds).forEach { key ->
                 cancel(key)
+                PersistentWeatherWorker.forget(key)
                 runCatching { androidx.work.WorkManager.getInstance(app).cancelUniqueWork("${PersistentWeatherScheduler.IMMEDIATE}:$key") }
             }
         }

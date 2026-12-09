@@ -60,17 +60,29 @@ internal class PersistentWeatherNotifier(context: Context) {
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(app, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false
         if (!NotificationManagerCompat.from(app).areNotificationsEnabled()) return false
         val res = applyPersistedLocale(app)
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, res.getString(R.string.persistent_weather_title), NotificationManager.IMPORTANCE_LOW).apply {
-            description = res.getString(R.string.persistent_weather_channel_desc)
-            setShowBadge(false)
-        })
+        val name = res.getString(R.string.persistent_weather_title)
+        val description = res.getString(R.string.persistent_weather_channel_desc)
+        val existing = manager.getNotificationChannel(CHANNEL)
+        if (existing == null || existing.name.toString() != name || existing.description != description) {
+            manager.createNotificationChannel(NotificationChannel(CHANNEL, name, NotificationManager.IMPORTANCE_LOW).apply {
+                this.description = description
+                setShowBadge(false)
+            })
+        }
         return manager.getNotificationChannel(CHANNEL)?.let { it.importance != NotificationManager.IMPORTANCE_NONE } == true
     }
 
     @SuppressLint("MissingPermission")
-    fun post(key: String, notification: Notification) {
-        if (canPost()) manager.notify(PersistentWeatherStore.tag(key), PersistentWeatherStore.NOTIFICATION_ID, notification)
+    fun post(key: String, notification: Notification): Boolean {
+        if (!canPost()) return false
+        manager.notify(PersistentWeatherStore.tag(key), PersistentWeatherStore.NOTIFICATION_ID, notification)
+        return true
     }
+
+    fun activeKeys(): Set<String> = manager.activeNotifications.asSequence()
+        .filter { it.id == PersistentWeatherStore.NOTIFICATION_ID }
+        .mapNotNull { it.tag?.takeIf { tag -> tag.startsWith("persistent_weather:") }?.removePrefix("persistent_weather:") }
+        .toSet()
 
     private fun uri(key: String): Uri = Uri.Builder().scheme("meteocompare").authority("persistent-weather").appendPath(key).build()
     private fun action(key: String, action: String): PendingIntent = PendingIntent.getBroadcast(app, 0,
@@ -113,6 +125,10 @@ internal class PersistentWeatherNotifier(context: Context) {
         val compactFreshness = snapshot.fetchedAt?.let { res.getString(R.string.persistent_weather_data_time, WeatherTimeFormat.shortDateClock(locale, clock).format(it.atZone(zone))) } ?: freshness
         val expanded = RemoteViews(app.packageName, R.layout.notification_persistent_weather_expanded).apply {
             setTextViewText(R.id.persistent_weather_expanded_title, snapshot.name)
+            setViewVisibility(R.id.persistent_weather_current_icon, if (snapshot.current == null) View.GONE else View.VISIBLE)
+            snapshot.current?.let {
+                setImageViewBitmap(R.id.persistent_weather_current_icon, WidgetWeatherIconRenderer.render(it.condition, 96, snapshot.isNight, it))
+            }
             setTextViewText(R.id.persistent_weather_expanded_temperature, temp(snapshot.temperature))
             setTextViewText(R.id.persistent_weather_expanded_condition, emphasis(condition, conditionColor))
             setTextViewText(R.id.persistent_weather_freshness, freshness.orEmpty())
@@ -120,11 +136,11 @@ internal class PersistentWeatherNotifier(context: Context) {
 
             // RemoteViews are inflated by SystemUI, not the app's localized Compose context.
             setTextViewText(R.id.persistent_weather_apparent_label, res.getString(R.string.apparent_temperature_widget_prefix))
-            setTextViewText(R.id.persistent_weather_probability_label, res.getString(R.string.metric_precipitation))
+            setTextViewText(R.id.persistent_weather_probability_label, res.getString(R.string.persistent_weather_precip_short))
             setTextViewText(R.id.persistent_weather_min_label, res.getString(R.string.today_summary_temp_min_short))
             setTextViewText(R.id.persistent_weather_max_label, res.getString(R.string.today_summary_temp_max_short))
             setTextViewText(R.id.persistent_weather_wind_label, res.getString(R.string.metric_wind))
-            setTextViewText(R.id.persistent_weather_convergence_label, res.getString(R.string.home_agreement_label))
+            setTextViewText(R.id.persistent_weather_convergence_label, res.getString(R.string.persistent_weather_agreement_short))
             // Separate values and labels, rather than a single ellipsized summary sentence.
             setTextViewText(R.id.persistent_weather_apparent, temp(snapshot.apparent))
             setViewVisibility(R.id.persistent_weather_apparent_group, if (snapshot.apparent == null) View.GONE else View.VISIBLE)
@@ -132,19 +148,22 @@ internal class PersistentWeatherNotifier(context: Context) {
             setTextColor(R.id.persistent_weather_probability, probabilityColor(snapshot.probability))
             chance(snapshot.probability)?.let { setContentDescription(R.id.persistent_weather_probability, it) }
             setViewVisibility(R.id.persistent_weather_probability_group, if (snapshot.probability == null) View.GONE else View.VISIBLE)
-            setViewVisibility(R.id.persistent_weather_current_metrics, if (snapshot.apparent == null && snapshot.probability == null) View.GONE else View.VISIBLE)
-            val showRange = snapshot.min != null || snapshot.max != null
+            val convergence = snapshot.convergence?.takeIf { settings.convergence }
+            setViewVisibility(R.id.persistent_weather_current_metrics, if (snapshot.apparent == null && snapshot.probability == null && convergence == null) View.GONE else View.VISIBLE)
             setTextViewText(R.id.persistent_weather_min, temp(snapshot.min))
             setTextViewText(R.id.persistent_weather_max, temp(snapshot.max))
-            setViewVisibility(R.id.persistent_weather_range_group, if (showRange) View.VISIBLE else View.GONE)
+            setViewVisibility(R.id.persistent_weather_range_group, if (snapshot.min == null) View.GONE else View.VISIBLE)
+            setViewVisibility(R.id.persistent_weather_max_group, if (snapshot.max == null) View.GONE else View.VISIBLE)
             setTextViewText(R.id.persistent_weather_wind, snapshot.wind?.let { units.speed(it, locale) }.orEmpty())
             snapshot.wind?.let { setContentDescription(R.id.persistent_weather_wind, res.getString(R.string.persistent_weather_wind, units.speed(it, locale))) }
             setViewVisibility(R.id.persistent_weather_wind_group, if (snapshot.wind == null) View.GONE else View.VISIBLE)
-            val convergence = snapshot.convergence?.takeIf { settings.convergence }
             setTextViewText(R.id.persistent_weather_convergence, convergence?.let { "$it%" }.orEmpty())
-            convergence?.let { setTextColor(R.id.persistent_weather_convergence, color(convergenceColorRes(it))) }
+            convergence?.let {
+                setTextColor(R.id.persistent_weather_convergence, color(convergenceColorRes(it)))
+                setContentDescription(R.id.persistent_weather_convergence_group, res.getString(R.string.metric_agreement, it))
+            }
             setViewVisibility(R.id.persistent_weather_convergence_group, if (convergence == null) View.GONE else View.VISIBLE)
-            setViewVisibility(R.id.persistent_weather_daily_metrics, if (showRange || snapshot.wind != null || convergence != null) View.VISIBLE else View.GONE)
+            setViewVisibility(R.id.persistent_weather_daily_metrics, if (snapshot.min != null || snapshot.max != null || snapshot.wind != null) View.VISIBLE else View.GONE)
 
             val hours = if (settings.hourly) snapshot.hours.take(6) else emptyList()
             setViewVisibility(R.id.persistent_weather_hour_row_0, if (hours.isEmpty()) View.GONE else View.VISIBLE)
@@ -199,7 +218,7 @@ internal class PersistentWeatherNotifier(context: Context) {
             .addAction(R.drawable.ic_stat_meteocompare, res.getString(R.string.persistent_weather_open), open(key))
             .setStyle(NotificationCompat.DecoratedCustomViewStyle())
             .setCustomBigContentView(expanded)
-        if (snapshot.current != null) builder.setLargeIcon(WidgetWeatherIconRenderer.render(snapshot.current.condition, 96, snapshot.isNight, snapshot.current))
+        // Keep the weather icon inside the custom header: the system large icon reserves a side column.
         if (settings.temperatureIcon) snapshot.temperature?.takeIf { it.isFinite() }?.let {
             builder.setSmallIcon(IconCompat.createWithBitmap(temperatureBitmap(units.temperature(it).roundToInt())))
         }

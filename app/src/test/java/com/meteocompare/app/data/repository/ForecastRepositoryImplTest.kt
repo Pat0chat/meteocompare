@@ -1099,6 +1099,45 @@ class ForecastRepositoryImplTest {
         }
 
     @Test
+    fun `manual mode reuses a usable short or partial cache without network`() = runTest {
+        coEvery { cacheDao.getForCity(paris.id) } returns listOf(
+            ForecastCacheEntity(
+                cityId = paris.id,
+                modelKey = WeatherModel.GFS.apiKey,
+                fetchedAtEpochMs = System.currentTimeMillis() - 7 * 24 * 60 * 60 * 1000L,
+                responseJson = json.encodeToString(ForecastResponseDto.serializer(), sampleDto)
+            )
+        )
+        for (models in listOf(listOf(WeatherModel.GFS), listOf(WeatherModel.GFS, WeatherModel.ICON_EU))) {
+            val emissions = repository.getCityForecastStream(
+                city = paris, models = models, forecastDays = 10, maxCacheAgeMs = Long.MAX_VALUE
+            ).toList()
+            assertEquals(1, emissions.size)
+            assertEquals(setOf(WeatherModel.GFS), (emissions.single() as ApiResult.Success).data.seriesByModel.keys)
+        }
+        coVerify(exactly = 0) {
+            api.getForecastBatched(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+        }
+        coVerify(exactly = 0) { evolutionRecorder.record(any()) }
+    }
+
+    @Test
+    fun `manual mode allows initial download with no usable cache`() = runTest {
+        coEvery { cacheDao.getForCity(paris.id) } returns emptyList()
+        coEvery {
+            api.getForecastBatched(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+        } returns batchedResponseWith(modelsWithData = listOf(WeatherModel.GFS))
+        val emissions = repository.getCityForecastStream(
+            city = paris, models = listOf(WeatherModel.GFS), maxCacheAgeMs = Long.MAX_VALUE
+        ).toList()
+        assertEquals(1, emissions.size)
+        assertTrue(emissions.single() is ApiResult.Success)
+        coVerify(exactly = 1) {
+            api.getForecastBatched(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+        }
+    }
+
+    @Test
     fun `stream avec cache recent mais incomplet - refetch les modeles manquants`() = runTest {
         val recent = System.currentTimeMillis() - 5_000L
         coEvery { cacheDao.getForCity(paris.id) } returns listOf(

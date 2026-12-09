@@ -52,7 +52,9 @@ internal fun rememberPersistentWeatherActions(): PersistentWeatherActions {
             val result = runSuspendCatching { withContext(Dispatchers.IO) {
                 if (requiresPermission && !PersistentWeatherNotifier(app).canPost()) false else {
                     store.update(transform)
-                    PersistentWeatherScheduler.reconcile(app, kick = true)
+                    // The application observer requests the immediate render when settings change.
+                    // Do not enqueue another worker here (it could cancel/repeat the same load).
+                    PersistentWeatherScheduler.reconcile(app)
                     true
                 }
             } }

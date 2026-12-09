@@ -35,6 +35,8 @@ interface ForecastRepository {
      *        Tout chargement automatique (initialisation, reprise, worker) doit
      *        fournir explicitement `RefreshInterval.maxCacheAgeMs` : omettre cet
      *        argument revient à demander un téléchargement à chaque collecte.
+     *        `Long.MAX_VALUE` (mode manuel) accepte tout cache exploitable, même
+     *        partiel ou d'horizon court. Un cache vide autorise un chargement initial.
      *        Ignoré si `forceRefresh=true`.
      */
     fun getCityForecastStream(
