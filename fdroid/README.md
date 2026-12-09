@@ -37,6 +37,8 @@ If 1.7.0 must be submitted immediately, use the included initial YAML as-is.
    - `fastlane/metadata/android/es-ES/changelogs/<versionCode>.txt`
    - `fastlane/metadata/android/de-DE/changelogs/<versionCode>.txt`
    - `fastlane/metadata/android/it-IT/changelogs/<versionCode>.txt`
+   - `fastlane/metadata/android/ru-RU/changelogs/<versionCode>.txt`
+   - `fastlane/metadata/android/tr-TR/changelogs/<versionCode>.txt`
 3. Run:
 
    ```bash

@@ -1,0 +1,1 @@
+Previsioni e scenari più coerenti: distinzione tra tracce e pioggia, eventi secondari e condizioni diurne/notturne. Finestre visive spiegano la scelta del cielo e delle precipitazioni. Migliori stime del sole e della convergenza, grafico della nuvolosità, schermata iniziale più semplice e tema dei widget corretto. Esportazione JSON per località e test con 23 previsioni reali.

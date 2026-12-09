@@ -24,7 +24,7 @@ play-store/
 
 Les fiches FR et EN sont les fiches de référence. Les fiches ES, DE et IT sont fournies pour la publication locale et commencent par une mention explicite indiquant qu'elles ont été **traduites automatiquement**. Les mêmes textes sont synchronisés dans `fastlane/metadata/android/{fr-FR,en-US,es-ES,de-DE,it-IT}`.
 
-Les notes de version sont stockées dans chaque langue sous `fastlane/metadata/android/<locale>/changelogs/<versionCode>.txt` (v1.21.0 : `53.txt`).
+Les notes de version sont stockées dans chaque langue sous `fastlane/metadata/android/<locale>/changelogs/<versionCode>.txt` (v1.26.0 : `61.txt` dans les sept langues, dont `ru-RU` et `tr-TR`, maintenues directement dans Fastlane).
 
 ## Screenshots — publication et sources
 
