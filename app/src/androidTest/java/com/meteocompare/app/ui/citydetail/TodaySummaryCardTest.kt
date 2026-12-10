@@ -1088,8 +1088,23 @@ class TodaySummaryCardTest {
             .assertExists()
         composeRule.onNodeWithText(context.getString(R.string.metric_calc_chart_title), useUnmergedTree = true)
             .assertExists()
-        composeRule.onNodeWithText("45 %", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithTag("summary_rain_consensus_probability", useUnmergedTree = true)
+            .assertTextEquals("45%")
         composeRule.onNodeWithText("5 / 8", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun rain_details_preserve_probability_below_the_rounded_fifty_percent_threshold() {
+        render(DayConfidence(date = TestFixtures.today, tempMax = null, tempMin = null,
+            precipitation = PrecipitationConfidence.Divided(70, 8, 5, 3, 0.3, 0.5, 0.3,
+                meta = PrecipitationConsensusMeta(probabilityPercent = 50, probabilityRaw = 0.49625,
+                    conditionalAmountMm = 0.3, centralAmountMm = 0.0, convergencePercent = 70)),
+            windMax = null))
+        composeRule.onNodeWithTag("today_summary_precip_rail", useUnmergedTree = true).performClick()
+        composeRule.onNodeWithTag("summary_rain_consensus_probability", useUnmergedTree = true)
+            .assertTextEquals("<50%")
+        composeRule.onNodeWithText(context.getString(R.string.metric_calc_rain_dry_with_rain), useUnmergedTree = true)
+            .assertExists()
     }
 
     @Test

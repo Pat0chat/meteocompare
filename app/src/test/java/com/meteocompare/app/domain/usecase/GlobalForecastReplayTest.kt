@@ -62,6 +62,93 @@ class GlobalForecastReplayTest {
 
     private fun verifyNumericOutputs() = RealForecastReplay.verifyNumericOutputs(fixture, forecast(), now)
 
+    @Test fun scenarioPartitionsAndWindowsRemainConsistentAcrossAllRealExports() {
+        val original = listOf(
+            Spec("paris_2026_12_08", "Paris", "France", 48.85341, 2.3488, "Europe/Paris", "2026-12-08T07:23:45.496707Z", "2026-12-08T07:21:40.495Z"),
+            Spec("paris_2026_12_08_v2", "Paris", "France", 48.85341, 2.3488, "Europe/Paris", "2026-12-08T08:12:24.133770Z", "2026-12-08T08:12:20.637Z"),
+            Spec("marseille_2026_12_08", "Marseille", "France", 43.29695, 5.38107, "Europe/Paris", "2026-12-08T08:13:01.220389Z", "2026-12-08T08:12:59.835Z"))
+        val counts = mutableMapOf<WeatherScenarioKind, Int>()
+        var windows = 0
+        var membersChecked = 0
+        for (s in original + specs + v4Specs + v5Specs + v6Specs + v7Specs) {
+            spec = s
+            val f = forecast()
+            for (shift in 0 until 240 step 12) {
+                val start = now.plusSeconds(shift * 3600L)
+                val all = WeatherScenarioBuilder.next12h(f, start, maxScenarios = Int.MAX_VALUE)
+                if (all.isEmpty()) continue
+                windows++
+                val displayed = WeatherScenarioBuilder.next12h(f, start)
+                val members = all.flatMap { it.members }
+                assertEquals("$fixture $shift", members.size, members.map { it.model }.distinct().size)
+                assertEquals(100, all.sumOf { checkNotNull(it.voteSharePercent) })
+                assertEquals(all.take(3).map { it.members }, displayed.map { it.members })
+                assertTrue(displayed.all { it.hiddenModelCount == all.drop(3).sumOf { group -> group.modelCount } })
+                assertTrue(displayed.all { it.hiddenVariantCount == (all.size - 3).coerceAtLeast(0) })
+                val weights = ForecastConsensus.familyBalancedWeights(members.map { it.model })
+                val total = weights.values.sum()
+                for (group in all) {
+                    val id = "$fixture $shift ${group.kind}/${group.timing}"
+                    counts[group.kind] = (counts[group.kind] ?: 0) + 1
+                    assertEquals(group.members.size, group.modelCount)
+                    assertEquals(members.size, group.totalModelCount)
+                    assertEquals(members.map { ForecastConsensus.groupFor(it.model) }.distinct().size, group.totalFamilyCount)
+                    assertEquals(group.members.map { ForecastConsensus.groupFor(it.model) }.distinct().size, group.familyCount)
+                    val exactShare = group.members.sumOf { weights.getValue(it.model) } * 100.0 / total
+                    assertTrue(id, kotlin.math.abs(checkNotNull(group.voteSharePercent) - exactShare) < 1.000001)
+                    assertEquals(HourlySampling.anchor(f, start), group.startInstant)
+                    fun expand(w: List<ScenarioWindow>) = w.flatMap { it.startOffset until it.endOffset }.toSet()
+                    assertEquals(id, group.members.flatMap { it.hours }.filter { it.wet == true }.map { it.offset }.toSet(), expand(group.wetWindows))
+                    assertEquals(id, group.members.flatMap { it.hours }.filter { it.event }.map { it.offset }.toSet(), expand(group.eventWindows))
+                    assertEquals(id, group.members.flatMap { it.hours }.filter { it.condition == WeatherCondition.FOG }.map { it.offset }.toSet(), expand(group.fogWindows))
+                    if (group.kind in setOf(WeatherScenarioKind.RAIN, WeatherScenarioKind.SHOWERS, WeatherScenarioKind.SNOW,
+                        WeatherScenarioKind.FREEZING_RAIN, WeatherScenarioKind.THUNDERSTORM, WeatherScenarioKind.PRECIPITATION_UNCERTAIN)) {
+                        assertTrue(id, group.eventWindows.isNotEmpty())
+                        assertTrue(id, group.timing != WeatherScenarioTiming.NONE)
+                    } else {
+                        assertTrue(id, group.eventWindows.isEmpty())
+                        assertEquals(id, WeatherScenarioTiming.NONE, group.timing)
+                    }
+                    val totals = mutableListOf<Double>()
+                    for (member in group.members) {
+                        membersChecked++
+                        val source = f.seriesByModel.getValue(member.model).hourly
+                        assertEquals((0 until 12).toList(), member.hours.map { it.offset })
+                        val expected = member.hours.map { hour ->
+                            val h = checkNotNull(group.startInstant).plusSeconds(hour.offset * 3600L)
+                            val index = source.timestamps.indexOf(h)
+                            val end = source.timestamps.indexOf(h.plusSeconds(3600))
+                            val amount = if (index >= 0 && end >= 0) ForecastPhysicalLimits.precipitation(source.precipitation.getOrNull(end)) else null
+                            assertEquals(id, amount, hour.precipitationMm)
+                            amount
+                        }
+                        if (expected.all { it != null }) totals += expected.filterNotNull().sum()
+                    }
+                    assertEquals(id, totals.minOrNull(), group.precipitationMinMm)
+                    assertEquals(id, totals.maxOrNull(), group.precipitationMaxMm)
+                }
+            }
+        }
+        assertEquals(560, windows)
+        println("SCENARIO_REPLAY windows=$windows members=$membersChecked groups=${counts.values.sum()} kinds=$counts")
+    }
+
+    @Test fun v7ParisRetainsDistinctRainScenariosAndMiamiRetainsMinorityRain() {
+        spec = v7Specs.first { it.name == "Paris" }
+        val paris = WeatherScenarioBuilder.next12h(forecast(), now)
+        assertEquals(listOf(WeatherScenarioTiming.THROUGHOUT, WeatherScenarioTiming.MIDDLE, WeatherScenarioTiming.EARLY),
+            paris.map { it.timing })
+        assertTrue(paris.all { it.kind == WeatherScenarioKind.RAIN })
+        assertEquals(listOf(72, 21, 7), paris.map { it.voteSharePercent })
+        assertEquals(listOf(ScenarioWindow(1, 4), ScenarioWindow(5, 7)), paris.last().eventWindows)
+        spec = v7Specs.first { it.name == "Miami" }
+        val miami = WeatherScenarioBuilder.next12h(forecast(), now)
+        assertEquals(listOf(WeatherScenarioKind.CLEAR, WeatherScenarioKind.RAIN), miami.map { it.kind })
+        assertEquals(listOf(88, 12), miami.map { it.voteSharePercent })
+        assertTrue(miami.first().eventWindows.isEmpty())
+        assertEquals(listOf(ScenarioWindow(2, 4)), miami.last().eventWindows)
+    }
+
     @Test fun allFiveExportsPreserveNonTargetNumericOutputs() {
         val count = specs.sumOf { spec = it; verifyNumericOutputs() }
         assertEquals(85_000, count)

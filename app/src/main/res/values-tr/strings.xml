@@ -1380,7 +1380,7 @@
     <string name="public_partial_explanation">Bu dönem için bazı veriler eksik.</string>
     <string name="public_precip_probability">Yağış olasılığı</string>
     <string name="public_precip_amount">Beklenen miktar</string>
-    <string name="home_scenario_trace_windows">Birkaç damla olabilir: %1$s</string>
+    <string name="home_scenario_trace_windows">İz miktarda yağış olabilir: %1$s</string>
     <string name="public_scenario_clear_between_rain">Yağış aralarında açık gökyüzü</string>
     <string name="public_variable_rain">Değişken hava, yağmur</string>
     <string name="condition_secondary_possible">Ayrıca mümkün: %1$s</string>
@@ -1437,4 +1437,9 @@
     <string name="public_cloudy_snow_possible">Kapalı, kar olası</string>
     <string name="public_rain_possible">Yağmur olası</string>
     <string name="public_variable_rain_possible">Değişken bulutluluk, yağmur olası</string>
+    <string name="home_scenario_timing_early">%1$s · çoğunlukla başlangıçta</string>
+    <string name="home_scenario_timing_middle">%1$s · dönemin ortasında</string>
+    <string name="home_scenario_timing_late">%1$s · çoğunlukla daha sonra</string>
+    <string name="home_scenario_timing_throughout">%1$s · dönem boyunca</string>
+    <string name="home_scenario_fog_windows">Sis olabilir: %1$s</string>
 </resources>

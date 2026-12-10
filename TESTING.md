@@ -247,6 +247,14 @@ Tests automatiques ciblés :
 Recette manuelle recommandée : choisir une ville où plusieurs modèles oscillent entre codes WMO 1/2/3, comparer le pourcentage de nébulosité et l'icône affichée sur Home, Détails et widgets. Entre 45 et 84 % de nébulosité centrale, un ciel sec doit rester « Partiellement nuageux » ; pluie/neige/brouillard/orage doivent continuer à primer lorsqu'ils gagnent le vote catégoriel familial.
 
 
+### Scénarios de la Home — audit final v1.26.0
+
+`WeatherScenarioBuilderTest` couvre les familles pluie/bruine, averses, neige, pluie verglaçante et orage sur quatre répartitions temporelles, les épisodes séparés par des traces, les quantités manquantes, les précipitations possibles, le brouillard dominant/secondaire, les ciels voilés et les conditions indéterminées. Le cumul reste celui des 12 intervalles `[H,H+1h)` ; le premier cumul passé est exclu. Les phénomènes neigeux, verglaçants et orageux conservent leur propre répartition horaire, même en présence d'autres précipitations. Les fenêtres publiques `eventWindows` distinguent les événements significatifs ou explicitement possibles des traces ; `wetWindows` conserve les votes techniques. Les unions de créneaux par groupe indiquent des périodes possibles et non une garantie de pluie continue. `fogWindows` indique les créneaux de brouillard classifié ; le brouillard devient le scénario principal seulement s'il occupe plus de six heures sur les douze. Les seules températures disponibles ne suffisent pas à déclarer le temps sec.
+
+`GlobalForecastReplayTest.scenarioPartitionsAndWindowsRemainConsistentAcrossAllRealExports` contrôle les 28 exports à vingt ancres espacées de 12 h (560 fenêtres), les groupes complets et le top 3, les poids familiaux, les parts entières, les quantités H+1 et les fenêtres par membre, sans modifier les références originales. La matrice synthétique complète les phénomènes absents ou rares dans les exports. Ce rejeu vérifie la cohérence interne, non la précision par rapport à des observations.
+
+`HomeScenarioDetailTest` vérifie les titres distincts de toutes les familles humides selon les quatre répartitions temporelles. `TodaySummaryCardTest` cible la valeur de probabilité du dialogue via `summary_rain_consensus_probability`, avec `45%` et `<50%`, et maintient l'explication du consensus sec malgré des modèles humides. Les tests instrumentés doivent être exécutés sur Android.
+
 ## R11 — consensus hiérarchique généralisé des conditions météo
 
 R11 remplace le regroupement ponctuel `DRY_SKY` de R10 par un arbre sémantique complet. Le test doit vérifier la décision à chaque niveau, pas seulement le ciel sec.

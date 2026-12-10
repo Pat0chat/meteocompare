@@ -3784,7 +3784,8 @@ private fun RainConsensusExplanation(
             title = stringResource(R.string.metric_calc_rain_probability),
             value = com.meteocompare.app.domain.util.displayPrecipitationLabel(rain.probabilityPercent, rain.probabilityRaw) ?: "—",
             accent = accent,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f),
+            valueTag = "summary_rain_consensus_probability"
         )
         SummaryDialogMiniStat(
             title = stringResource(R.string.metric_calc_rain_wet_models),
@@ -3854,7 +3855,8 @@ private fun SummaryDialogMiniStat(
     title: String,
     value: String,
     accent: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    valueTag: String? = null
 ) {
     Surface(
         modifier = modifier,
@@ -3873,6 +3875,7 @@ private fun SummaryDialogMiniStat(
             )
             Text(
                 text = value,
+                modifier = if (valueTag != null) Modifier.testTag(valueTag) else Modifier,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface

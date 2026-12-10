@@ -70,8 +70,10 @@ internal fun HomeScenarioHorizon(scenario: WeatherScenario, timezone: ZoneId) {
 @Composable
 internal fun HomeScenarioTimingSummary(scenario: WeatherScenario, timezone: ZoneId, compact: Boolean = true) {
     val clock = scenarioClock(scenario, timezone) ?: return
-    val tracesOnly = scenario.traceWindows.isNotEmpty() && scenario.kind in setOf(WeatherScenarioKind.CLEAR, WeatherScenarioKind.VARIABLE_SKY, WeatherScenarioKind.VEILED, WeatherScenarioKind.OVERCAST, WeatherScenarioKind.DRY_UNSPECIFIED)
-    val windows = if (tracesOnly) scenario.traceWindows else scenario.wetWindows
+    val events = scenario.eventWindows
+    val traces = scenario.traceWindows
+    val tracesOnly = events.isEmpty() && traces.isNotEmpty()
+    val windows = if (tracesOnly) traces else events
     val style = MaterialTheme.typography.labelSmall
     val color = MaterialTheme.colorScheme.onSurfaceVariant
     if (scenario.kind in setOf(WeatherScenarioKind.RAIN, WeatherScenarioKind.SHOWERS) && scenario.dominantSkyKind == WeatherScenarioKind.CLEAR &&
@@ -83,6 +85,13 @@ internal fun HomeScenarioTimingSummary(scenario: WeatherScenario, timezone: Zone
         val label = if (compact && windows.size > 2) "$visible · +${windows.size - 2}" else visible
         Text(stringResource(if (tracesOnly) R.string.home_scenario_trace_windows else R.string.home_scenario_wet_windows, label),
             modifier = Modifier.testTag("home_scenario_windows"), style = style, color = color)
+    }
+    val fog = scenario.fogWindows
+    if (fog.isNotEmpty()) {
+        val visible = (if (compact) fog.take(2) else fog).joinToString(" · ", transform = clock::window)
+        val label = if (compact && fog.size > 2) "$visible · +${fog.size - 2}" else visible
+        Text(stringResource(R.string.home_scenario_fog_windows, label),
+            modifier = Modifier.testTag("home_scenario_fog_windows"), style = style, color = color)
     }
     scenario.gustChange?.let { change ->
         val time = if (change.earliestOffset == change.latestOffset) clock.at(change.earliestOffset)

@@ -1372,7 +1372,7 @@ dato</string>
     <string name="public_partial_explanation">Mancano alcuni dati per questo periodo.</string>
     <string name="public_precip_probability">Probabilità di precipitazioni</string>
     <string name="public_precip_amount">Quantità prevista</string>
-    <string name="home_scenario_trace_windows">Possibili poche gocce: %1$s</string>
+    <string name="home_scenario_trace_windows">Possibili tracce di precipitazioni: %1$s</string>
     <string name="public_scenario_clear_between_rain">Schiarite tra le piogge</string>
     <string name="public_variable_rain">Tempo variabile con pioggia</string>
     <string name="condition_secondary_possible">Possibile anche: %1$s</string>
@@ -1429,4 +1429,9 @@ dato</string>
     <string name="public_cloudy_snow_possible">Coperto, possibile neve</string>
     <string name="public_rain_possible">Possibile pioggia</string>
     <string name="public_variable_rain_possible">Cielo variabile, possibile pioggia</string>
+    <string name="home_scenario_timing_early">%1$s · soprattutto all’inizio</string>
+    <string name="home_scenario_timing_middle">%1$s · verso metà periodo</string>
+    <string name="home_scenario_timing_late">%1$s · soprattutto più tardi</string>
+    <string name="home_scenario_timing_throughout">%1$s · nel corso del periodo</string>
+    <string name="home_scenario_fog_windows">Possibile nebbia: %1$s</string>
 </resources>

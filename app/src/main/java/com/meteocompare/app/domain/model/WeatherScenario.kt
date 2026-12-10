@@ -41,6 +41,18 @@ data class WeatherScenario(
     val wetWindows: List<ScenarioWindow>
         get() = scenarioWindows(members.flatMap { it.wetOffsets() })
 
+    /** Primary precipitation episodes plus explicit uncertain measurable/native signals.
+     * Unlike wetWindows, this excludes ordinary liquid traces and includes possible events.
+     * All windows are unions of member slots, not a promise of continuous precipitation. */
+    val eventWindows: List<ScenarioWindow>
+        get() = scenarioWindows(members.flatMap { member -> member.hours.distinctBy { it.offset }
+            .filter { it.event }.map { it.offset } })
+
+    /** Native fog, including secondary episodes in otherwise dry or rainy scenarios. */
+    val fogWindows: List<ScenarioWindow>
+        get() = scenarioWindows(members.flatMap { member -> member.hours.distinctBy { it.offset }
+            .filter { it.condition == WeatherCondition.FOG }.map { it.offset } })
+
     /** Trace-only windows are secondary, not a claim of measurable rainfall. */
     val traceWindows: List<ScenarioWindow>
         get() = scenarioWindows(members.flatMap { member -> member.hours.filter {
@@ -72,8 +84,17 @@ data class ScenarioHour(
     val cloudPercent: Int? = null,
     val gustKmh: Double? = null,
     /** null means unknown, not dry. */
-    val wet: Boolean? = null
-)
+    val wet: Boolean? = null,
+    /** Same-model classified condition at this slot, not the group title. */
+    val condition: WeatherCondition? = null,
+    /** Explicitly possible event, distinct from missing data or a confirmed wet vote. */
+    val possibleEvent: Boolean = false
+) {
+    internal val event: Boolean
+        get() = possibleEvent || (wet == true && (precipitationMm == null ||
+            ForecastPhysicalLimits.precipitation(precipitationMm)?.let { it > PrecipitationThresholds.HOURLY_OCCURRENCE_MM } == true ||
+            condition.isScenarioHazard()))
+}
 
 data class ScenarioGustChange(val increasing: Boolean, val earliestOffset: Int, val latestOffset: Int)
 
@@ -114,6 +135,12 @@ private fun scenarioWindows(offsets: List<Int>): List<ScenarioWindow> = buildLis
     }
 }
 
+internal fun WeatherCondition?.isScenarioHazard(): Boolean = when (this) {
+    WeatherCondition.SNOW, WeatherCondition.SNOW_SHOWERS, WeatherCondition.FREEZING_RAIN,
+    WeatherCondition.THUNDERSTORM -> true
+    else -> false
+}
+
 enum class WeatherScenarioKind {
     CLEAR,
     VARIABLE_SKY,
@@ -126,7 +153,9 @@ enum class WeatherScenarioKind {
     FREEZING_RAIN,
     THUNDERSTORM,
     PRECIPITATION_UNCERTAIN,
-    OTHER
+    OTHER,
+    FOG,
+    UNDETERMINED
 }
 
 enum class WeatherScenarioTiming {

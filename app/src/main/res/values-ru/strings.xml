@@ -1272,7 +1272,7 @@
     <string name="public_partial_explanation">Некоторые данные за этот период отсутствуют.</string>
     <string name="public_precip_probability">Вероятность осадков</string>
     <string name="public_precip_amount">Ожидаемое количество</string>
-    <string name="home_scenario_trace_windows">Возможны отдельные капли: %1$s</string>
+    <string name="home_scenario_trace_windows">Возможны следы осадков: %1$s</string>
     <string name="public_scenario_clear_between_rain">Прояснения между осадками</string>
     <string name="public_variable_rain">Переменчивая погода с дождём</string>
     <string name="condition_secondary_possible">Также возможно: %1$s</string>
@@ -1329,4 +1329,9 @@
     <string name="public_cloudy_snow_possible">Пасмурно, возможен снег</string>
     <string name="public_rain_possible">Возможен дождь</string>
     <string name="public_variable_rain_possible">Переменная облачность, возможен дождь</string>
+    <string name="home_scenario_timing_early">%1$s · преимущественно в начале</string>
+    <string name="home_scenario_timing_middle">%1$s · примерно в середине</string>
+    <string name="home_scenario_timing_late">%1$s · преимущественно позднее</string>
+    <string name="home_scenario_timing_throughout">%1$s · в течение периода</string>
+    <string name="home_scenario_fog_windows">Возможен туман: %1$s</string>
 </resources>
