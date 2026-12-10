@@ -1886,7 +1886,7 @@ private fun windMetricPresentation(
     return MetricPresentation(
         value = windValue(score, units = units, locale = locale),
         unit = units.windUnit,
-        supporting = gust?.let {
+        supporting = gust?.takeIf { com.meteocompare.app.domain.util.displayWindGust(score.maxValue, it.maxValue) != null }?.let {
             stringResource(
                 R.string.metric_gust_supporting,
                 units.value(it.maxValue, WeatherUnit.WIND_SPEED, locale = locale)

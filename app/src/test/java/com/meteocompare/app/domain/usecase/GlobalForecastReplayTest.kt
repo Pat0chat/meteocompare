@@ -4,6 +4,8 @@ import com.meteocompare.app.domain.model.*
 import com.meteocompare.app.domain.util.*
 import com.meteocompare.app.ui.citydetail.DisplayMode
 import com.meteocompare.app.ui.citydetail.buildSimplifiedTimeline
+import com.meteocompare.app.ui.citydetail.displayWindGustKmh
+import com.meteocompare.app.ui.citydetail.displayPrecipitationLabel
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -41,6 +43,13 @@ class GlobalForecastReplayTest {
         Spec("miami_2026_12_08_v6", "Miami", "United States", 25.77427, -80.19366, "America/New_York", "2026-12-08T15:51:55.271905Z", "2026-12-08T15:06:35.907Z"),
         Spec("montreal_2026_12_08_v6", "Montreal", "Canada", 45.50884, -73.58781, "America/Toronto", "2026-12-08T15:51:55.601087Z", "2026-12-08T15:06:35.907Z"),
         Spec("paris_2026_12_08_v6", "Paris", "France", 48.85341, 2.3488, "Europe/Paris", "2026-12-08T15:51:55.557985Z", "2026-12-08T15:06:36.736Z")
+    )
+    private val v7Specs = listOf(
+        Spec("kuala_lumpur_2026_12_10_v7", "Kuala Lumpur", "Malaysia", 3.1412, 101.68653, "Asia/Kuala_Lumpur", "2026-12-10T09:34:39.067462Z", "2026-12-10T09:34:38.572Z"),
+        Spec("marseille_2026_12_10_v7", "Marseille", "France", 43.29695, 5.38107, "Europe/Paris", "2026-12-10T09:34:38.829010Z", "2026-12-10T09:34:37.910Z"),
+        Spec("miami_2026_12_10_v7", "Miami", "United States", 25.77427, -80.19366, "America/New_York", "2026-12-10T09:34:38.642626Z", "2026-12-10T09:34:37.909Z"),
+        Spec("montreal_2026_12_10_v7", "Montreal", "Canada", 45.50884, -73.58781, "America/Toronto", "2026-12-10T09:34:39.063634Z", "2026-12-10T09:34:38.708Z"),
+        Spec("paris_2026_12_10_v7", "Paris", "France", 48.85341, 2.3488, "Europe/Paris", "2026-12-10T09:34:38.284697Z", "2026-12-10T09:34:37.905Z")
     )
     private var spec = specs.first()
     private val fixture get() = spec.fixture
@@ -96,6 +105,121 @@ class GlobalForecastReplayTest {
         assertEquals(15_000, conditionCount)
         println("METEOCOMPARE_CONSOLIDATION_V1 corpus=real_v4_v6 cases=$numericCount")
         println("METEOCOMPARE_CONSOLIDATION_V1 corpus=real_v4_v6_conditions cases=$conditionCount")
+    }
+
+    @Test fun v7ExportsPreserveNumericAndTechnicalDecisions() {
+        var numericCount = 0
+        var conditionCount = 0
+        for (s in v7Specs) {
+            spec = s
+            val f = forecast()
+            numericCount += verifyNumericOutputs()
+            val reference = rows("conditions")
+            for (engine in ForecastEngine.entries) for (mode in DisplayMode.entries) {
+                val expected = reference.filter { it["engine"] == engine.name && it["mode"] == (if (mode == DisplayMode.HOURLY) "hourlyTimeline" else "dailyTimeline") }
+                val actual = buildSimplifiedTimeline(f, mode, now, ForecastEngineContext(engine), hourlyHorizonHours = 240, dailyHorizonDays = 10)
+                assertEquals(expected.size, actual.size)
+                for ((row, point) in expected.zip(actual)) {
+                    val d = checkNotNull(point.conditionDiagnostic)
+                    val tag = "${s.name} $engine ${row["key"]}"
+                    assertEquals(tag, row["key"], point.instant?.toString() ?: point.date.toString())
+                    assertEquals(tag, row["condition"], d.condition?.name ?: "NA")
+                    assertEquals(tag, row["status"], d.status.name)
+                    assertEquals(tag, row["precipitationEvidence"], d.precipitationEvidence.name)
+                    assertEquals(tag, row["skySelectionReason"], d.skySelectionReason?.name ?: "NA")
+                    assertEquals(tag, row["episodeCount"]?.toInt(), d.significantEpisodes.size)
+                    val sun = row["sun"]?.toDoubleOrNull()
+                    if (sun == null) assertNull(tag, point.estimatedSunHours)
+                    else assertEquals(tag, sun, checkNotNull(point.estimatedSunHours), 1e-9)
+                    val shares = row.getValue("skyShares").split(';').filter { it.isNotEmpty() }
+                        .associate { it.substringBefore('=') to it.substringAfter('=').toDouble() }
+                    assertEquals(tag, shares.keys, d.skyVoteShares.keys.map { it.name }.toSet())
+                    d.skyVoteShares.forEach { (key, value) -> assertEquals(tag, shares.getValue(key.name), value, 1e-9) }
+                    conditionCount++
+                }
+            }
+        }
+        assertEquals(85_000, numericCount)
+        assertEquals(5_000, conditionCount)
+        println("METEOCOMPARE_CONSOLIDATION_V1 corpus=real_v7 cases=$numericCount")
+        println("METEOCOMPARE_CONSOLIDATION_V1 corpus=real_v7_conditions cases=$conditionCount")
+    }
+
+    @Test fun v7PublicConditionsResolveAuditedCasesWithoutHidingHazards() {
+        var zeroQualified = 0
+        var drizzleReviewed = 0
+        var drizzleGeneralized = 0
+        var unresolvedResolved = 0
+        var gustHidden = 0
+        var thresholdClarified = 0
+        for (s in v7Specs) {
+            spec = s
+            val f = forecast()
+            val source = rows("conditions").associateBy { it.getValue("engine") to it.getValue("key") }
+            for (engine in ForecastEngine.entries) {
+                val context = ForecastEngineContext(engine)
+                val hourly = buildSimplifiedTimeline(f, DisplayMode.HOURLY, now, context, hourlyHorizonHours = 240)
+                val daily = buildSimplifiedTimeline(f, DisplayMode.DAILY, now, context, dailyHorizonDays = 10)
+                val home = ForecastAggregates.next24h(f, now, true, context)
+                for (i in 0 until 24) assertEquals(publicForecastCondition(home.conditions[i], home.conditionDiagnostics[i]), publicForecastCondition(hourly[i].condition, hourly[i].conditionDiagnostic))
+                for (point in hourly + daily) {
+                    val d = checkNotNull(point.conditionDiagnostic)
+                    val public = publicForecastCondition(point.condition, d)
+                    assertNotNull("${s.name} $engine ${point.instant ?: point.date}", public.condition)
+                    if (d.condition?.isGenericPrecipitation == true && d.centralPrecipitationMm == 0.0 && d.coverage >= 0.75 && d.status != ConditionStatus.INCOMPLETE && d.status != ConditionStatus.UNAVAILABLE)
+                        assertTrue(public.qualifier != PublicForecastQualifier.NORMAL)
+                    if (engine == ForecastEngine.MULTI_CONSENSUS) {
+                        val old = source.getValue(engine.name to (point.instant?.toString() ?: point.date.toString()))
+                        val oldCondition = old["publicCondition"]?.takeUnless { it == "NA" }?.let(WeatherCondition::valueOf)
+                        if (oldCondition == null) unresolvedResolved++
+                        if (point.instant != null && oldCondition != null && !oldCondition.isSky && oldCondition != WeatherCondition.FOG &&
+                            old["publicQualifier"] == "NORMAL" && point.precipitationMm == 0.0) {
+                            zeroQualified++
+                            assertTrue(public.qualifier != PublicForecastQualifier.NORMAL)
+                        }
+                        if (point.instant != null && oldCondition == WeatherCondition.DRIZZLE && (point.precipitationMm ?: 0.0) > 0.5) {
+                            drizzleReviewed++
+                            if (public.condition != WeatherCondition.DRIZZLE) drizzleGeneralized++
+                            if (d.alternatives.any { it == WeatherCondition.RAIN || it == WeatherCondition.RAIN_SHOWERS || it == WeatherCondition.LIQUID_PRECIPITATION_UNCERTAIN })
+                                assertEquals(WeatherCondition.LIQUID_PRECIPITATION_UNCERTAIN, public.condition)
+                        }
+                        if (point.windKmh != null && point.windGustKmh != null && point.windKmh > point.windGustKmh) {
+                            gustHidden++
+                            assertNull(point.displayWindGustKmh)
+                        }
+                        if (point.precipitationPercent == 50 && (point.precipitationProbabilityRaw ?: 1.0) < 0.5) {
+                            thresholdClarified++
+                            assertEquals("<50%", point.displayPrecipitationLabel)
+                        }
+                    }
+                }
+                if (s.name == "Paris") {
+                    val p = hourly.single { it.instant == Instant.parse("2026-12-13T05:00:00Z") }
+                    val public = publicForecastCondition(p.condition, p.conditionDiagnostic)
+                    assertEquals(WeatherCondition.OVERCAST, public.condition)
+                    assertEquals(PublicForecastQualifier.PRECIPITATION_POSSIBLE, public.qualifier)
+                    assertEquals(WeatherCondition.LIQUID_PRECIPITATION_UNCERTAIN, public.secondaryCondition)
+                }
+                if (s.name == "Montreal") {
+                    val p = hourly.single { it.instant == Instant.parse("2026-12-12T09:00:00Z") }
+                    val public = publicForecastCondition(p.condition, p.conditionDiagnostic)
+                    assertEquals(WeatherCondition.OVERCAST, public.condition)
+                    assertEquals(WeatherCondition.FROZEN_PRECIPITATION_UNCERTAIN, public.secondaryCondition)
+                    assertEquals(PublicForecastQualifier.PRECIPITATION_POSSIBLE, public.qualifier)
+                }
+            }
+            val all = WeatherScenarioBuilder.next12h(f, now, Int.MAX_VALUE)
+            assertEquals(100, all.sumOf { checkNotNull(it.voteSharePercent) })
+            assertEquals(all.take(3).map { it.voteSharePercent }, WeatherScenarioBuilder.next12h(f, now).map { it.voteSharePercent })
+            println("V7_SCENARIOS ${s.name} displayed=" + WeatherScenarioBuilder.next12h(f, now).map { it.kind to it.voteSharePercent } + " all=" + all.map { it.voteSharePercent })
+        }
+        assertEquals(10, zeroQualified)
+        assertEquals(4, unresolvedResolved)
+        assertEquals(49, drizzleReviewed)
+        assertEquals(2, gustHidden)
+        assertEquals(2, thresholdClarified)
+        assertTrue(drizzleGeneralized > 0)
+        println("V7_AUDIT zeroQualified=$zeroQualified unresolvedResolved=$unresolvedResolved drizzleReviewed=$drizzleReviewed drizzleGeneralized=$drizzleGeneralized gustHidden=$gustHidden thresholdClarified=$thresholdClarified")
     }
 
     @Test fun v6PublicDecisionsExplainSkyAndResolveResidualAmbiguities() {

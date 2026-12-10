@@ -1,5 +1,6 @@
 package com.meteocompare.app.ui.meteogram
 
+import com.meteocompare.app.ui.citydetail.displayWindGustKmh
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -337,7 +338,7 @@ internal fun buildMeteogramHours(
             cloudHighPercent = if (selectedModel == null) centralPercent(rows.map { it.cloudHighPercent }) else meteogramValidPercent(model?.cloudHighPercent),
             rainMm = meteogramValidNonNegative(if (selectedModel == null) point.precipitationMm else model?.precipitationMm),
             windKmh = meteogramValidNonNegative(if (selectedModel == null) point.windKmh else model?.windKmh),
-            gustKmh = meteogramValidNonNegative(if (selectedModel == null) point.windGustKmh else model?.windGustKmh),
+            gustKmh = meteogramValidNonNegative(if (selectedModel == null) point.displayWindGustKmh else model?.windGustKmh),
             windDirectionDeg = (if (selectedModel == null) point.windDirectionDeg else model?.windDirectionDeg)?.takeIf { it in 0..360 },
             humidityPercent = meteogramValidPercent(if (selectedModel == null) point.humidityPercent else model?.humidityPercent),
             pressureHpa = meteogramValidMeasurement(if (selectedModel == null) point.pressureHpa else model?.pressureHpa)

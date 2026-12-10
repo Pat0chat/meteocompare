@@ -44,22 +44,15 @@ object WeatherScenarioBuilder {
         val familyWeights = ForecastConsensus.familyBalancedWeights(modelSummaries.map { it.model })
         val totalVoteWeight = familyWeights.values.sum().takeIf { it > 0.0 } ?: 1.0
         val totalFamilyCount = modelSummaries.map { ForecastConsensus.groupFor(it.model) }.distinct().size
-        val grouped = modelSummaries
-            .groupBy { ScenarioKey(it.kind, it.timing) }
+        val groups = modelSummaries.groupBy { ScenarioKey(it.kind, it.timing) }
             .map { (key, models) ->
-                models.toScenario(
-                    key,
-                    totalModelCount,
-                    totalFamilyCount,
-                    familyWeights,
-                    totalVoteWeight,
-                    startInstant
-                )
-            }
-            .sortedWith(
-                compareByDescending<WeatherScenario> { it.voteSharePercent ?: 0 }
-                    .thenByDescending { it.kind.importance }
-            )
+                Triple(key, models, models.sumOf { familyWeights[it.model] ?: 0.0 } * 100.0 / totalVoteWeight)
+            }.sortedWith(compareByDescending<Triple<ScenarioKey, List<ModelScenario>, Double>> { it.third }
+                .thenByDescending { it.first.kind.importance })
+        val shares = roundedScenarioShares(groups.map { it.third })
+        val grouped = groups.mapIndexed { index, (key, models, _) ->
+            models.toScenario(key, totalModelCount, totalFamilyCount, shares[index], startInstant)
+        }
 
         if (grouped.size <= maxScenarios) return grouped
 
@@ -244,15 +237,14 @@ object WeatherScenarioBuilder {
         key: ScenarioKey,
         totalModelCount: Int,
         totalFamilyCount: Int,
-        weights: Map<WeatherModel, Double>,
-        totalVoteWeight: Double,
+        voteShare: Int,
         startInstant: Instant
     ): WeatherScenario = WeatherScenario(
         kind = key.kind,
         timing = key.timing,
         modelCount = size,
         totalModelCount = totalModelCount,
-        voteSharePercent = (sumOf { weights[it.model] ?: 0.0 } * 100.0 / totalVoteWeight).roundToInt(),
+        voteSharePercent = voteShare,
         familyCount = map { ForecastConsensus.groupFor(it.model) }.distinct().size,
         totalFamilyCount = totalFamilyCount,
         temperatureMinC = mapNotNull { it.temperatureMinC }.minOrNull(),
@@ -321,4 +313,14 @@ object WeatherScenarioBuilder {
         else ((this[middle - 1] + this[middle]) / 2.0).roundToInt()
     }
 
+}
+
+/** Largest remainder, on the full partition (including hidden groups). Stable ties
+ * follow the exact-weight order; never inflate the displayed subset to 100%. */
+internal fun roundedScenarioShares(shares: List<Double>): List<Int> {
+    if (shares.isEmpty()) return emptyList()
+    val floors = shares.map { kotlin.math.floor(it).toInt() }.toMutableList()
+    val remaining = (100 - floors.sum()).coerceIn(0, shares.size)
+    shares.indices.sortedByDescending { shares[it] - floors[it] }.take(remaining).forEach { floors[it]++ }
+    return floors
 }

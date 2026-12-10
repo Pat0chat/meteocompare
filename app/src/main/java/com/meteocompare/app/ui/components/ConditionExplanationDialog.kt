@@ -110,7 +110,7 @@ internal fun ConditionExplanationDialog(
             public.qualifier == PublicForecastQualifier.PRECIPITATION_POSSIBLE -> if (public.condition?.isSky == true) R.string.public_wet_disagreement_explanation else R.string.public_zero_amount_explanation
             public.qualifier == PublicForecastQualifier.VARIABLE_SKY -> R.string.public_variable_sky_explanation
             public.qualifier == PublicForecastQualifier.VARIABLE_WITH_PRECIPITATION -> R.string.public_variable_explanation
-            condition?.isGenericPrecipitation == true -> R.string.public_type_explanation
+            public.condition?.isGenericPrecipitation == true -> R.string.public_type_explanation
             status == ConditionStatus.AMBIGUOUS -> R.string.public_ambiguous_explanation
             hasWetZeroCentralAmount(decision) -> R.string.public_zero_amount_explanation
             ConditionReason.SKY_INTERPOLATION in decision?.reasons.orEmpty() -> R.string.public_sky_explanation
@@ -147,7 +147,8 @@ internal fun ConditionExplanationDialog(
             // on a narrow phone the tiles stack instead of truncating their labels.
             if (probability != null || amount != null) {
                 val probabilityTile = probability?.let {
-                    percent.format((it * 100).roundToInt() / 100.0)
+                    if (com.meteocompare.app.domain.util.isPrecipitationBelowRoundedThreshold((it * 100).roundToInt(), it)) "<${percent.format(0.5)}"
+                    else percent.format((it * 100).roundToInt() / 100.0)
                 }
                 val amountTile = amount?.let {
                     units.format(it, WeatherUnit.PRECIPITATION, digits = 2, locale = locale)
@@ -157,7 +158,7 @@ internal fun ConditionExplanationDialog(
             if (status != ConditionStatus.UNAVAILABLE && decision.origin != ConditionOrigin.NONE) {
                 ConditionCalculationPanel(decision, public, isNight)
             }
-            val alternatives = if (status == ConditionStatus.AMBIGUOUS || condition?.isGenericPrecipitation == true || public.qualifier == PublicForecastQualifier.PRECIPITATION_PROBABLE || public.qualifier == PublicForecastQualifier.PRECIPITATION_POSSIBLE)
+            val alternatives = if (status == ConditionStatus.AMBIGUOUS || condition?.isGenericPrecipitation == true || public.condition?.isGenericPrecipitation == true || public.qualifier == PublicForecastQualifier.PRECIPITATION_PROBABLE || public.qualifier == PublicForecastQualifier.PRECIPITATION_POSSIBLE)
                 visibleConditionAlternatives(decision)
                     .filter { weatherConditionLabelRes(it) != weatherConditionLabelRes(public.condition) }
                     .distinctBy(::weatherConditionLabelRes).take(2) else emptyList()
@@ -236,6 +237,7 @@ private fun ConditionCalculationPanel(decision: ConditionDecision, public: Publi
                     val detail = decision.agreementDetails
                     val showSky = public.condition?.isSky == true &&
                         (public.qualifier in setOf(PublicForecastQualifier.NORMAL, PublicForecastQualifier.VARIABLE_SKY) ||
+                            (public.qualifier == PublicForecastQualifier.PRECIPITATION_POSSIBLE && decision.timeWindow?.kind == ConditionWindowKind.PERIOD) ||
                             (public.qualifier == PublicForecastQualifier.TRACE_POSSIBLE && public.condition == decision.condition &&
                                 decision.skySelectionReason in setOf(SkySelectionReason.CLOUD_DEPARTURE, SkySelectionReason.CLOUD_INTERPOLATION))) &&
                         decision.skyVoteShares.isNotEmpty()

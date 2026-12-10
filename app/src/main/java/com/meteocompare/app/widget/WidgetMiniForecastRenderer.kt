@@ -314,7 +314,7 @@ internal object WidgetMiniForecastRenderer {
             shapePaint.color = precipTileColor
             canvas.drawRoundRect(rect, 1.25f, 1.25f, shapePaint)
             precipPaint.color = withAlpha(textColorArgb, 0xCF)
-            val precipText = probability?.let { "$it%" } ?: "—"
+            val precipText = com.meteocompare.app.domain.util.displayPrecipitationLabel(probability, diagnosis?.precipitationProbabilityRaw) ?: "—"
             val precipFontMetrics = precipPaint.fontMetrics
             val precipBaseline = (precipTop + precipBottom) / 2f -
                 (precipFontMetrics.ascent + precipFontMetrics.descent) / 2f

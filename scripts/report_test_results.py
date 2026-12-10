@@ -61,6 +61,8 @@ CONSOLIDATION_CONSUMERS = {
     'real_v3': ('GlobalForecastReplayTest', 'allFiveExportsPreserveNonTargetNumericOutputs', 85000),
     'real_v4_v6': ('GlobalForecastReplayTest', 'v4ToV6ExportsPreserveNumericAndTechnicalDecisions', 255000),
     'real_v4_v6_conditions': ('GlobalForecastReplayTest', 'v4ToV6ExportsPreserveNumericAndTechnicalDecisions', 15000),
+    'real_v7': ('GlobalForecastReplayTest', 'v7ExportsPreserveNumericAndTechnicalDecisions', 85000),
+    'real_v7_conditions': ('GlobalForecastReplayTest', 'v7ExportsPreserveNumericAndTechnicalDecisions', 5000),
     'era5_locations': ('Era5FrozenReferenceTest', 'frozen ERA5 archive agrees with independent decimal means for 25 locations', 25),
     'era5_days': ('Era5FrozenReferenceTest', 'frozen ERA5 archive agrees with independent decimal means for 25 locations', 91325),
 }
@@ -371,6 +373,7 @@ def main(argv=None):
               'real_paris': 'Paris export initial (valeurs)', 'real_marseille': 'Marseille v2 (valeurs)',
               'real_paris_v2': 'Paris v2 (valeurs)', 'real_v3': '5 exports v3 (valeurs)',
               'real_v4_v6': '15 exports v4 à v6 (valeurs)', 'real_v4_v6_conditions': '15 exports v4 à v6 (points techniques)',
+              'real_v7': '5 exports v7 (valeurs)', 'real_v7_conditions': '5 exports v7 (points techniques)',
               'era5_locations': 'ERA5 localités', 'era5_days': 'ERA5 journées d’entrée'}
     for key, label in labels.items():
         debug, release = consolidation['debug'][key], consolidation['release'][key]

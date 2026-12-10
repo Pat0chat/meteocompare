@@ -1426,4 +1426,7 @@ dato</string>
     <string name="persistent_weather_wind">Vento · %1$s</string>
     <string name="persistent_weather_precip_short">Precip.</string>
     <string name="persistent_weather_agreement_short">Accordo</string>
+    <string name="public_cloudy_snow_possible">Coperto, possibile neve</string>
+    <string name="public_rain_possible">Possibile pioggia</string>
+    <string name="public_variable_rain_possible">Cielo variabile, possibile pioggia</string>
 </resources>

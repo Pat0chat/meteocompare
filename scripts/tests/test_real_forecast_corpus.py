@@ -14,15 +14,15 @@ class RealForecastCorpusInventoryTest(unittest.TestCase):
         declared = set()
         for name in ("Paris", "Coastal", "Global"):
             text = (TESTS / f"{name}ForecastReplayTest.kt").read_text(encoding="utf-8")
-            declared.update(re.findall(r'"([a-z_]+_2026_12_08(?:_v[2-6])?)"', text))
-        self.assertEqual(len(declared), 23)
+            declared.update(re.findall(r'"([a-z_]+_2026_12_(?:08(?:_v[2-6])?|10_v7))"', text))
+        self.assertEqual(len(declared), 28)
         self.assertEqual(declared, {path.name for path in CORPUS.iterdir()})
         numeric_points = technical_points = 0
         for name in sorted(declared):
             with self.subTest(fixture=name):
                 folder = CORPUS / name
                 expected = {"README.md", "hourly.tsv", "daily.tsv", "numeric.tsv"}
-                if name.endswith(("_v4", "_v5", "_v6")):
+                if name.endswith(("_v4", "_v5", "_v6", "_v7")):
                     expected.add("conditions.tsv")
                 self.assertEqual(expected, {p.name for p in folder.iterdir()})
                 self.assertRegex((folder / "README.md").read_text(encoding="utf-8"), r"[a-f0-9]{64}")
@@ -39,5 +39,5 @@ class RealForecastCorpusInventoryTest(unittest.TestCase):
                         numeric_points += len(rows) * 17
                     elif filename == "conditions.tsv":
                         technical_points += len(rows)
-        self.assertEqual(numeric_points, 391000)
-        self.assertEqual(technical_points, 15000)
+        self.assertEqual(numeric_points, 476000)
+        self.assertEqual(technical_points, 20000)

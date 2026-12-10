@@ -1054,7 +1054,6 @@ private fun ChronoRainLane(
     Row(modifier = Modifier.fillMaxWidth().height(chronoRainRowHeight(mode, showDailyRanges, LocalDensity.current.fontScale))
         .background(accent.copy(alpha = 0.018f))) {
         points.forEach { point ->
-            val probability = point.precipitationPercent?.coerceIn(0, 100)
             ChronoCell {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -1064,7 +1063,7 @@ private fun ChronoRainLane(
                     // The fixed title column already contains the rain icon.
                     // Center the reading in both hourly and daily cells.
                     ChronoMetricReading(
-                        value = probability?.let { "$it%" } ?: "—", point = point,
+                        value = point.displayPrecipitationLabel ?: "—", point = point,
                         metric = TimelineRangeMetric.RAIN_PROBABILITY, units = units,
                         showDailyRanges = showDailyRanges,
                         tag = "timeline_${if (mode == DisplayMode.DAILY) "daily" else "hourly"}_rain_probability_range",
@@ -1229,7 +1228,7 @@ private fun ChronoWindLane(
     Row(modifier = Modifier.fillMaxWidth().height(chronoWindRowHeight(mode, showDailyRanges, LocalDensity.current.fontScale))
         .background(accent.copy(alpha = 0.014f))) {
         points.forEach { point ->
-            val maxWind = maxOf(point.windKmh ?: 0.0, point.windGustKmh ?: 0.0)
+            val maxWind = maxOf(point.windKmh ?: 0.0, point.displayWindGustKmh ?: 0.0)
             val strength = (maxWind / 90.0).coerceIn(0.0, 1.0).toFloat()
             ChronoCell {
                 Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 7.dp),
@@ -1250,7 +1249,7 @@ private fun ChronoWindLane(
                     )
                     Spacer(Modifier.height(2.dp))
                     ChronoMetricReading(
-                        value = point.windGustKmh?.let {
+                        value = point.displayWindGustKmh?.let {
                             stringResource(R.string.timeline_wind_gust, it)
                         } ?: "—",
                         point = point,

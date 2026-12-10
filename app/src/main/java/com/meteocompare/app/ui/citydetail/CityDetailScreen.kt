@@ -2428,7 +2428,9 @@ private fun DetailMetricGrid(
             }
             val rain = today.precipitation?.let(::precipitationDispersionPresentation)
             val rainHeaderDetail = rain?.probabilityPercent?.let { probability ->
-                stringResource(R.string.metric_precip_probability_only, probability)
+                if (com.meteocompare.app.domain.util.isPrecipitationBelowRoundedThreshold(probability, rain.probabilityRaw))
+                    stringResource(R.string.public_precip_probability) + " <50%"
+                else stringResource(R.string.metric_precip_probability_only, probability)
             }
 
             SummaryMetricSection(tag = TAG_TODAY_SUMMARY_PRECIP_PANEL) {
@@ -2642,6 +2644,7 @@ private data class PrecipitationDispersionPresentation(
     val min: Double,
     val max: Double,
     val probabilityPercent: Int?,
+    val probabilityRaw: Double? = null,
     val conditionalAmount: Double?,
     val expectedAmount: Double? = null,
     val wetModelCount: Int,
@@ -2659,6 +2662,7 @@ private fun precipitationDispersionPresentation(
         min = 0.0,
         max = precipitation.maxAmountMm.coerceAtLeast(0.0),
         probabilityPercent = precipitation.meta.probabilityPercent ?: 0,
+        probabilityRaw = precipitation.meta.probabilityRaw,
         conditionalAmount = precipitation.meta.conditionalAmountMm,
         expectedAmount = precipitation.meta.expectedAmountMm,
         wetModelCount = 0,
@@ -2674,6 +2678,7 @@ private fun precipitationDispersionPresentation(
         min = precipitation.minMm.coerceAtLeast(0.0),
         max = precipitation.maxMm.coerceAtLeast(0.0),
         probabilityPercent = precipitation.meta.probabilityPercent ?: 100,
+        probabilityRaw = precipitation.meta.probabilityRaw,
         conditionalAmount = precipitation.meta.conditionalAmountMm ?: precipitation.meanMm,
         expectedAmount = precipitation.meta.expectedAmountMm,
         wetModelCount = precipitation.modelCount,
@@ -2697,6 +2702,7 @@ private fun precipitationDispersionPresentation(
             min = 0.0,
             max = precipitation.rainMaxMm.coerceAtLeast(0.0),
             probabilityPercent = probability,
+            probabilityRaw = precipitation.meta.probabilityRaw,
             conditionalAmount = conditional,
             expectedAmount = precipitation.meta.expectedAmountMm,
             wetModelCount = precipitation.modelsForRain,
@@ -3776,7 +3782,7 @@ private fun RainConsensusExplanation(
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         SummaryDialogMiniStat(
             title = stringResource(R.string.metric_calc_rain_probability),
-            value = rain.probabilityPercent?.let { "$it %" } ?: "—",
+            value = com.meteocompare.app.domain.util.displayPrecipitationLabel(rain.probabilityPercent, rain.probabilityRaw) ?: "—",
             accent = accent,
             modifier = Modifier.weight(1f)
         )
@@ -3798,7 +3804,7 @@ private fun RainConsensusExplanation(
         rain.central <= 0.0 && rain.probabilityPercent >= 50 &&
             (rain.conditionalAmount == null || rain.conditionalAmount <= 0.0) ->
             R.string.metric_calc_rain_no_amount
-        rain.central <= 0.0 && rain.probabilityPercent == 50 && rain.wetModelCount > 0 ->
+        rain.central <= 0.0 && rain.probabilityPercent == 50 && rain.wetModelCount > 0 && rain.probabilityRaw == null ->
             R.string.metric_calc_rain_dry_rounding
         rain.central <= 0.0 && rain.wetModelCount > 0 -> R.string.metric_calc_rain_dry_with_rain
         rain.central <= 0.0 -> R.string.metric_calc_rain_dry

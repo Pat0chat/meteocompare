@@ -1326,4 +1326,7 @@
     <string name="persistent_weather_wind">Ветер · %1$s</string>
     <string name="persistent_weather_precip_short">Осадки</string>
     <string name="persistent_weather_agreement_short">Согласие</string>
+    <string name="public_cloudy_snow_possible">Пасмурно, возможен снег</string>
+    <string name="public_rain_possible">Возможен дождь</string>
+    <string name="public_variable_rain_possible">Переменная облачность, возможен дождь</string>
 </resources>

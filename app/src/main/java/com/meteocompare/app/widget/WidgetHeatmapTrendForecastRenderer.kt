@@ -186,7 +186,7 @@ internal object WidgetHeatmapTrendForecastRenderer {
             if (index in anchors) {
                 valuePaint.color = withAlpha(textColorArgb, 0xDF)
                 WidgetHeatmapForecastRenderer.drawFittedLabel(canvas,
-                    precipProb?.let { "$it%" } ?: "—", centerX,
+                    com.meteocompare.app.domain.util.displayPrecipitationLabel(precipProb, conditionDiagnostics.getOrNull(index)?.precipitationProbabilityRaw) ?: "—", centerX,
                     precipTop + precipBandHeight * 0.62f, valuePaint,
                     widthPx, anchorSlotWidthPx)
                 labelPaint.color = if (isCurrent) {

@@ -1437,4 +1437,7 @@
     <string name="persistent_weather_wind">Wind · %1$s</string>
     <string name="persistent_weather_precip_short">Precip.</string>
     <string name="persistent_weather_agreement_short">Agreement</string>
+    <string name="public_cloudy_snow_possible">Overcast, snow possible</string>
+    <string name="public_rain_possible">Rain possible</string>
+    <string name="public_variable_rain_possible">Variable sky, rain possible</string>
 </resources>

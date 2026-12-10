@@ -1489,7 +1489,7 @@ private fun TwelveHourForecastStrip(
                     )
                     data.next12hPrecipProb.getOrNull(index)?.let { rain ->
                         Text(
-                            text = "${rain.coerceIn(0, 100)}%",
+                            text = com.meteocompare.app.domain.util.displayPrecipitationLabel(rain.coerceIn(0, 100), data.next12hConditionDiagnostics.getOrNull(index)?.precipitationProbabilityRaw) ?: "—",
                             style = TextStyle(color = ColorProvider(Color(textColorArgb)),
                                 fontSize = (9.sp).widgetScaled()),
                             maxLines = 1
