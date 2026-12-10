@@ -51,10 +51,13 @@ internal fun rememberPersistentWeatherActions(): PersistentWeatherActions {
         scope.launch {
             val result = runSuspendCatching { withContext(Dispatchers.IO) {
                 if (requiresPermission && !PersistentWeatherNotifier(app).canPost()) false else {
-                    store.update(transform)
-                    // The application observer requests the immediate render when settings change.
-                    // Do not enqueue another worker here (it could cancel/repeat the same load).
-                    PersistentWeatherScheduler.reconcile(app)
+                    val previous = store.read()
+                    val next = store.update(transform)
+                    // Ensure the first activation renders even if the application observer has
+                    // not yet received its initial settings. Both paths use unique KEEP work.
+                    // Further changes are handled by the observer (replacement when needed).
+                    val firstActivation = previous.activeIds.isEmpty() && next.activeIds.isNotEmpty()
+                    PersistentWeatherScheduler.reconcile(app, kick = firstActivation)
                     true
                 }
             } }

@@ -29,6 +29,7 @@ internal fun publicForecastCondition(condition: WeatherCondition?, decision: Con
     val daily = decision.timeWindow?.kind == ConditionWindowKind.PERIOD
     val knownAmounts = (detail?.amountCoverage ?: 0.0) >= 0.75
     val measurable = detail?.measurableShare ?: 0.0
+    val snowWithAmountShare = detail?.snowWithAmountShare ?: 0.0
     val traceOnly = knownAmounts && detail?.measurableShare != null && measurable <= 1e-12 && (detail.traceShare ?: 0.0) > 0.0
     val selectedHazard = condition == WeatherCondition.SNOW || condition == WeatherCondition.SNOW_SHOWERS ||
         condition == WeatherCondition.FROZEN_PRECIPITATION_UNCERTAIN || condition == WeatherCondition.FREEZING_RAIN ||
@@ -101,7 +102,7 @@ internal fun publicForecastCondition(condition: WeatherCondition?, decision: Con
         return PublicForecastCondition(condition, PublicForecastQualifier.PRECIPITATION_POSSIBLE)
     // A trace of snow can be meaningful even when PoP (>0.1 mm) is near zero.
     if (condition == null && sky != null && amount == 0.0 && traceOnly &&
-        (detail?.snowWithAmountShare ?: 0.0) >= 0.5 &&
+        snowWithAmountShare >= 0.5 &&
         candidates.none { it == WeatherCondition.FREEZING_RAIN || it == WeatherCondition.THUNDERSTORM } &&
         candidates.any { it == WeatherCondition.SNOW || it == WeatherCondition.SNOW_SHOWERS || it == WeatherCondition.FROZEN_PRECIPITATION_UNCERTAIN })
         return PublicForecastCondition(sky, PublicForecastQualifier.PRECIPITATION_POSSIBLE, WeatherCondition.FROZEN_PRECIPITATION_UNCERTAIN)

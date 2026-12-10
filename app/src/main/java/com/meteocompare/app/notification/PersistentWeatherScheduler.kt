@@ -46,6 +46,9 @@ internal object PersistentWeatherScheduler {
         }
         val periodic = work.enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.KEEP,
             PeriodicWorkRequestBuilder<PersistentWeatherWorker>(15, TimeUnit.MINUTES)
+                // Activation, resume and repair have a separate immediate request.
+                // Avoid a second normal read on first installation of the periodic work.
+                .setInitialDelay(15, TimeUnit.MINUTES)
                 .setConstraints(Constraints.Builder().setRequiresBatteryNotLow(true).build())
                 .build())
         return if (kick) refresh(context, replace = replace) ?: periodic else periodic
@@ -103,7 +106,9 @@ internal object PersistentWeatherScheduler {
                 previousSettings = retained
                 previousCities = cities
                 runCatching {
-                    reconcile(context, networkKick, replace = networkKick)
+                    // The UI also guarantees the initial kick. KEEP deduplicates these paths;
+                    // a later added city still replaces stale all-city work.
+                    reconcile(context, networkKick, replace = networkKick && priorActive.isNotEmpty())
                     if (renderOnly) refresh(context, replace = true, cacheOnly = true)
                 }.onFailure { Log.w("MeteoCompare/Notif", "Persistent scheduling", it) }
                 if (retained.activeIds.isEmpty() || cities.isEmpty() || settings != retained) return@collectLatest

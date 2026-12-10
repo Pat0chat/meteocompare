@@ -691,13 +691,13 @@
     <string name="home_scenario_dry_unspecified">Dry, sky condition unavailable</string>
     <string name="home_scenario_overcast">Dry and mostly overcast</string>
     <string name="home_scenario_showers_early">Showers early in the period</string>
-    <string name="home_scenario_showers_middle">Showers over the next hours</string>
+    <string name="home_scenario_showers_middle">Showers around mid-period</string>
     <string name="home_scenario_showers_late">Showers later</string>
-    <string name="home_scenario_showers_throughout">Persistent showers</string>
+    <string name="home_scenario_showers_throughout">Showers across the period</string>
     <string name="home_scenario_rain_early">Rain mainly early</string>
-    <string name="home_scenario_rain_middle">Rain over the next hours</string>
+    <string name="home_scenario_rain_middle">Rain around mid-period</string>
     <string name="home_scenario_rain_late">Rain mainly later</string>
-    <string name="home_scenario_rain_throughout">Persistent rain</string>
+    <string name="home_scenario_rain_throughout">Rain across the period</string>
     <string name="home_scenario_snow">Snow scenario</string>
     <string name="home_scenario_freezing_rain">Freezing rain risk</string>
     <string name="home_scenario_thunderstorm">Thunderstorm scenario</string>

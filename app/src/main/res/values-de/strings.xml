@@ -676,13 +676,13 @@ Daten</string>
     <string name="home_scenario_dry_unspecified">Trocken, Himmelszustand nicht verfügbar</string>
     <string name="home_scenario_overcast">Trocken und überwiegend bedeckt</string>
     <string name="home_scenario_showers_early">Schauer zu Beginn des Zeitraums</string>
-    <string name="home_scenario_showers_middle">Schauer in den nächsten Stunden</string>
+    <string name="home_scenario_showers_middle">Schauer etwa zur Mitte</string>
     <string name="home_scenario_showers_late">Später Schauer</string>
-    <string name="home_scenario_showers_throughout">Anhaltende Schauer</string>
+    <string name="home_scenario_showers_throughout">Schauer im Zeitraum</string>
     <string name="home_scenario_rain_early">Regen vor allem zu Beginn</string>
-    <string name="home_scenario_rain_middle">Regen in den nächsten Stunden</string>
+    <string name="home_scenario_rain_middle">Regen etwa zur Mitte</string>
     <string name="home_scenario_rain_late">Regen vor allem später</string>
-    <string name="home_scenario_rain_throughout">Anhaltender Regen</string>
+    <string name="home_scenario_rain_throughout">Regen im Zeitraum</string>
     <string name="home_scenario_snow">Schneeszenario</string>
     <string name="home_scenario_freezing_rain">Risiko für gefrierenden Regen</string>
     <string name="home_scenario_thunderstorm">Gewitterszenario</string>

@@ -680,13 +680,13 @@ dato</string>
     <string name="home_scenario_dry_unspecified">Asciutto, condizioni del cielo non disponibili</string>
     <string name="home_scenario_overcast">Asciutto e prevalentemente coperto</string>
     <string name="home_scenario_showers_early">Rovesci all’inizio del periodo</string>
-    <string name="home_scenario_showers_middle">Rovesci nelle prossime ore</string>
+    <string name="home_scenario_showers_middle">Rovesci verso metà periodo</string>
     <string name="home_scenario_showers_late">Rovesci più tardi</string>
-    <string name="home_scenario_showers_throughout">Rovesci persistenti</string>
+    <string name="home_scenario_showers_throughout">Rovesci nel corso del periodo</string>
     <string name="home_scenario_rain_early">Pioggia soprattutto all’inizio</string>
-    <string name="home_scenario_rain_middle">Pioggia nelle prossime ore</string>
+    <string name="home_scenario_rain_middle">Pioggia verso metà periodo</string>
     <string name="home_scenario_rain_late">Pioggia soprattutto più tardi</string>
-    <string name="home_scenario_rain_throughout">Pioggia persistente</string>
+    <string name="home_scenario_rain_throughout">Pioggia nel corso del periodo</string>
     <string name="home_scenario_snow">Scenario di neve</string>
     <string name="home_scenario_freezing_rain">Rischio di pioggia gelata</string>
     <string name="home_scenario_thunderstorm">Scenario temporalesco</string>

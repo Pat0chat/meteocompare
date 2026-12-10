@@ -680,13 +680,13 @@ datos</string>
     <string name="home_scenario_dry_unspecified">Seco, condición del cielo no disponible</string>
     <string name="home_scenario_overcast">Seco y mayormente cubierto</string>
     <string name="home_scenario_showers_early">Chubascos al principio del periodo</string>
-    <string name="home_scenario_showers_middle">Chubascos durante las próximas horas</string>
+    <string name="home_scenario_showers_middle">Chubascos hacia la mitad</string>
     <string name="home_scenario_showers_late">Chubascos más tarde</string>
-    <string name="home_scenario_showers_throughout">Chubascos persistentes</string>
+    <string name="home_scenario_showers_throughout">Chubascos a lo largo del periodo</string>
     <string name="home_scenario_rain_early">Lluvia principalmente al principio</string>
-    <string name="home_scenario_rain_middle">Lluvia durante las próximas horas</string>
+    <string name="home_scenario_rain_middle">Lluvia hacia la mitad</string>
     <string name="home_scenario_rain_late">Lluvia principalmente más tarde</string>
-    <string name="home_scenario_rain_throughout">Lluvia persistente</string>
+    <string name="home_scenario_rain_throughout">Lluvia a lo largo del periodo</string>
     <string name="home_scenario_snow">Escenario de nieve</string>
     <string name="home_scenario_freezing_rain">Riesgo de lluvia engelante</string>
     <string name="home_scenario_thunderstorm">Escenario de tormenta</string>

@@ -689,13 +689,13 @@
     <string name="home_scenario_dry_unspecified">Kuru, hava durumu bilgisi yok</string>
     <string name="home_scenario_overcast">Kuru ve çoğunlukla kapalı</string>
     <string name="home_scenario_showers_early">Dönemin başında sağanak</string>
-    <string name="home_scenario_showers_middle">Önümüzdeki saatlerde sağanak</string>
+    <string name="home_scenario_showers_middle">Dönemin ortalarına doğru sağanak</string>
     <string name="home_scenario_showers_late">Daha geç saatlerde sağanak</string>
-    <string name="home_scenario_showers_throughout">Süreğen sağanak yağışlar</string>
+    <string name="home_scenario_showers_throughout">Dönem boyunca sağanak</string>
     <string name="home_scenario_rain_early">Ağırlıkla dönem başında yağmur</string>
-    <string name="home_scenario_rain_middle">Önümüzdeki saatlerde yağmur</string>
+    <string name="home_scenario_rain_middle">Dönemin ortalarına doğru yağmur</string>
     <string name="home_scenario_rain_late">Ağırlıkla daha geç saatlerde yağmur</string>
-    <string name="home_scenario_rain_throughout">Süreğen yağmur</string>
+    <string name="home_scenario_rain_throughout">Dönem boyunca yağmur</string>
     <string name="home_scenario_snow">Kar senaryosu</string>
     <string name="home_scenario_freezing_rain">Donan yağmur riski</string>
     <string name="home_scenario_thunderstorm">Gök gürültülü fırtına senaryosu</string>

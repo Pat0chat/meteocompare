@@ -2237,17 +2237,19 @@ internal fun weatherScenarioTitle(scenario: WeatherScenario): String = when (sce
     WeatherScenarioKind.VEILED -> stringResource(R.string.weather_veiled)
     WeatherScenarioKind.OVERCAST -> stringResource(R.string.home_scenario_overcast)
     WeatherScenarioKind.DRY_UNSPECIFIED -> stringResource(R.string.home_scenario_dry_unspecified)
-    WeatherScenarioKind.SHOWERS -> if (scenario.wetWindows.isNotEmpty()) stringResource(R.string.weather_rain_showers) else when (scenario.timing) {
+    WeatherScenarioKind.SHOWERS -> when (scenario.timing) {
         WeatherScenarioTiming.EARLY -> stringResource(R.string.home_scenario_showers_early)
         WeatherScenarioTiming.LATE -> stringResource(R.string.home_scenario_showers_late)
         WeatherScenarioTiming.THROUGHOUT -> stringResource(R.string.home_scenario_showers_throughout)
-        else -> stringResource(R.string.home_scenario_showers_middle)
+        WeatherScenarioTiming.MIDDLE -> stringResource(R.string.home_scenario_showers_middle)
+        WeatherScenarioTiming.NONE -> stringResource(R.string.weather_rain_showers)
     }
-    WeatherScenarioKind.RAIN -> if (scenario.wetWindows.isNotEmpty()) stringResource(R.string.weather_rain) else when (scenario.timing) {
+    WeatherScenarioKind.RAIN -> when (scenario.timing) {
         WeatherScenarioTiming.EARLY -> stringResource(R.string.home_scenario_rain_early)
         WeatherScenarioTiming.LATE -> stringResource(R.string.home_scenario_rain_late)
         WeatherScenarioTiming.THROUGHOUT -> stringResource(R.string.home_scenario_rain_throughout)
-        else -> stringResource(R.string.home_scenario_rain_middle)
+        WeatherScenarioTiming.MIDDLE -> stringResource(R.string.home_scenario_rain_middle)
+        WeatherScenarioTiming.NONE -> stringResource(R.string.weather_rain)
     }
     WeatherScenarioKind.SNOW -> stringResource(R.string.home_scenario_snow)
     WeatherScenarioKind.FREEZING_RAIN -> stringResource(R.string.home_scenario_freezing_rain)

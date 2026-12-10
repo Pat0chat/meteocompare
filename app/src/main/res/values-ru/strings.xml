@@ -617,13 +617,13 @@
     <string name="home_scenario_dry_unspecified">Без осадков, состояние неба неизвестно</string>
     <string name="home_scenario_overcast">Без осадков, преимущественно пасмурно</string>
     <string name="home_scenario_showers_early">Ливни в начале периода</string>
-    <string name="home_scenario_showers_middle">Ливни в ближайшие часы</string>
+    <string name="home_scenario_showers_middle">Ливни к середине периода</string>
     <string name="home_scenario_showers_late">Ливни позже</string>
-    <string name="home_scenario_showers_throughout">Продолжительные ливни</string>
+    <string name="home_scenario_showers_throughout">Ливни в течение периода</string>
     <string name="home_scenario_rain_early">Дождь преимущественно в начале</string>
-    <string name="home_scenario_rain_middle">Дождь в ближайшие часы</string>
+    <string name="home_scenario_rain_middle">Дождь к середине периода</string>
     <string name="home_scenario_rain_late">Дождь преимущественно позже</string>
-    <string name="home_scenario_rain_throughout">Продолжительный дождь</string>
+    <string name="home_scenario_rain_throughout">Дождь в течение периода</string>
     <string name="home_scenario_snow">Сценарий со снегом</string>
     <string name="home_scenario_freezing_rain">Риск ледяного дождя</string>
     <string name="home_scenario_thunderstorm">Сценарий с грозой</string>
