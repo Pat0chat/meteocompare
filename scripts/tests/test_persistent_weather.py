@@ -16,15 +16,20 @@ class PersistentWeatherContracts(unittest.TestCase):
     def test_worker_reuses_cache_and_forecast_engine(self):
         worker = read('PersistentWeatherWorker.kt')
         self.assertIn('getCityForecastStream(', worker)
-        self.assertIn('force -> 0L', worker)
-        self.assertIn('cacheOnly -> Long.MAX_VALUE', worker)
-        self.assertIn('else -> interval', worker)
+        self.assertIn('maxCacheAgeMs = if (force) 0L else interval', worker)
+        self.assertIn('if (cacheOnly && !force)', worker)
+        self.assertIn('repository.readCachedCityForecast(city, models)', worker)
         self.assertIn('ForecastAggregates.notificationHours(', worker)
         self.assertIn('observeForecastEngine()', worker)
         self.assertLess(worker.index('notifier.canPost()'), worker.index('getCityForecastStream('))
         self.assertIn('store.postIfCurrent(key, settings)', worker)
         self.assertNotIn('getCurrentLocation(', worker)
         self.assertNotIn('setForeground(', worker)
+        repo = (JAVA / 'data/repository/ForecastRepositoryImpl.kt').read_text(encoding='utf-8')
+        local = repo.split('override suspend fun readCachedCityForecast(', 1)[1].split('override fun getCityForecastStream(', 1)[0]
+        self.assertIn('readCacheSafely(city, models)', local)
+        self.assertNotIn('fetchAndCache', local)
+        self.assertNotIn('getCityForecastStream', local)
 
     def test_unique_schedule_and_boot_repair(self):
         schedule = read('PersistentWeatherScheduler.kt')
@@ -121,7 +126,7 @@ class PersistentWeatherContracts(unittest.TestCase):
         worker = read('PersistentWeatherWorker.kt')
         self.assertIn('old.forecast == it && old.context == ctx && old.date == date', worker)
         self.assertIn('previous.anchor == anchor && previous.hourly == settings.hourly', worker)
-        self.assertIn('previous?.day ?: calc.dayConfidence', worker)
+        self.assertIn('previous?.day ?: run', worker)
         self.assertIn('key in active && rendered.get(key)?.presentation == presentation', worker)
         self.assertLess(worker.index('if (unchanged)'), worker.index('notifier.build(key'))
         self.assertIn('PersistentWeatherMemo<PreparedForecast>(4)', worker)

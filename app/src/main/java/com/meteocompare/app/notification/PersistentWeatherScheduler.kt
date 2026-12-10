@@ -18,6 +18,9 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
@@ -51,8 +54,9 @@ internal object PersistentWeatherScheduler {
     fun reconcileOnResume(context: Context): Operation? {
         if (BuildConfig.BUILD_TYPE == "benchmark") return null
         val settings = PersistentWeatherStore(context).read()
-        if (settings.activeIds.isNotEmpty() && !PersistentWeatherWorker.needsResumeRefresh(context, settings)) return null
-        return reconcile(context, kick = settings.activeIds.isNotEmpty())
+        // Opt-out cancellation is handled by the store observer and boot repair.
+        if (settings.activeIds.isEmpty() || !PersistentWeatherWorker.needsResumeRefresh(context, settings)) return null
+        return reconcile(context, kick = true)
     }
 
     fun refresh(context: Context, key: String? = null, force: Boolean = false, replace: Boolean = false, cacheOnly: Boolean = false): Operation? {
@@ -69,15 +73,21 @@ internal object PersistentWeatherScheduler {
 
     /** Observe only lightweight preferences; the worker owns all forecast I/O.
      * No immediate kick merely because WorkManager started a new process. */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     fun observeChanges(context: Context, scope: CoroutineScope) {
         scope.launch {
-            val entry = EntryPointAccessors.fromApplication(context, WeatherNotificationEntryPoint::class.java)
+            val entry by lazy { EntryPointAccessors.fromApplication(context, WeatherNotificationEntryPoint::class.java) }
             val store = PersistentWeatherStore(context)
             var previousSettings: PersistentWeatherSettings? = null
             var previousCities: List<City> = emptyList()
-            combine(store.observe(), entry.cityRepository().observeFavorites()) { settings, cities ->
-                Triple(settings, cities.filter { persistentCityKey(it.id) in settings.cityIds }.sortedBy { it.id },
-                    cities.map { persistentCityKey(it.id) }.toSet())
+            store.observe().flatMapLatest { settings ->
+                // No favorites decoding or repository injection for an unused feature.
+                // Paused selections still need pruning when a favorite is removed.
+                if (settings.cityIds.isEmpty()) flowOf(Triple(settings, emptyList<City>(), emptySet<String>()))
+                else entry.cityRepository().observeFavorites().map { cities ->
+                    Triple(settings, cities.filter { persistentCityKey(it.id) in settings.cityIds }.sortedBy { it.id },
+                        cities.map { persistentCityKey(it.id) }.toSet())
+                }
             }.distinctUntilChanged().collectLatest { (settings, cities, availableKeys) ->
                 // Remove only keys known to be missing in this emission, not a selection
                 // added concurrently since it was emitted.

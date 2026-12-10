@@ -148,12 +148,18 @@ object WeatherConditionConsensus {
         // Vote object. Reuse its diagnostic weights instead of resolving twice.
         val robustCloud = cloudCoverPercent?.takeIf { cloudCoverFamilyCount >= 2 && entries.size > 1 && it.isFinite() && it in 0.0..100.0 }
             ?.let(WeatherCondition::fromCloudCover)
+        // Reuse the exact same effective weights for selection, subtype check and explanation.
+        // Do not share across temporal/independent evidence sets (different denominators).
+        val entryModels = entries.map { it.model }
+        var cachedEntryWeights: Map<WeatherModel, Double>? = null
+        var cachedEntrySkyWeights: Map<WeatherModel, Double>? = null
+        fun entryWeights(): Map<WeatherModel, Double> = cachedEntryWeights ?: effective(entryModels, localWeights)
+            .also { cachedEntryWeights = it }
+        fun entrySkyWeights(): Map<WeatherModel, Double> = if (skyLocalWeights == localWeights) entryWeights()
+            else cachedEntrySkyWeights ?: effective(entryModels, skyLocalWeights).also { cachedEntrySkyWeights = it }
         var central = if (periodWeighted || special) null else if (precomputed != null) precomputed.vote.value
             else if (entries.isEmpty()) null else {
-                val models = entries.map { it.model }
-                val weights = effective(models, localWeights)
-                val skyWeights = if (skyLocalWeights == localWeights) weights else effective(models, skyLocalWeights)
-                selectWeighted(entries, weights, skyWeights, robustCloud)
+                selectWeighted(entries, entryWeights(), entrySkyWeights(), robustCloud)
             }
         var occurrence = when {
             central == null -> PrecipitationEvidence.UNKNOWN
@@ -161,11 +167,11 @@ object WeatherConditionConsensus {
             else -> PrecipitationEvidence.DRY
         }
         val occurrenceBranch = periodWeighted || special || (central == null && available.isNotEmpty())
-        val votingModels = if (occurrenceBranch) available else entries.map { it.model }
+        val votingModels = if (occurrenceBranch) available else entryModels
         // Compute effective vote weights once and reuse them for export.
-        val occurrenceWeights = if (occurrenceBranch || captureVotes) effective(votingModels, localWeights) else emptyMap()
+        val occurrenceWeights = if (occurrenceBranch) effective(votingModels, localWeights) else if (captureVotes) entryWeights() else emptyMap()
         val selectionSkyWeights = if (skyLocalWeights == localWeights) occurrenceWeights
-            else if (occurrenceBranch || captureVotes) effective(votingModels, skyLocalWeights) else emptyMap()
+            else if (occurrenceBranch) effective(votingModels, skyLocalWeights) else if (captureVotes) entrySkyWeights() else emptyMap()
         if (occurrenceBranch && available.isNotEmpty()) {
             val weights = occurrenceWeights
             val skyWeights = selectionSkyWeights
@@ -226,7 +232,7 @@ object WeatherConditionConsensus {
         // Use the effective weights of the actual selection (including temporal coverage).
         var genericType = false
         if (occurrence == PrecipitationEvidence.WET) {
-            val weights = if (occurrenceBranch) occurrenceWeights else effective(entries.map { it.model }, localWeights)
+            val weights = if (occurrenceBranch) occurrenceWeights else entryWeights()
             var wetTotal = 0.0; var liquid = 0.0; var frozen = 0.0; var selected = 0.0
             for (model in weights.keys) {
                 val leaf = decisions[model]?.condition ?: entryByModel[model]?.value
@@ -380,7 +386,7 @@ object WeatherConditionConsensus {
         )
         val selectedSky = central?.takeIf { it.isSky }
         val explanationSkyMass = if (selectedSky == null) skyMass else {
-            val effectiveSky = if (occurrenceBranch) selectionSkyWeights else effective(entries.map { it.model }, skyLocalWeights)
+            val effectiveSky = if (occurrenceBranch) selectionSkyWeights else entrySkyWeights()
             buildMap<WeatherCondition, Double> {
                 for ((model, weight) in effectiveSky) {
                     val leaf = if (occurrenceBranch) decisions[model]?.condition ?: entryByModel[model]?.value else entryByModel[model]?.value

@@ -234,6 +234,13 @@ class ForecastRepositoryImpl @Inject constructor(
             }
     }
 
+    override suspend fun readCachedCityForecast(city: City, models: List<WeatherModel>): CityForecast? {
+        val cached = readCacheSafely(city, models)
+        fetchDiagnostics.cacheRead(cached != null)
+        logFetchDiagnostics()
+        return cached?.forecast
+    }
+
     override fun getCityForecastStream(
         city: City,
         models: List<WeatherModel>,

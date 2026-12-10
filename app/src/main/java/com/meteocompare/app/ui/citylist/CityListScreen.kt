@@ -263,7 +263,6 @@ fun CityListScreen(
     }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val manualRefreshNeeded by viewModel.manualRefreshNeeded.collectAsStateWithLifecycle()
-    val addState by viewModel.addCityState.collectAsStateWithLifecycle()
     val homeExpansion by viewModel.homeExpansion.collectAsStateWithLifecycle()
     var showAddSheet by rememberSaveable { mutableStateOf(false) }
     var showDonationDialog by rememberSaveable { mutableStateOf(false) }
@@ -359,6 +358,7 @@ fun CityListScreen(
         }
 
         if (showAddSheet) {
+            val addState by viewModel.addCityState.collectAsStateWithLifecycle()
             AddCitySheet(
                 state = addState,
                 onQueryChanged = viewModel::onSearchQueryChanged,
@@ -683,9 +683,9 @@ internal fun CityList(
                 onPersistentToggle = onPersistentCityToggled?.let { action -> { action(state.city.id, persistentCityKey(state.city.id) !in persistentCityIds) } },
                 onRetry = { onRetry(state.city) },
                 onMarineAction = { onMarineAction(state.city) },
-                currentLocationUpdatedAt = currentLocationUpdatedAt,
+                currentLocationUpdatedAt = currentLocationUpdatedAt.takeIf { CurrentLocationStore.isCurrentCity(state.city.id) },
                 onCurrentLocationRefresh = onCurrentLocationRefresh,
-                isLocating = isLocating,
+                isLocating = isLocating && CurrentLocationStore.isCurrentCity(state.city.id),
                 isSelected = state.city.id == selectedCityId,
                 selectionEnabled = selectionEnabled,
                 // Match the card's height morph, instead of using the default

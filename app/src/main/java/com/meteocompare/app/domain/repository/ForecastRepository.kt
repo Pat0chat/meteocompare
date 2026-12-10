@@ -47,6 +47,10 @@ interface ForecastRepository {
         maxCacheAgeMs: Long? = null
     ): Flow<ApiResult<CityForecast>>
 
+    /** Strictly local read for presentation-only updates. No network bootstrap,
+     * even if the cache is empty. Unlike MANUAL, this never requests data. */
+    suspend fun readCachedCityForecast(city: City, models: List<WeatherModel>): CityForecast?
+
     /**
      * Fetch one-shot depuis le réseau (toujours), puis cache. Pour le bouton refresh.
      * Conserve par défaut le même horizon réseau que les chargements automatiques.

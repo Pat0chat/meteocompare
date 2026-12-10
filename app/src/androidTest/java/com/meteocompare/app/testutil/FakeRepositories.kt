@@ -113,6 +113,9 @@ class FakeForecastRepository @Inject constructor() : ForecastRepository {
     ): Flow<ApiResult<CityForecast>> =
         if (finiteStreams) flowOf(streamFor(city).value) else streamFor(city)
 
+    override suspend fun readCachedCityForecast(city: City, models: List<WeatherModel>): CityForecast? =
+        (streams[city.id]?.value as? ApiResult.Success)?.data
+
     override suspend fun refreshCityForecast(
         city: City,
         models: List<WeatherModel>,
