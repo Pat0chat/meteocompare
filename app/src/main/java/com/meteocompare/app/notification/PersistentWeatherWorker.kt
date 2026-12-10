@@ -3,6 +3,7 @@ package com.meteocompare.app.notification
 import android.content.Context
 import android.content.res.Configuration
 import android.os.SystemClock
+import com.meteocompare.app.BuildConfig
 import com.meteocompare.app.core.util.resolveZoneOrUtc
 import com.meteocompare.app.domain.model.CityForecast
 import com.meteocompare.app.domain.model.ClockFormatPreference
@@ -65,19 +66,32 @@ internal class PersistentWeatherWorker(context: Context, params: WorkerParameter
         // Presentation preferences do not invalidate another city's calculation.
         val options = settings.presentationOptions()
         val active = notifier.activeKeys()
+        val started = SystemClock.elapsedRealtime()
+        var cacheOnlyReads = 0
+        var normalReads = 0
+        var reused = 0
+        var hourlyCalculations = 0
+        var dailyCalculations = 0
+        var renderSkipped = 0
+        var builds = 0
+        var posts = 0
         for (city in cities) {
             val key = persistentCityKey(city.id)
             if (key !in settings.activeIds || (requested != null && requested != key)) continue
             if (store.read() != settings || !notifier.canPost()) break
             // The stable location alias can now denote a different approximate cell.
             if (calculations.get(key)?.forecast?.city?.id?.let { it != city.id } == true) calculations.remove(key)
-            val forecast = latestNotificationForecast(entry.forecastRepository().getCityForecastStream(
-                city = city, models = models, maxCacheAgeMs = when {
-                    force -> 0L
-                    cacheOnly -> Long.MAX_VALUE
-                    else -> interval
-                }
-            ))
+            val repository = entry.forecastRepository()
+            val forecast = if (cacheOnly && !force) {
+                // Presentation changes must never bootstrap a network fetch on a cache miss.
+                cacheOnlyReads++
+                repository.readCachedCityForecast(city, models)
+            } else {
+                normalReads++
+                latestNotificationForecast(repository.getCityForecastStream(
+                    city = city, models = models, maxCacheAgeMs = if (force) 0L else interval
+                ))
+            }
             val sampledAt = Instant.now()
             val prepared = forecast?.let {
                 withContext(Dispatchers.Default) {
@@ -90,11 +104,16 @@ internal class PersistentWeatherWorker(context: Context, params: WorkerParameter
                         old.forecast == it && old.context == ctx && old.date == date
                     }
                     if (previous != null && previous.anchor == anchor && previous.hourly == settings.hourly) {
+                        reused++
                         return@withContext previous
                     }
                     val calc = entry.confidenceCalculator()
+                    hourlyCalculations++
                     val hourly = ForecastAggregates.notificationHours(it, now, ctx, expanded = settings.hourly)
-                    val day = previous?.day ?: calc.dayConfidence(it, date, ctx)
+                    val day = previous?.day ?: run {
+                        dailyCalculations++
+                        calc.dayConfidence(it, date, ctx)
+                    }
                     val nightFlags = forecastNightFlags(it, hourly.temperatures.indices.map { index -> hourly.startInstant.plusSeconds(index * 3600L) })
                     PersistentWeatherSnapshot(
                         name = city.name, zone = it.city.timezone, fetchedAt = it.fetchedAt,
@@ -126,20 +145,27 @@ internal class PersistentWeatherWorker(context: Context, params: WorkerParameter
             // A missing notification must be rebuilt (reboot, permission change, system removal).
             val unchanged = key in active && rendered.get(key)?.presentation == presentation
             if (unchanged) {
+                renderSkipped++
                 store.postIfCurrent(key, settings) {
                     if (prepared == null) calculations.remove(key) else calculations.put(key, prepared)
                     rendered.put(key, Rendered(presentation, SystemClock.elapsedRealtime(), sampledAt))
                 }
                 continue
             }
+            builds++
             val notification = notifier.build(key, snapshot, settings, units, clock)
             store.postIfCurrent(key, settings) {
                 if (notifier.post(key, notification)) {
+                    posts++
                     if (prepared == null) calculations.remove(key) else calculations.put(key, prepared)
                     rendered.put(key, Rendered(presentation, SystemClock.elapsedRealtime(), sampledAt))
                 }
             }
         }
+        if (BuildConfig.DEBUG) Log.d("MeteoCompare/Notif",
+            "PERSISTENT_WEATHER_UPDATE cache_only_reads=$cacheOnlyReads normal_reads=$normalReads " +
+                "memo_hits=$reused hourly_calculations=$hourlyCalculations daily_calculations=$dailyCalculations " +
+                "render_skipped=$renderSkipped builds=$builds posts=$posts elapsed_ms=${SystemClock.elapsedRealtime() - started}")
         return Result.success()
     }
     private data class PreparedForecast(

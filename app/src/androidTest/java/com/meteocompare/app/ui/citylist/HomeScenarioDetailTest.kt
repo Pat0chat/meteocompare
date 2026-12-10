@@ -57,6 +57,30 @@ class HomeScenarioDetailTest {
         composeRule.runOnIdle { assertEquals(0, opens) }
     }
 
+    @Test fun all_precipitation_titles_preserve_timing_even_when_wet_windows_overlap() {
+        val labels = mutableListOf<String>()
+        val rain = scenarios.first()
+        val timings = listOf(WeatherScenarioTiming.EARLY, WeatherScenarioTiming.MIDDLE,
+            WeatherScenarioTiming.LATE, WeatherScenarioTiming.THROUGHOUT)
+        composeRule.setContent {
+            MeteoCompareTheme {
+                val titles = listOf(WeatherScenarioKind.RAIN, WeatherScenarioKind.SHOWERS,
+                    WeatherScenarioKind.SNOW, WeatherScenarioKind.FREEZING_RAIN,
+                    WeatherScenarioKind.THUNDERSTORM, WeatherScenarioKind.PRECIPITATION_UNCERTAIN).flatMap { kind ->
+                    timings.map { weatherScenarioTitle(rain.copy(kind = kind, timing = it)) }
+                }
+                androidx.compose.runtime.SideEffect {
+                    labels.clear()
+                    labels.addAll(titles)
+                }
+            }
+        }
+        composeRule.runOnIdle {
+            assertEquals(6 * timings.size, labels.size)
+            assertEquals(labels.size, labels.distinct().size)
+        }
+    }
+
     @Test fun selected_scenario_is_reset_when_the_forecast_changes() {
         val data = androidx.compose.runtime.mutableStateOf(scenarios)
         composeRule.setContent {

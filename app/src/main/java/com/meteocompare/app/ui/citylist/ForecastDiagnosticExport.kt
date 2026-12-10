@@ -174,6 +174,7 @@ internal object ForecastDiagnosticExport {
                 "currentSlot" to "Home, widgets and timeline use the city-local hour containing the calculation instant; no rounding forward.",
                 "publicCondition" to "Public interpretation of the same interval; technical condition, status and votes are unchanged. Trace-only liquid evidence can be secondary to sky; likely precipitation requires unrounded probability >= 0.60 and positive measurable central amount; possible precipitation uses sufficiently covered independent sky, including zero central amounts at low risk. Selected snow, freezing rain and thunderstorm remain possible when central amount is zero. Daily wet drizzle may use its liquid parent; dry ambiguous periods can use day/night sky context. Thresholds are descriptive and not calibrated.",
                 "skyVoteShares" to "Conditional effective sky-selection shares; independent cloud votes are labelled INDEPENDENT_EVIDENCE when there is no selected technical sky. Not a precipitation probability.",
+                "scenarioWindows" to "Twelve upcoming elapsed hours. wetWindows is the union of technical wet votes; eventWindows excludes ordinary liquid traces and includes explicit possible events. fogWindows is the union of classified fog slots. Windows are possibilities across members, not continuous rain guarantees. Scenario support is family-balanced, not a weather probability. FOG and UNDETERMINED are explicit scenario kinds.",
                 "horizon" to "Last usable physical row, not padded timestamps, sunrise or probability-only rows; trailing outages cannot be distinguished from actual run end."
             ),
             "homeDisplayed" to loaded,
@@ -507,6 +508,8 @@ internal object ForecastDiagnosticExport {
             "startInstant" to value.startInstant,
             "members" to value.members,
             "wetWindows" to value.wetWindows,
+            "eventWindows" to value.eventWindows,
+            "fogWindows" to value.fogWindows,
             "gustChange" to value.gustChange
         )
         is ScenarioWindow -> obj(
@@ -519,7 +522,9 @@ internal object ForecastDiagnosticExport {
             "precipitationMm" to value.precipitationMm,
             "cloudPercent" to value.cloudPercent,
             "gustKmh" to value.gustKmh,
-            "wet" to value.wet
+            "wet" to value.wet,
+            "condition" to value.condition,
+            "possibleEvent" to value.possibleEvent
         )
         is ScenarioMember -> obj(
             "model" to value.model,

@@ -159,7 +159,7 @@ internal fun MiniForecastStrip(
                         conditionDiagnostic = conditionDiagnostics.getOrNull(index),
                         isNight = nightFlags.getOrNull(index) == true,
                         rainStyle = miniTimelineRainDotStyle(
-                            probabilityPercent = hourlyPrecipProb.getOrNull(index),
+                            probabilityPercent = com.meteocompare.app.domain.util.displayPrecipitationPercent(hourlyPrecipProb.getOrNull(index), conditionDiagnostics.getOrNull(index)?.precipitationProbabilityRaw),
                             amountMm = hourlyPrecipMm.getOrNull(index),
                             isDarkTheme = isDarkTheme
                         ),

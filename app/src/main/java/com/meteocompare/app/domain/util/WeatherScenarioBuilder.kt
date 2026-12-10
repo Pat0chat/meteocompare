@@ -12,6 +12,7 @@ import com.meteocompare.app.domain.model.SCENARIO_HOUR_COUNT
 import com.meteocompare.app.domain.model.ScenarioMember
 import com.meteocompare.app.domain.model.WeatherScenarioKind
 import com.meteocompare.app.domain.model.WeatherScenarioTiming
+import com.meteocompare.app.domain.model.isScenarioHazard
 import com.meteocompare.app.domain.usecase.ForecastConsensus
 import java.time.Instant
 import kotlin.math.roundToInt
@@ -44,22 +45,15 @@ object WeatherScenarioBuilder {
         val familyWeights = ForecastConsensus.familyBalancedWeights(modelSummaries.map { it.model })
         val totalVoteWeight = familyWeights.values.sum().takeIf { it > 0.0 } ?: 1.0
         val totalFamilyCount = modelSummaries.map { ForecastConsensus.groupFor(it.model) }.distinct().size
-        val grouped = modelSummaries
-            .groupBy { ScenarioKey(it.kind, it.timing) }
+        val groups = modelSummaries.groupBy { ScenarioKey(it.kind, it.timing) }
             .map { (key, models) ->
-                models.toScenario(
-                    key,
-                    totalModelCount,
-                    totalFamilyCount,
-                    familyWeights,
-                    totalVoteWeight,
-                    startInstant
-                )
-            }
-            .sortedWith(
-                compareByDescending<WeatherScenario> { it.voteSharePercent ?: 0 }
-                    .thenByDescending { it.kind.importance }
-            )
+                Triple(key, models, models.sumOf { familyWeights[it.model] ?: 0.0 } * 100.0 / totalVoteWeight)
+            }.sortedWith(compareByDescending<Triple<ScenarioKey, List<ModelScenario>, Double>> { it.third }
+                .thenByDescending { it.first.kind.importance })
+        val shares = roundedScenarioShares(groups.map { it.third })
+        val grouped = groups.mapIndexed { index, (key, models, _) ->
+            models.toScenario(key, totalModelCount, totalFamilyCount, shares[index], startInstant)
+        }
 
         if (grouped.size <= maxScenarios) return grouped
 
@@ -131,10 +125,13 @@ object WeatherScenarioBuilder {
         // Do not suppress snow/ice/thunder or native wet evidence with missing amounts.
         val primaryWet = wetSamples.filter { sample ->
             sample.precipitation == null || sample.precipitation > PrecipitationThresholds.HOURLY_OCCURRENCE_MM ||
-                sample.condition in setOf(WeatherCondition.SNOW, WeatherCondition.SNOW_SHOWERS,
-                    WeatherCondition.FREEZING_RAIN, WeatherCondition.THUNDERSTORM)
+                sample.condition.isScenarioHazard()
         }
         val possibleWetSamples = samples.filter { it.occurrence == PrecipitationEvidence.UNCERTAIN || it.possibleWet }
+        val possibleEvents = possibleWetSamples.filter { sample ->
+            sample.precipitation == null || sample.precipitation > PrecipitationThresholds.HOURLY_OCCURRENCE_MM ||
+                sample.condition.isScenarioHazard()
+        }
         val wetConditions = primaryWet.mapNotNull { it.condition }
         val severeKind = when {
             WeatherCondition.THUNDERSTORM in wetConditions -> WeatherScenarioKind.THUNDERSTORM
@@ -147,10 +144,18 @@ object WeatherScenarioBuilder {
             primaryWet.any { it.condition == null } -> WeatherScenarioKind.PRECIPITATION_UNCERTAIN
             primaryWet.isNotEmpty() && wetConditions.all { it == WeatherCondition.RAIN_SHOWERS } -> WeatherScenarioKind.SHOWERS
             primaryWet.isNotEmpty() -> WeatherScenarioKind.RAIN
-            possibleWetSamples.any { it.precipitation == null || it.precipitation > PrecipitationThresholds.HOURLY_OCCURRENCE_MM } -> WeatherScenarioKind.PRECIPITATION_UNCERTAIN
+            possibleEvents.isNotEmpty() -> WeatherScenarioKind.PRECIPITATION_UNCERTAIN
             else -> dominantSky
         }
-        val timing = rainTiming((primaryWet + possibleWetSamples.filter { it.precipitation == null || it.precipitation > PrecipitationThresholds.HOURLY_OCCURRENCE_MM }).map { it.offset }.distinct())
+        // The title of a snow/ice/thunder scenario describes that hazard's timing,
+        // not an unrelated rain episode elsewhere in the twelve-hour period.
+        val timed = when (severeKind) {
+            WeatherScenarioKind.THUNDERSTORM -> primaryWet.filter { it.condition == WeatherCondition.THUNDERSTORM }
+            WeatherScenarioKind.FREEZING_RAIN -> primaryWet.filter { it.condition == WeatherCondition.FREEZING_RAIN }
+            WeatherScenarioKind.SNOW -> primaryWet.filter { it.condition == WeatherCondition.SNOW || it.condition == WeatherCondition.SNOW_SHOWERS }
+            else -> primaryWet + possibleEvents
+        }
+        val timing = rainTiming(timed.map { it.offset }.distinct())
 
         return ModelScenario(
             model = model,
@@ -170,6 +175,8 @@ object WeatherScenarioBuilder {
                     precipitationMm = sample?.precipitation,
                     cloudPercent = sample?.cloudCover,
                     gustKmh = sample?.gust,
+                    condition = sample?.condition,
+                    possibleEvent = sample != null && sample in possibleEvents,
                     wet = when {
                         sample == null -> null
                         sample in wetSamples -> true
@@ -184,6 +191,11 @@ object WeatherScenarioBuilder {
     }
 
     private fun drySkyKind(samples: List<Sample>, clouds: List<Int>): WeatherScenarioKind {
+        // Fog is a visibility phenomenon, independent of total cloud cover.
+        // Require a majority of the full horizon; short episodes remain secondary.
+        if (samples.count { it.condition == WeatherCondition.FOG } > SCENARIO_HOUR_COUNT / 2) {
+            return WeatherScenarioKind.FOG
+        }
         val cloudMedian = clouds.medianInt()
         if (cloudMedian != null) {
             val supported = samples.count { it.condition != null }
@@ -199,7 +211,6 @@ object WeatherScenarioBuilder {
         }
 
         val knownConditions = samples.mapNotNull { it.skyCondition ?: it.condition }
-        if (knownConditions.any { it == WeatherCondition.FOG }) return WeatherScenarioKind.OVERCAST
 
         // Sans cloud_cover, ne pas laisser une seule heure OVERCAST dominer les
         // onze autres heures sèches. On classe chaque état de ciel puis on prend
@@ -214,7 +225,11 @@ object WeatherScenarioBuilder {
                 else -> null
             }
         }
-        if (dryKinds.isEmpty()) return WeatherScenarioKind.DRY_UNSPECIFIED
+        if (dryKinds.isEmpty()) {
+            return if (samples.size == SCENARIO_HOUR_COUNT && samples.all {
+                    it.occurrence == PrecipitationEvidence.DRY || it.precipitation == 0.0
+                }) WeatherScenarioKind.DRY_UNSPECIFIED else WeatherScenarioKind.UNDETERMINED
+        }
         val counts = dryKinds.groupingBy { it }.eachCount()
         val best = counts.values.maxOrNull() ?: return WeatherScenarioKind.DRY_UNSPECIFIED
         val tied = counts.filterValues { it == best }.keys
@@ -244,15 +259,14 @@ object WeatherScenarioBuilder {
         key: ScenarioKey,
         totalModelCount: Int,
         totalFamilyCount: Int,
-        weights: Map<WeatherModel, Double>,
-        totalVoteWeight: Double,
+        voteShare: Int,
         startInstant: Instant
     ): WeatherScenario = WeatherScenario(
         kind = key.kind,
         timing = key.timing,
         modelCount = size,
         totalModelCount = totalModelCount,
-        voteSharePercent = (sumOf { weights[it.model] ?: 0.0 } * 100.0 / totalVoteWeight).roundToInt(),
+        voteSharePercent = voteShare,
         familyCount = map { ForecastConsensus.groupFor(it.model) }.distinct().size,
         totalFamilyCount = totalFamilyCount,
         temperatureMinC = mapNotNull { it.temperatureMinC }.minOrNull(),
@@ -311,7 +325,8 @@ object WeatherScenarioBuilder {
             WeatherScenarioKind.VARIABLE_SKY -> 2
             WeatherScenarioKind.CLEAR -> 1
             WeatherScenarioKind.DRY_UNSPECIFIED -> 0
-            WeatherScenarioKind.OTHER -> -1
+            WeatherScenarioKind.FOG -> 3
+            WeatherScenarioKind.UNDETERMINED, WeatherScenarioKind.OTHER -> -1
         }
 
     private fun List<Int>.medianInt(): Int? {
@@ -321,4 +336,14 @@ object WeatherScenarioBuilder {
         else ((this[middle - 1] + this[middle]) / 2.0).roundToInt()
     }
 
+}
+
+/** Largest remainder, on the full partition (including hidden groups). Stable ties
+ * follow the exact-weight order; never inflate the displayed subset to 100%. */
+internal fun roundedScenarioShares(shares: List<Double>): List<Int> {
+    if (shares.isEmpty()) return emptyList()
+    val floors = shares.map { kotlin.math.floor(it).toInt() }.toMutableList()
+    val remaining = (100 - floors.sum()).coerceIn(0, shares.size)
+    shares.indices.sortedByDescending { shares[it] - floors[it] }.take(remaining).forEach { floors[it]++ }
+    return floors
 }

@@ -1068,3 +1068,11 @@ private const val HOURLY_RAIN_THRESHOLD_MM = PrecipitationThresholds.HOURLY_OCCU
 private const val DAILY_RAIN_THRESHOLD_MM = PrecipitationThresholds.DAILY_OCCURRENCE_MM
 private const val MILLIS_PER_DAY = 86_400_000L
 private const val REGULAR_TIMELINE_STEP_HOURS = 1L
+
+internal val SimplifiedTimelinePoint.displayPrecipitationPercent: Int?
+    get() = com.meteocompare.app.domain.util.displayPrecipitationPercent(precipitationPercent, precipitationProbabilityRaw)
+internal val SimplifiedTimelinePoint.displayWindGustKmh: Double?
+    get() = com.meteocompare.app.domain.util.displayWindGust(windKmh, windGustKmh)
+
+internal val SimplifiedTimelinePoint.displayPrecipitationLabel: String?
+    get() = com.meteocompare.app.domain.util.displayPrecipitationLabel(precipitationPercent, precipitationProbabilityRaw)

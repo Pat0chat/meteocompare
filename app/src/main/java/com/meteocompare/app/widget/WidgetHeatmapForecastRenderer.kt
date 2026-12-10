@@ -190,7 +190,7 @@ internal object WidgetHeatmapForecastRenderer {
             canvas.drawRect(cardRect, panelPaint)
             if (index in anchorIndices) {
                 valuePaint.color = withAlpha(textColorArgb, 0xE0)
-                val probText = precipProb?.let { "$it%" } ?: "—"
+                val probText = com.meteocompare.app.domain.util.displayPrecipitationLabel(precipProb, conditionDiagnostics.getOrNull(index)?.precipitationProbabilityRaw) ?: "—"
                 val baseline = precipTop + precipBandHeight * 0.62f
                 drawFittedLabel(canvas, probText, centerX, baseline,
                     valuePaint, widthPx, anchorSlotWidthPx)

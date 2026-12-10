@@ -300,6 +300,10 @@ internal class WeatherNotifier(
             ?.takeIf { it >= MIN_DISPLAYED_PRECIPITATION_MM }
             ?.let { units.value(it, WeatherUnit.PRECIPITATION, 1, locale) }
         val probability = summary.precipitationProbabilityPercent
+        if (com.meteocompare.app.domain.util.isPrecipitationBelowRoundedThreshold(probability, summary.conditionDecision?.precipitationProbabilityRaw)) {
+            val risk = res.getString(R.string.public_precip_probability) + " <50%"
+            return if (amount == null) risk else "$risk · $amount ${units.precipitationUnit}"
+        }
         return when {
             probability != null && amount != null -> res.getString(
                 R.string.notification_daily_precipitation_with_amount,

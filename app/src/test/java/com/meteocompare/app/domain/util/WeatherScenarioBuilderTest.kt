@@ -305,6 +305,97 @@ class WeatherScenarioBuilderTest {
         assertEquals(null, WeatherScenarioBuilder.next12h(forecastOf(WeatherModel.GFS to first, WeatherModel.ECMWF to missing), now).single().gustChange)
     }
 
+    @Test
+    fun `all precipitation families retain their kind and timing`() {
+        val kinds = listOf(51 to WeatherScenarioKind.RAIN, 61 to WeatherScenarioKind.RAIN,
+            80 to WeatherScenarioKind.SHOWERS, 71 to WeatherScenarioKind.SNOW, 85 to WeatherScenarioKind.SNOW,
+            56 to WeatherScenarioKind.FREEZING_RAIN, 66 to WeatherScenarioKind.FREEZING_RAIN,
+            95 to WeatherScenarioKind.THUNDERSTORM)
+        for ((code, kind) in kinds) for ((offsets, timing) in listOf(
+            setOf(0, 1, 2) to WeatherScenarioTiming.EARLY, setOf(4, 5, 6) to WeatherScenarioTiming.MIDDLE,
+            setOf(9, 10, 11) to WeatherScenarioTiming.LATE, setOf(0, 11) to WeatherScenarioTiming.THROUGHOUT)) {
+            val source = timedHourly(offsets).copy(weatherCode = List(13) { if (it - 1 in offsets) code else 3 })
+            val result = WeatherScenarioBuilder.next12h(forecastOf(WeatherModel.GFS to source), now).single()
+            assertEquals("WMO $code / $offsets", kind, result.kind)
+            assertEquals("WMO $code / $offsets", timing, result.timing)
+            assertEquals(offsets, result.eventWindows.flatMap { it.startOffset until it.endOffset }.toSet())
+            assertEquals(offsets.size.toDouble(), result.precipitationMaxMm ?: error("missing total"), 0.0)
+        }
+    }
+
+    @Test
+    fun `mixed rain and late snow keeps hazard timing and all event windows`() {
+        val source = timedHourly(setOf(0, 1, 2, 10, 11)).copy(
+            weatherCode = List(13) { when (it - 1) { 0, 1, 2 -> 61; 10, 11 -> 71; else -> 3 } })
+        val result = WeatherScenarioBuilder.next12h(forecastOf(WeatherModel.GFS to source), now).single()
+        assertEquals(WeatherScenarioKind.SNOW, result.kind)
+        assertEquals(WeatherScenarioTiming.LATE, result.timing)
+        assertEquals(listOf(ScenarioWindow(0, 3), ScenarioWindow(10, 12)), result.eventWindows)
+        assertEquals(5.0, result.precipitationMaxMm ?: error("missing total"), 0.0)
+    }
+
+    @Test
+    fun `possible rain keeps explicit windows but not a confirmed wet vote`() {
+        val source = timedHourly(setOf(2, 8)).copy(weatherCode = List(13) { 3 },
+            precipitationProbability = List(13) { 20 })
+        val result = WeatherScenarioBuilder.next12h(forecastOf(WeatherModel.GFS to source), now).single()
+        assertEquals(WeatherScenarioKind.PRECIPITATION_UNCERTAIN, result.kind)
+        assertTrue(result.wetWindows.isEmpty())
+        assertEquals(listOf(ScenarioWindow(2, 3), ScenarioWindow(8, 9)), result.eventWindows)
+        assertEquals(null, result.members.single().hours[2].wet)
+        assertTrue(result.members.single().hours[2].possibleEvent)
+    }
+
+    @Test
+    fun `liquid traces never create rain or bridge measurable events`() {
+        val source = timedHourly(setOf(0, 5)).copy(
+            precipitation = listOf(99.0) + List(12) { if (it == 0 || it == 5) 1.0 else 0.05 },
+            weatherCode = List(13) { if (it - 1 in setOf(0, 5)) 61 else 51 })
+        val result = WeatherScenarioBuilder.next12h(forecastOf(WeatherModel.GFS to source), now).single()
+        assertEquals(WeatherScenarioKind.RAIN, result.kind)
+        assertEquals(listOf(ScenarioWindow(0, 1), ScenarioWindow(5, 6)), result.eventWindows)
+        assertEquals(listOf(ScenarioWindow(1, 5), ScenarioWindow(6, 12)), result.traceWindows)
+        val traces = source.copy(precipitation = List(13) { 0.05 }, weatherCode = List(13) { 51 })
+        val dry = WeatherScenarioBuilder.next12h(forecastOf(WeatherModel.GFS to traces), now).single()
+        assertEquals(WeatherScenarioKind.VARIABLE_SKY, dry.kind)
+        assertEquals(WeatherScenarioTiming.NONE, dry.timing)
+        assertTrue(dry.eventWindows.isEmpty())
+    }
+
+    @Test
+    fun `fog remains distinct from clouds and short episodes stay secondary`() {
+        val base = timedHourly(emptySet()).copy(cloudCover = List(13) { 5 })
+        val fog = WeatherScenarioBuilder.next12h(forecastOf(WeatherModel.GFS to base.copy(weatherCode = List(13) { 45 })), now).single()
+        assertEquals(WeatherScenarioKind.FOG, fog.kind)
+        assertEquals(listOf(ScenarioWindow(0, 12)), fog.fogWindows)
+        val transient = base.copy(weatherCode = List(13) { if (it in 0..2) 45 else 0 })
+        val sky = WeatherScenarioBuilder.next12h(forecastOf(WeatherModel.GFS to transient), now).single()
+        assertEquals(WeatherScenarioKind.CLEAR, sky.kind)
+        assertEquals(listOf(ScenarioWindow(0, 3)), sky.fogWindows)
+        assertTrue(sky.eventWindows.isEmpty())
+    }
+
+    @Test
+    fun `temperature alone cannot assert dry weather`() {
+        val base = timedHourly(emptySet()).copy(weatherCode = emptyList(), cloudCover = emptyList())
+        val dry = WeatherScenarioBuilder.next12h(forecastOf(WeatherModel.GFS to base), now).single()
+        assertEquals(WeatherScenarioKind.DRY_UNSPECIFIED, dry.kind)
+        val unknown = WeatherScenarioBuilder.next12h(forecastOf(WeatherModel.GFS to base.copy(precipitation = emptyList())), now).single()
+        assertEquals(WeatherScenarioKind.UNDETERMINED, unknown.kind)
+        assertTrue(unknown.members.single().hours.all { it.wet == null })
+    }
+
+    @Test
+    fun `veiled overcast and variable sky remain distinct`() {
+        val base = timedHourly(emptySet()).copy(weatherCode = List(13) { 3 }, cloudCover = List(13) { 100 })
+        val veil = base.copy(cloudCoverLow = List(13) { 0 }, cloudCoverMid = List(13) { 0 },
+            cloudCoverHigh = List(13) { 100 }, sunshineDuration = List(13) { 3600.0 }, directNormalIrradiance = List(13) { 600.0 })
+        val groups = WeatherScenarioBuilder.next12h(forecastOf(WeatherModel.GFS to base, WeatherModel.ECMWF to veil,
+            WeatherModel.ICON_GLOBAL to base.copy(cloudCover = List(13) { 55 })), now, maxScenarios = 10)
+        assertEquals(setOf(WeatherScenarioKind.OVERCAST, WeatherScenarioKind.VEILED, WeatherScenarioKind.VARIABLE_SKY), groups.map { it.kind }.toSet())
+        assertEquals(100, groups.sumOf { it.voteSharePercent ?: 0 })
+    }
+
     private fun timedHourly(wet: Set<Int>, gusts: List<Double> = List(12) { 20.0 }): HourlyForecast = HourlyForecast(
         timestamps = (0..12).map { now.plusSeconds(it * 3600L) },
         temperature2m = List(13) { 15.0 },

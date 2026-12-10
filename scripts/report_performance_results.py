@@ -11,6 +11,11 @@ from pathlib import Path
 import sys
 import xml.etree.ElementTree as ET
 
+try:
+    from scripts.performance_environment import metadata, comparison_note, describe
+except ModuleNotFoundError:  # direct script invocation
+    from performance_environment import metadata, comparison_note, describe
+
 CLASS = 'com.meteocompare.benchmark.AppMacrobenchmark'
 METHODS = ('startupAndHomeScroll_withBaselineProfile', 'startupAndHomeScroll_withoutCompilation')
 FIXTURE_CLASS = 'com.meteocompare.benchmark.FixtureMacrobenchmark'
@@ -121,10 +126,12 @@ def main(argv=None):
     parser.add_argument('--output', type=Path)
     parser.add_argument('--json-output', type=Path)
     parser.add_argument('--baseline', type=Path)
+    parser.add_argument('--environment', type=Path, default=Path('performance-environment.log'))
     args = parser.parse_args(argv)
     snapshot = {}
     rows, errors = collect(args.results, args.outputs, snapshot)
     comparison = []
+    snapshot["metadata"] = metadata(args.environment, args.outputs)
     if not errors and args.json_output:
         args.json_output.write_text(json.dumps(snapshot, indent=2, allow_nan=False) + '\n', encoding='utf-8')
     if not errors and args.baseline:
@@ -151,7 +158,9 @@ def main(argv=None):
              f'Validation de l’exécution : **{"ÉCHEC" if errors else "OK"}**', '',
              '| Scénario | Métrique | Statistiques (unité dans le nom) |', '|---|---|---|']
     lines.extend('| ' + ' | '.join(map(cell, row)) + ' |' for row in rows)
+    lines.extend([''] + describe(snapshot['metadata']))
     if comparison:
+        lines.extend(['', comparison_note(snapshot['metadata'], baseline.get('metadata')), ''])
         lines.extend(['', '### Comparaison indicative avec un run précédent (même environnement recommandé)', '', '| Métrique | Avant | Après | Delta |', '|---|---:|---:|---:|'])
         lines.extend(f'| {cell(key)} | {old:.3f} | {new:.3f} | {delta:+.3f} |' for key, old, new, delta in comparison)
     if args.baseline and not errors:

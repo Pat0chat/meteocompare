@@ -689,13 +689,13 @@
     <string name="home_scenario_dry_unspecified">Kuru, hava durumu bilgisi yok</string>
     <string name="home_scenario_overcast">Kuru ve çoğunlukla kapalı</string>
     <string name="home_scenario_showers_early">Dönemin başında sağanak</string>
-    <string name="home_scenario_showers_middle">Önümüzdeki saatlerde sağanak</string>
+    <string name="home_scenario_showers_middle">Dönemin ortalarına doğru sağanak</string>
     <string name="home_scenario_showers_late">Daha geç saatlerde sağanak</string>
-    <string name="home_scenario_showers_throughout">Süreğen sağanak yağışlar</string>
+    <string name="home_scenario_showers_throughout">Dönem boyunca sağanak</string>
     <string name="home_scenario_rain_early">Ağırlıkla dönem başında yağmur</string>
-    <string name="home_scenario_rain_middle">Önümüzdeki saatlerde yağmur</string>
+    <string name="home_scenario_rain_middle">Dönemin ortalarına doğru yağmur</string>
     <string name="home_scenario_rain_late">Ağırlıkla daha geç saatlerde yağmur</string>
-    <string name="home_scenario_rain_throughout">Süreğen yağmur</string>
+    <string name="home_scenario_rain_throughout">Dönem boyunca yağmur</string>
     <string name="home_scenario_snow">Kar senaryosu</string>
     <string name="home_scenario_freezing_rain">Donan yağmur riski</string>
     <string name="home_scenario_thunderstorm">Gök gürültülü fırtına senaryosu</string>
@@ -1380,7 +1380,7 @@
     <string name="public_partial_explanation">Bu dönem için bazı veriler eksik.</string>
     <string name="public_precip_probability">Yağış olasılığı</string>
     <string name="public_precip_amount">Beklenen miktar</string>
-    <string name="home_scenario_trace_windows">Birkaç damla olabilir: %1$s</string>
+    <string name="home_scenario_trace_windows">İz miktarda yağış olabilir: %1$s</string>
     <string name="public_scenario_clear_between_rain">Yağış aralarında açık gökyüzü</string>
     <string name="public_variable_rain">Değişken hava, yağmur</string>
     <string name="condition_secondary_possible">Ayrıca mümkün: %1$s</string>
@@ -1434,4 +1434,12 @@
     <string name="persistent_weather_wind">Rüzgâr · %1$s</string>
     <string name="persistent_weather_precip_short">Yağış</string>
     <string name="persistent_weather_agreement_short">Uyum</string>
+    <string name="public_cloudy_snow_possible">Kapalı, kar olası</string>
+    <string name="public_rain_possible">Yağmur olası</string>
+    <string name="public_variable_rain_possible">Değişken bulutluluk, yağmur olası</string>
+    <string name="home_scenario_timing_early">%1$s · çoğunlukla başlangıçta</string>
+    <string name="home_scenario_timing_middle">%1$s · dönemin ortasında</string>
+    <string name="home_scenario_timing_late">%1$s · çoğunlukla daha sonra</string>
+    <string name="home_scenario_timing_throughout">%1$s · dönem boyunca</string>
+    <string name="home_scenario_fog_windows">Sis olabilir: %1$s</string>
 </resources>

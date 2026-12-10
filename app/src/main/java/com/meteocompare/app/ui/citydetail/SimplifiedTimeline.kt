@@ -884,7 +884,7 @@ private fun TimelinePointColumn(
         }
 
         PrecipitationHeatIndicator(
-            probability = point.precipitationPercent,
+            probability = point.displayPrecipitationPercent,
             accent = precipitationAccent
         )
 
@@ -892,7 +892,7 @@ private fun TimelinePointColumn(
         // additional empty rows. Every range obeys the same visibility switch.
         TimelineMetric(
             icon = Icons.Outlined.WaterDrop,
-            value = point.precipitationPercent?.let { "$it%" } ?: "—",
+            value = point.displayPrecipitationLabel ?: "—",
             tint = precipitationAccent,
             compact = showDailyRanges,
             range = if (showDailyRanges)
@@ -978,7 +978,7 @@ private fun TimelinePointColumn(
             rangeTag = "${rangePrefix}_wind_range"
         )
         TimelineSupportingText(
-            text = point.windGustKmh?.let { stringResource(R.string.timeline_wind_gust, it) } ?: "—",
+            text = point.displayWindGustKmh?.let { stringResource(R.string.timeline_wind_gust, it) } ?: "—",
             compact = showDailyRanges,
             range = if (showDailyRanges)
                 timelineMetricRange(point, TimelineRangeMetric.WIND_GUST, units, displayLocale) else null,

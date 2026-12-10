@@ -9,6 +9,11 @@ import statistics
 import sys
 import xml.etree.ElementTree as ET
 
+try:
+    from scripts.performance_environment import metadata, comparison_note, describe
+except ModuleNotFoundError:  # direct script invocation
+    from performance_environment import metadata, comparison_note, describe
+
 CLASS = 'com.meteocompare.app.performance.WeatherPerformanceTest'
 BATCHES = {'cape_24h': 20, 'convection_10d': 5, 'thermal_10d': 100, 'era5_10y': 5, 'timeline_10d': 3}
 SCHEMA = 'meteocompare-weather-perf-v1'
@@ -67,19 +72,22 @@ def main(argv=None):
     parser.add_argument('--output', type=Path, default=Path('weather-performance.json'))
     parser.add_argument('--summary', type=Path)
     parser.add_argument('--baseline', type=Path)
+    parser.add_argument('--environment', type=Path, default=Path('performance-environment.log'))
     args = parser.parse_args(argv)
     lines = ['## JVM — calculs météo synthétiques hors ligne', '',
              'Médianes de 12 lots après échauffement. Allocations du thread JVM, pas mémoire Android.', '']
     status = 0
     try:
         current = collect(args.results)
+        current["metadata"] = metadata(args.environment)
         args.output.write_text(json.dumps(current, indent=2, allow_nan=False) + '\n', encoding='utf-8')
         lines += ['| Calcul | ns/op | octets alloués/op |', '|---|---:|---:|']
         for name, row in current['workloads'].items():
             lines.append(f'| {name} | {row["ns_per_operation"]:.1f} | {row["bytes_per_operation"]:.1f} |')
+        lines += [''] + describe(current["metadata"])
         if args.baseline:
             previous = json.loads(args.baseline.read_text(encoding='utf-8'))
-            lines += ['', '### Comparaison indicative (même environnement recommandé)', '',
+            lines += ['', comparison_note(current['metadata'], previous.get('metadata')), '', '### Comparaison indicative (même environnement recommandé)', '',
                       '| Calcul | Métrique | Avant | Après | Variation |', '|---|---|---:|---:|---:|']
             for name, key, old, new, delta in compare(current, previous):
                 change = 'n/a' if delta is None else f'{delta:+.1f}%'

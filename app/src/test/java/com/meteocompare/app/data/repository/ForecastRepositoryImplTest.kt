@@ -1122,6 +1122,23 @@ class ForecastRepositoryImplTest {
     }
 
     @Test
+    fun `presentation only reads never fetch even on an empty cache`() = runTest {
+        coEvery { cacheDao.getForCity(paris.id) } returns emptyList()
+        assertEquals(null, repository.readCachedCityForecast(paris, listOf(WeatherModel.GFS)))
+        coEvery { cacheDao.getForCity(paris.id) } returns listOf(
+            ForecastCacheEntity(paris.id, WeatherModel.GFS.apiKey,
+                responseJson = json.encodeToString(ForecastResponseDto.serializer(), sampleDto),
+                fetchedAtEpochMs = System.currentTimeMillis())
+        )
+        assertEquals(setOf(WeatherModel.GFS), repository.readCachedCityForecast(paris,
+            listOf(WeatherModel.GFS, WeatherModel.ICON_EU))?.seriesByModel?.keys)
+        coVerify(exactly = 0) {
+            api.getForecastBatched(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+        }
+        coVerify(exactly = 0) { evolutionRecorder.record(any()) }
+    }
+
+    @Test
     fun `manual mode allows initial download with no usable cache`() = runTest {
         coEvery { cacheDao.getForCity(paris.id) } returns emptyList()
         coEvery {

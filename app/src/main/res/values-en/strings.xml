@@ -691,13 +691,13 @@
     <string name="home_scenario_dry_unspecified">Dry, sky condition unavailable</string>
     <string name="home_scenario_overcast">Dry and mostly overcast</string>
     <string name="home_scenario_showers_early">Showers early in the period</string>
-    <string name="home_scenario_showers_middle">Showers over the next hours</string>
+    <string name="home_scenario_showers_middle">Showers around mid-period</string>
     <string name="home_scenario_showers_late">Showers later</string>
-    <string name="home_scenario_showers_throughout">Persistent showers</string>
+    <string name="home_scenario_showers_throughout">Showers across the period</string>
     <string name="home_scenario_rain_early">Rain mainly early</string>
-    <string name="home_scenario_rain_middle">Rain over the next hours</string>
+    <string name="home_scenario_rain_middle">Rain around mid-period</string>
     <string name="home_scenario_rain_late">Rain mainly later</string>
-    <string name="home_scenario_rain_throughout">Persistent rain</string>
+    <string name="home_scenario_rain_throughout">Rain across the period</string>
     <string name="home_scenario_snow">Snow scenario</string>
     <string name="home_scenario_freezing_rain">Freezing rain risk</string>
     <string name="home_scenario_thunderstorm">Thunderstorm scenario</string>
@@ -1383,7 +1383,7 @@
     <string name="public_partial_explanation">Some data is missing for this period.</string>
     <string name="public_precip_probability">Precipitation chance</string>
     <string name="public_precip_amount">Forecast amount</string>
-    <string name="home_scenario_trace_windows">A few drops possible: %1$s</string>
+    <string name="home_scenario_trace_windows">Possible traces of precipitation: %1$s</string>
     <string name="public_scenario_clear_between_rain">Clear spells between rain</string>
     <string name="public_variable_rain">Variable weather with rain</string>
     <string name="condition_secondary_possible">Also possible: %1$s</string>
@@ -1437,4 +1437,12 @@
     <string name="persistent_weather_wind">Wind · %1$s</string>
     <string name="persistent_weather_precip_short">Precip.</string>
     <string name="persistent_weather_agreement_short">Agreement</string>
+    <string name="public_cloudy_snow_possible">Overcast, snow possible</string>
+    <string name="public_rain_possible">Rain possible</string>
+    <string name="public_variable_rain_possible">Variable sky, rain possible</string>
+    <string name="home_scenario_timing_early">%1$s · mainly early</string>
+    <string name="home_scenario_timing_middle">%1$s · around mid-period</string>
+    <string name="home_scenario_timing_late">%1$s · mainly later</string>
+    <string name="home_scenario_timing_throughout">%1$s · across the period</string>
+    <string name="home_scenario_fog_windows">Possible fog: %1$s</string>
 </resources>

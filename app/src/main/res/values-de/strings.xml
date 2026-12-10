@@ -676,13 +676,13 @@ Daten</string>
     <string name="home_scenario_dry_unspecified">Trocken, Himmelszustand nicht verfügbar</string>
     <string name="home_scenario_overcast">Trocken und überwiegend bedeckt</string>
     <string name="home_scenario_showers_early">Schauer zu Beginn des Zeitraums</string>
-    <string name="home_scenario_showers_middle">Schauer in den nächsten Stunden</string>
+    <string name="home_scenario_showers_middle">Schauer etwa zur Mitte</string>
     <string name="home_scenario_showers_late">Später Schauer</string>
-    <string name="home_scenario_showers_throughout">Anhaltende Schauer</string>
+    <string name="home_scenario_showers_throughout">Schauer im Zeitraum</string>
     <string name="home_scenario_rain_early">Regen vor allem zu Beginn</string>
-    <string name="home_scenario_rain_middle">Regen in den nächsten Stunden</string>
+    <string name="home_scenario_rain_middle">Regen etwa zur Mitte</string>
     <string name="home_scenario_rain_late">Regen vor allem später</string>
-    <string name="home_scenario_rain_throughout">Anhaltender Regen</string>
+    <string name="home_scenario_rain_throughout">Regen im Zeitraum</string>
     <string name="home_scenario_snow">Schneeszenario</string>
     <string name="home_scenario_freezing_rain">Risiko für gefrierenden Regen</string>
     <string name="home_scenario_thunderstorm">Gewitterszenario</string>
@@ -1366,7 +1366,7 @@ Daten</string>
     <string name="public_partial_explanation">Für diesen Zeitraum fehlen einige Daten.</string>
     <string name="public_precip_probability">Niederschlagsrisiko</string>
     <string name="public_precip_amount">Erwartete Menge</string>
-    <string name="home_scenario_trace_windows">Einzelne Tropfen möglich: %1$s</string>
+    <string name="home_scenario_trace_windows">Niederschlagsspuren möglich: %1$s</string>
     <string name="public_scenario_clear_between_rain">Auflockerungen zwischen Regenphasen</string>
     <string name="public_variable_rain">Wechselhaft mit Regen</string>
     <string name="condition_secondary_possible">Auch möglich: %1$s</string>
@@ -1420,4 +1420,12 @@ Daten</string>
     <string name="persistent_weather_wind">Wind · %1$s</string>
     <string name="persistent_weather_precip_short">Niederschl.</string>
     <string name="persistent_weather_agreement_short">Konsens</string>
+    <string name="public_cloudy_snow_possible">Bedeckt, Schnee möglich</string>
+    <string name="public_rain_possible">Regen möglich</string>
+    <string name="public_variable_rain_possible">Wechselnde Bewölkung, Regen möglich</string>
+    <string name="home_scenario_timing_early">%1$s · vor allem zu Beginn</string>
+    <string name="home_scenario_timing_middle">%1$s · etwa zur Mitte</string>
+    <string name="home_scenario_timing_late">%1$s · vor allem später</string>
+    <string name="home_scenario_timing_throughout">%1$s · über den Zeitraum</string>
+    <string name="home_scenario_fog_windows">Nebel möglich: %1$s</string>
 </resources>

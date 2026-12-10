@@ -66,6 +66,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -151,9 +152,14 @@ class CityListViewModel @Inject constructor(
         return isForecastStale(forecast.fetchedAt, now)
     }
 
+    // One decoding of the favorites JSON for the four long-lived Home consumers.
+    // Keep direct repository reads at destructive/action boundaries, not replayed state.
+    private val favorites = cityRepository.observeFavorites()
+        .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
+
     /** UI-only signal: the clock can expose the action, but never starts a network request. */
     val manualRefreshNeeded: StateFlow<Boolean> = combine(
-        cityRepository.observeFavorites(),
+        favorites,
         rawForecastsById,
         userPreferences.observeRefreshInterval(),
         freshnessNow
@@ -201,7 +207,7 @@ class CityListViewModel @Inject constructor(
     }
 
     val uiState: StateFlow<CityListUiState> = combine(
-        cityRepository.observeFavorites(),
+        favorites,
         forecastsById,
         _isRefreshing,
         _isOnline,
@@ -296,7 +302,7 @@ class CityListViewModel @Inject constructor(
             val restoredId = runSuspendCatching {
                 userPreferences.observeHomeExpandedCityId().first()
             }.getOrNull()
-            cityRepository.observeFavorites()
+            favorites
                 .map { cities -> cities.map { it.id } }
                 .distinctUntilChanged()
                 .collect { cityIds ->
@@ -416,7 +422,7 @@ class CityListViewModel @Inject constructor(
         // que la question cible.
         viewModelScope.launch {
             combine(
-                cityRepository.observeFavorites(),
+                favorites,
                 userPreferences.observeEnabledModels(),
                 userPreferences.observeRefreshInterval()
             ) { cities, models, interval ->

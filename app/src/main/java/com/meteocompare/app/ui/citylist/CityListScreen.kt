@@ -263,7 +263,6 @@ fun CityListScreen(
     }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val manualRefreshNeeded by viewModel.manualRefreshNeeded.collectAsStateWithLifecycle()
-    val addState by viewModel.addCityState.collectAsStateWithLifecycle()
     val homeExpansion by viewModel.homeExpansion.collectAsStateWithLifecycle()
     var showAddSheet by rememberSaveable { mutableStateOf(false) }
     var showDonationDialog by rememberSaveable { mutableStateOf(false) }
@@ -359,6 +358,7 @@ fun CityListScreen(
         }
 
         if (showAddSheet) {
+            val addState by viewModel.addCityState.collectAsStateWithLifecycle()
             AddCitySheet(
                 state = addState,
                 onQueryChanged = viewModel::onSearchQueryChanged,
@@ -683,9 +683,9 @@ internal fun CityList(
                 onPersistentToggle = onPersistentCityToggled?.let { action -> { action(state.city.id, persistentCityKey(state.city.id) !in persistentCityIds) } },
                 onRetry = { onRetry(state.city) },
                 onMarineAction = { onMarineAction(state.city) },
-                currentLocationUpdatedAt = currentLocationUpdatedAt,
+                currentLocationUpdatedAt = currentLocationUpdatedAt.takeIf { CurrentLocationStore.isCurrentCity(state.city.id) },
                 onCurrentLocationRefresh = onCurrentLocationRefresh,
-                isLocating = isLocating,
+                isLocating = isLocating && CurrentLocationStore.isCurrentCity(state.city.id),
                 isSelected = state.city.id == selectedCityId,
                 selectionEnabled = selectionEnabled,
                 // Match the card's height morph, instead of using the default
@@ -1886,7 +1886,7 @@ private fun windMetricPresentation(
     return MetricPresentation(
         value = windValue(score, units = units, locale = locale),
         unit = units.windUnit,
-        supporting = gust?.let {
+        supporting = gust?.takeIf { com.meteocompare.app.domain.util.displayWindGust(score.maxValue, it.maxValue) != null }?.let {
             stringResource(
                 R.string.metric_gust_supporting,
                 units.value(it.maxValue, WeatherUnit.WIND_SPEED, locale = locale)
@@ -2122,7 +2122,7 @@ internal fun HomeWeatherFooter(
                             onClick = { selectedScenario = scenario },
                             // Approximate the scenario's representative hour rather than
                             // using the phone's theme or a fixed 6-18 h window.
-                            isNight = nightFlags.getOrNull(scenario.wetWindows.firstOrNull()?.startOffset ?: when (scenario.timing) {
+                            isNight = nightFlags.getOrNull(scenario.eventWindows.firstOrNull()?.startOffset ?: when (scenario.timing) {
                                 WeatherScenarioTiming.EARLY -> 1
                                 WeatherScenarioTiming.MIDDLE -> 5
                                 WeatherScenarioTiming.LATE -> 10
@@ -2232,28 +2232,45 @@ internal fun HomeWeatherScenarioRow(
 
 @Composable
 internal fun weatherScenarioTitle(scenario: WeatherScenario): String = when (scenario.kind) {
-    WeatherScenarioKind.CLEAR -> stringResource(if (scenario.traceWindows.isNotEmpty()) R.string.weather_clear else R.string.home_scenario_clear)
+    WeatherScenarioKind.CLEAR -> stringResource(if (scenario.traceWindows.isNotEmpty() ||
+        scenario.members.any { member -> member.hours.any { it.wet != false } }) R.string.weather_clear else R.string.home_scenario_clear)
     WeatherScenarioKind.VARIABLE_SKY -> stringResource(R.string.home_scenario_variable_sky)
     WeatherScenarioKind.VEILED -> stringResource(R.string.weather_veiled)
     WeatherScenarioKind.OVERCAST -> stringResource(R.string.home_scenario_overcast)
     WeatherScenarioKind.DRY_UNSPECIFIED -> stringResource(R.string.home_scenario_dry_unspecified)
-    WeatherScenarioKind.SHOWERS -> if (scenario.wetWindows.isNotEmpty()) stringResource(R.string.weather_rain_showers) else when (scenario.timing) {
+    WeatherScenarioKind.SHOWERS -> when (scenario.timing) {
         WeatherScenarioTiming.EARLY -> stringResource(R.string.home_scenario_showers_early)
         WeatherScenarioTiming.LATE -> stringResource(R.string.home_scenario_showers_late)
         WeatherScenarioTiming.THROUGHOUT -> stringResource(R.string.home_scenario_showers_throughout)
-        else -> stringResource(R.string.home_scenario_showers_middle)
+        WeatherScenarioTiming.MIDDLE -> stringResource(R.string.home_scenario_showers_middle)
+        WeatherScenarioTiming.NONE -> stringResource(R.string.weather_rain_showers)
     }
-    WeatherScenarioKind.RAIN -> if (scenario.wetWindows.isNotEmpty()) stringResource(R.string.weather_rain) else when (scenario.timing) {
+    WeatherScenarioKind.RAIN -> when (scenario.timing) {
         WeatherScenarioTiming.EARLY -> stringResource(R.string.home_scenario_rain_early)
         WeatherScenarioTiming.LATE -> stringResource(R.string.home_scenario_rain_late)
         WeatherScenarioTiming.THROUGHOUT -> stringResource(R.string.home_scenario_rain_throughout)
-        else -> stringResource(R.string.home_scenario_rain_middle)
+        WeatherScenarioTiming.MIDDLE -> stringResource(R.string.home_scenario_rain_middle)
+        WeatherScenarioTiming.NONE -> stringResource(R.string.weather_rain)
     }
-    WeatherScenarioKind.SNOW -> stringResource(R.string.home_scenario_snow)
-    WeatherScenarioKind.FREEZING_RAIN -> stringResource(R.string.home_scenario_freezing_rain)
-    WeatherScenarioKind.THUNDERSTORM -> stringResource(R.string.home_scenario_thunderstorm)
-    WeatherScenarioKind.PRECIPITATION_UNCERTAIN -> stringResource(R.string.home_scenario_precipitation_uncertain)
+    WeatherScenarioKind.SNOW -> timedScenarioTitle(R.string.home_scenario_snow, scenario.timing)
+    WeatherScenarioKind.FREEZING_RAIN -> timedScenarioTitle(R.string.home_scenario_freezing_rain, scenario.timing)
+    WeatherScenarioKind.THUNDERSTORM -> timedScenarioTitle(R.string.home_scenario_thunderstorm, scenario.timing)
+    WeatherScenarioKind.PRECIPITATION_UNCERTAIN -> timedScenarioTitle(R.string.home_scenario_precipitation_uncertain, scenario.timing)
+    WeatherScenarioKind.FOG -> stringResource(R.string.weather_fog)
+    WeatherScenarioKind.UNDETERMINED -> stringResource(R.string.weather_unknown)
     WeatherScenarioKind.OTHER -> stringResource(R.string.home_scenario_other)
+}
+
+@Composable
+private fun timedScenarioTitle(label: Int, timing: WeatherScenarioTiming): String {
+    val phenomenon = stringResource(label)
+    return when (timing) {
+        WeatherScenarioTiming.NONE -> phenomenon
+        WeatherScenarioTiming.EARLY -> stringResource(R.string.home_scenario_timing_early, phenomenon)
+        WeatherScenarioTiming.MIDDLE -> stringResource(R.string.home_scenario_timing_middle, phenomenon)
+        WeatherScenarioTiming.LATE -> stringResource(R.string.home_scenario_timing_late, phenomenon)
+        WeatherScenarioTiming.THROUGHOUT -> stringResource(R.string.home_scenario_timing_throughout, phenomenon)
+    }
 }
 
 private fun scenarioRepresentativeCondition(kind: WeatherScenarioKind): WeatherCondition? = when (kind) {
@@ -2261,7 +2278,8 @@ private fun scenarioRepresentativeCondition(kind: WeatherScenarioKind): WeatherC
     WeatherScenarioKind.VARIABLE_SKY -> WeatherCondition.PARTLY_CLOUDY
     WeatherScenarioKind.VEILED -> WeatherCondition.VEILED
     WeatherScenarioKind.OVERCAST -> WeatherCondition.OVERCAST
-    WeatherScenarioKind.DRY_UNSPECIFIED -> null
+    WeatherScenarioKind.DRY_UNSPECIFIED, WeatherScenarioKind.UNDETERMINED -> null
+    WeatherScenarioKind.FOG -> WeatherCondition.FOG
     WeatherScenarioKind.SHOWERS -> WeatherCondition.RAIN_SHOWERS
     WeatherScenarioKind.RAIN -> WeatherCondition.RAIN
     WeatherScenarioKind.SNOW -> WeatherCondition.SNOW

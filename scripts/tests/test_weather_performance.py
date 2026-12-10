@@ -36,7 +36,9 @@ class WeatherPerformanceReportTest(unittest.TestCase):
         self.assertTrue(all(row[-1] == 0 for row in report.compare(current, current)))
         output = self.root / 'out.json'
         self.assertEqual(0, report.main(['--results', str(self.root), '--output', str(output)]))
-        self.assertEqual(current, json.loads(output.read_text(encoding='utf-8')))
+        written = json.loads(output.read_text(encoding='utf-8'))
+        self.assertIn('host', written.pop('metadata'))
+        self.assertEqual(current, written)
 
     def test_incomplete_duplicate_and_skipped_rejected(self):
         with self.assertRaises(ValueError):

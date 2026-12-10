@@ -98,10 +98,11 @@ internal class PersistentWeatherNotifier(context: Context) {
         val locale = res.resources.configuration.locales[0]
         fun temp(v: Double?) = units.temp(v, locale = locale)
         fun label(d: ConditionDecision?) = res.getString(forecastConditionLabelRes(d?.condition, d))
-        fun chance(p: Int?) = p?.let { res.getString(R.string.public_precip_probability) + " $it%" }
+        fun chance(p: Int?, d: ConditionDecision?) = com.meteocompare.app.domain.util.displayPrecipitationLabel(p, d?.precipitationProbabilityRaw)
+            ?.let { res.getString(R.string.public_precip_probability) + " $it" }
         val title = listOfNotNull(snapshot.name, snapshot.temperature?.let { temp(it) }).joinToString(" · ")
         val condition = if (snapshot.current == null) res.getString(R.string.condition_forecast_unavailable) else label(snapshot.current)
-        val text = listOfNotNull(condition, snapshot.apparent?.let { res.getString(R.string.apparent_temperature_summary, temp(it)) }, chance(snapshot.probability)).joinToString(" · ")
+        val text = listOfNotNull(condition, snapshot.apparent?.let { res.getString(R.string.apparent_temperature_summary, temp(it)) }, chance(snapshot.probability, snapshot.current)).joinToString(" · ")
         val zone = resolveZoneOrUtc(snapshot.zone)
         val public = publicForecastCondition(snapshot.current?.condition, snapshot.current)
         fun color(id: Int) = ContextCompat.getColor(res, id)
@@ -144,9 +145,9 @@ internal class PersistentWeatherNotifier(context: Context) {
             // Separate values and labels, rather than a single ellipsized summary sentence.
             setTextViewText(R.id.persistent_weather_apparent, temp(snapshot.apparent))
             setViewVisibility(R.id.persistent_weather_apparent_group, if (snapshot.apparent == null) View.GONE else View.VISIBLE)
-            setTextViewText(R.id.persistent_weather_probability, snapshot.probability?.let { "$it%" }.orEmpty())
+            setTextViewText(R.id.persistent_weather_probability, com.meteocompare.app.domain.util.displayPrecipitationLabel(snapshot.probability, snapshot.current?.precipitationProbabilityRaw).orEmpty())
             setTextColor(R.id.persistent_weather_probability, probabilityColor(snapshot.probability))
-            chance(snapshot.probability)?.let { setContentDescription(R.id.persistent_weather_probability, it) }
+            chance(snapshot.probability, snapshot.current)?.let { setContentDescription(R.id.persistent_weather_probability, it) }
             setViewVisibility(R.id.persistent_weather_probability_group, if (snapshot.probability == null) View.GONE else View.VISIBLE)
             val convergence = snapshot.convergence?.takeIf { settings.convergence }
             setViewVisibility(R.id.persistent_weather_current_metrics, if (snapshot.apparent == null && snapshot.probability == null && convergence == null) View.GONE else View.VISIBLE)
@@ -185,10 +186,10 @@ internal class PersistentWeatherNotifier(context: Context) {
                 val time = if (twelveHour && local.minute == 0) shortHourFormat.format(local) else exactTimeFormat.format(local)
                 setTextViewText(labels[index], time)
                 setTextViewText(temperatures[index], temp(hour.temperature))
-                setTextViewText(probabilities[index], hour.probability?.let { "$it%" } ?: "—")
+                setTextViewText(probabilities[index], com.meteocompare.app.domain.util.displayPrecipitationLabel(hour.probability, hour.decision?.precipitationProbabilityRaw) ?: "—")
                 setTextColor(probabilities[index], probabilityColor(hour.probability))
                 setImageViewBitmap(icons[index], WidgetWeatherIconRenderer.render(hour.decision?.condition, 64, hour.night, hour.decision))
-                setContentDescription(cells[index], listOfNotNull(exactTimeFormat.format(local), label(hour.decision), temp(hour.temperature), chance(hour.probability)).joinToString(" · "))
+                setContentDescription(cells[index], listOfNotNull(exactTimeFormat.format(local), label(hour.decision), temp(hour.temperature), chance(hour.probability, hour.decision)).joinToString(" · "))
             }
         }
         // Native collapsed template: keep it compatible with the platform's tight height.
@@ -198,7 +199,7 @@ internal class PersistentWeatherNotifier(context: Context) {
                 setSpan(StyleSpan(Typeface.BOLD), 0, condition.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 conditionColor?.let { setSpan(ForegroundColorSpan(it), 0, condition.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
             }
-            chance(snapshot.probability)?.let { risk ->
+            chance(snapshot.probability, snapshot.current)?.let { risk ->
                 val start = text.lastIndexOf(risk)
                 if (start >= 0) setSpan(ForegroundColorSpan(probabilityColor(snapshot.probability)), start, start + risk.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }

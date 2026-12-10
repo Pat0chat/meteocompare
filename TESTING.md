@@ -247,6 +247,14 @@ Tests automatiques ciblés :
 Recette manuelle recommandée : choisir une ville où plusieurs modèles oscillent entre codes WMO 1/2/3, comparer le pourcentage de nébulosité et l'icône affichée sur Home, Détails et widgets. Entre 45 et 84 % de nébulosité centrale, un ciel sec doit rester « Partiellement nuageux » ; pluie/neige/brouillard/orage doivent continuer à primer lorsqu'ils gagnent le vote catégoriel familial.
 
 
+### Scénarios de la Home — audit final v1.26.0
+
+`WeatherScenarioBuilderTest` couvre les familles pluie/bruine, averses, neige, pluie verglaçante et orage sur quatre répartitions temporelles, les épisodes séparés par des traces, les quantités manquantes, les précipitations possibles, le brouillard dominant/secondaire, les ciels voilés et les conditions indéterminées. Le cumul reste celui des 12 intervalles `[H,H+1h)` ; le premier cumul passé est exclu. Les phénomènes neigeux, verglaçants et orageux conservent leur propre répartition horaire, même en présence d'autres précipitations. Les fenêtres publiques `eventWindows` distinguent les événements significatifs ou explicitement possibles des traces ; `wetWindows` conserve les votes techniques. Les unions de créneaux par groupe indiquent des périodes possibles et non une garantie de pluie continue. `fogWindows` indique les créneaux de brouillard classifié ; le brouillard devient le scénario principal seulement s'il occupe plus de six heures sur les douze. Les seules températures disponibles ne suffisent pas à déclarer le temps sec.
+
+`GlobalForecastReplayTest.scenarioPartitionsAndWindowsRemainConsistentAcrossAllRealExports` contrôle les 28 exports à vingt ancres espacées de 12 h (560 fenêtres), les groupes complets et le top 3, les poids familiaux, les parts entières, les quantités H+1 et les fenêtres par membre, sans modifier les références originales. La matrice synthétique complète les phénomènes absents ou rares dans les exports. Ce rejeu vérifie la cohérence interne, non la précision par rapport à des observations.
+
+`HomeScenarioDetailTest` vérifie les titres distincts de toutes les familles humides selon les quatre répartitions temporelles. `TodaySummaryCardTest` cible la valeur de probabilité du dialogue via `summary_rain_consensus_probability`, avec `45%` et `<50%`, et maintient l'explication du consensus sec malgré des modèles humides. Les tests instrumentés doivent être exécutés sur Android.
+
 ## R11 — consensus hiérarchique généralisé des conditions météo
 
 R11 remplace le regroupement ponctuel `DRY_SKY` de R10 par un arbre sémantique complet. Le test doit vérifier la décision à chaque niveau, pas seulement le ciel sec.
@@ -644,4 +652,6 @@ climatique dans leurs fixtures, afin de préserver la comparabilité.
 
 ### Rejeu des exports réels
 
-Les 23 fixtures réelles sont consommées par `ParisForecastReplayTest`, `CoastalForecastReplayTest` et `GlobalForecastReplayTest`, avec le lecteur commun `RealForecastReplay`. Les 391 000 comparaisons numériques et 15 000 points techniques (exports v4 à v6) sont des références figées, non des observations. Les reçus de rejeu sont obligatoires dans les deux variantes Debug et Release avec `--require-corpus both`. Ne pas supprimer un corpus utilisé ni recalculer les résultats attendus pour faire passer un test.
+Les 28 fixtures réelles sont consommées par `ParisForecastReplayTest`, `CoastalForecastReplayTest` et `GlobalForecastReplayTest`, avec le lecteur commun `RealForecastReplay`. Les 476 000 comparaisons numériques et 20 000 points techniques (exports v4 à v7) sont des références figées, non des observations. Les reçus de rejeu sont obligatoires dans les deux variantes Debug et Release avec `--require-corpus both`. Ne pas supprimer un corpus utilisé ni recalculer les résultats attendus pour faire passer un test.
+
+Les cinq exports v7 du 10/12/2026 conservent leurs sorties publiques originales dans `conditions.tsv` à titre de preuve d'audit. Les tests comparent les valeurs, les votes techniques, les distributions de ciel, les raisons de départage et les durées solaires à ces références figées ; les nouvelles conditions publiques sont vérifiées par des assertions ciblées indépendantes. Les précipitations à cumul central nul restent possibles, le risque brut sous 50 % est affiché « <50% » sur les surfaces textuelles, les rafales centrales inférieures au vent consolidé sont masquées sans modifier les données ni les plages intermodèles, et les parts des scénarios sont arrondies par la méthode des plus forts restes avant limitation du nombre de variantes affichées.

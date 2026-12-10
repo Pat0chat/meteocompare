@@ -216,6 +216,9 @@ class CityListViewModelTest {
         } returns flow {
             /* ne rien émettre, ne pas terminer */
         }
+        // A relaxed nullable-return mock manufactures a UvForecast rather than null.
+        // Tests not concerned with UV should not receive asynchronous fake UV updates.
+        coEvery { uvRepo.get(any()) } returns null
         every { forecastRepo.observeForecastUpdates() } returns forecastUpdates
         viewModel = createViewModel()
     }
@@ -383,6 +386,27 @@ class CityListViewModelTest {
             while (state.items.size < 2) state = awaitItem()
             assertEquals(2, state.items.size)
             assertTrue(state.items.all { it.forecast is ForecastState.Loading })
+        }
+    }
+
+    @Test
+    fun `uiState - UV may arrive while forecast remains Loading`() = runViewModelTest {
+        val pendingUv = CompletableDeferred<UvForecast?>()
+        val uv = UvForecast(mapOf(testNow to 3.0), emptyMap())
+        coEvery { uvRepo.get(paris) } coAnswers { pendingUv.await() }
+        viewModel.uiState.test {
+            assertTrue(awaitItem().isEmpty)
+            favoritesFlow.value = listOf(paris)
+            var state = awaitItem()
+            while (state.items.isEmpty()) state = awaitItem()
+            assertTrue(state.items.single().forecast is ForecastState.Loading)
+            assertNull(state.items.single().uvForecast)
+            pendingUv.complete(uv)
+            do { state = awaitItem() } while (state.items.single().uvForecast == null)
+            assertEquals(uv, state.items.single().uvForecast)
+            assertTrue(state.items.single().forecast is ForecastState.Loading)
+            runCurrent()
+            expectNoEvents()
         }
     }
 

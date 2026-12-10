@@ -1,5 +1,7 @@
 package com.meteocompare.app.ui.graphicview
 
+import com.meteocompare.app.ui.citydetail.displayWindGustKmh
+import com.meteocompare.app.ui.citydetail.displayPrecipitationLabel
 import com.meteocompare.app.core.util.windCardinal
 import com.meteocompare.app.domain.model.City
 import com.meteocompare.app.domain.model.OfficialVigilanceStatus
@@ -251,7 +253,7 @@ internal fun buildGraphicRenderData(
     rainAmounts = points.map { metricPlotValue(rainAmount(it)) },
     rainProbabilities = points.map(SimplifiedTimelinePoint::precipitationPercent),
     winds = points.map { metricPlotValue(it.windKmh) },
-    gusts = points.map { metricPlotValue(it.windGustKmh) },
+    gusts = points.map { metricPlotValue(it.displayWindGustKmh) },
     pressures = points.map { metricPlotValue(it.pressureHpa) },
     humidities = points.map { it.humidityPercent?.toDouble() },
     dewPoints = points.map { metricPlotValue(it.dewPointC) },
@@ -747,7 +749,7 @@ private fun GraphicSelectionHeader(
                 value = rainAmount(point)?.let { units.rain(it) } ?: "—",
                 detail = buildString {
                     append(formatRange(point.precipitationMinAcrossModelsMm, point.precipitationMaxAcrossModelsMm, WeatherUnit.PRECIPITATION, 1, units = units))
-                    point.precipitationPercent?.let { append(" · ${it}%") }
+                    point.displayPrecipitationLabel?.let { append(" · $it") }
                 },
                 agreement = point.precipitationAmountConvergencePercent,
                 agreementTestTag = TAG_GRAPHIC_RAIN_SELECTION_CONVERGENCE
@@ -759,7 +761,7 @@ private fun GraphicSelectionHeader(
                 value = point.windKmh?.let { units.speed(it) } ?: "—",
                 detail = buildString {
                     append(formatRange(point.windMinAcrossModels, point.windMaxAcrossModels, WeatherUnit.WIND_SPEED, 0, units = units))
-                    point.windGustKmh?.let { append(" · $gustShort ${units.speed(it)}") }
+                    point.displayWindGustKmh?.let { append(" · $gustShort ${units.speed(it)}") }
                     point.windDirectionDeg?.let { deg ->
                         windCardinal(deg, locale)?.let { append(" · $it") }
                     }
@@ -1579,7 +1581,7 @@ private fun RainPlot(
             val amount = renderData.rainAmounts.getOrNull(selectedIndex)?.let { units.rain(it) } ?: "—"
             RainSelectionBadge(
                 amount = amount,
-                probability = selected.precipitationPercent?.let { "${it}%" },
+                probability = selected.displayPrecipitationLabel,
                 humidity = selected.humidityPercent?.let { "$it %" },
                 selectedIndex = selectedIndex,
                 pointCount = points.size
@@ -1694,7 +1696,7 @@ private fun WindPlot(
         points.getOrNull(selectedIndex)?.let { selected ->
             WindSelectionBadge(
                 mean = selected.windKmh?.let { units.speed(it) } ?: "—",
-                gust = selected.windGustKmh?.let { "$gustShort ${units.speed(it)}" },
+                gust = selected.displayWindGustKmh?.let { "$gustShort ${units.speed(it)}" },
                 direction = windCardinal(selected.windDirectionDeg, androidx.compose.ui.platform.LocalConfiguration.current.locales[0]),
                 selectedIndex = selectedIndex,
                 pointCount = points.size
@@ -1769,7 +1771,7 @@ internal fun windDomain(points: List<SimplifiedTimelinePoint>): PlotDomain {
     }
     for (point in points) {
         include(point.windKmh)
-        include(point.windGustKmh)
+        include(point.displayWindGustKmh)
     }
     if (lo == Double.POSITIVE_INFINITY) return PlotDomain(0.0, 20.0, listOf(0.0, 10.0, 20.0))
     val spread = hi - lo

@@ -6,6 +6,7 @@ import com.meteocompare.app.domain.model.WeatherCondition
 import com.meteocompare.app.domain.util.ConditionDecision
 import com.meteocompare.app.domain.util.ConditionReason
 import com.meteocompare.app.domain.util.ConditionStatus
+import com.meteocompare.app.domain.util.ConditionWindowKind
 import com.meteocompare.app.domain.util.PrecipitationEvidence
 import com.meteocompare.app.domain.util.hasCorroboratedOccurrence
 import com.meteocompare.app.domain.util.publicForecastCondition
@@ -49,12 +50,20 @@ internal fun forecastConditionLabelRes(condition: WeatherCondition?, decision: C
         decision?.status == ConditionStatus.UNAVAILABLE -> R.string.condition_forecast_unavailable
         public.qualifier == PublicForecastQualifier.PRECIPITATION_PROBABLE ->
             if (public.condition == WeatherCondition.LIQUID_PRECIPITATION_UNCERTAIN) R.string.public_rain_likely else R.string.public_precip_likely
-        public.qualifier == PublicForecastQualifier.PRECIPITATION_POSSIBLE -> when (public.condition) {
-            WeatherCondition.SNOW, WeatherCondition.SNOW_SHOWERS, WeatherCondition.FROZEN_PRECIPITATION_UNCERTAIN -> R.string.public_snow_possible
-            WeatherCondition.FREEZING_RAIN -> R.string.public_freezing_possible
-            WeatherCondition.THUNDERSTORM -> R.string.public_thunder_possible
-            WeatherCondition.OVERCAST -> if (public.secondaryCondition == WeatherCondition.LIQUID_PRECIPITATION_UNCERTAIN) R.string.public_cloudy_precip_possible else R.string.public_precip_possible
-            else -> R.string.public_precip_possible
+        public.qualifier == PublicForecastQualifier.PRECIPITATION_POSSIBLE -> {
+            val possible = if (public.condition?.isSky == true) public.secondaryCondition else public.condition
+            when (possible) {
+                WeatherCondition.SNOW, WeatherCondition.SNOW_SHOWERS, WeatherCondition.FROZEN_PRECIPITATION_UNCERTAIN ->
+                    if (public.condition == WeatherCondition.OVERCAST) R.string.public_cloudy_snow_possible else R.string.public_snow_possible
+                WeatherCondition.FREEZING_RAIN -> R.string.public_freezing_possible
+                WeatherCondition.THUNDERSTORM -> R.string.public_thunder_possible
+                WeatherCondition.RAIN, WeatherCondition.RAIN_SHOWERS, WeatherCondition.DRIZZLE, WeatherCondition.LIQUID_PRECIPITATION_UNCERTAIN -> when {
+                    public.condition == WeatherCondition.OVERCAST -> R.string.public_cloudy_precip_possible
+                    public.condition?.isSky == true && decision?.timeWindow?.kind == ConditionWindowKind.PERIOD && decision.skyVoteShares.size > 1 -> R.string.public_variable_rain_possible
+                    else -> R.string.public_rain_possible
+                }
+                else -> R.string.public_precip_possible
+            }
         }
         public.qualifier == PublicForecastQualifier.VARIABLE_SKY -> R.string.condition_variable_sky
         public.qualifier == PublicForecastQualifier.VARIABLE_WITH_PRECIPITATION ->

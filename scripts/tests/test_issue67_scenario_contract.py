@@ -11,7 +11,8 @@ RES = ROOT / 'app/src/main/res'
 class Issue67ScenarioContract(unittest.TestCase):
     def test_scenario_resources_match_all_supported_locales(self):
         keys = ('details', 'wet_windows', 'gust_rising', 'gust_easing', 'support_explain',
-                'by_model', 'window_guide', 'wet', 'dry', 'unknown', 'hourly_ranges', 'hourly_guide')
+                'by_model', 'window_guide', 'wet', 'dry', 'unknown', 'hourly_ranges', 'hourly_guide',
+                'timing_early', 'timing_middle', 'timing_late', 'timing_throughout', 'fog_windows', 'trace_windows')
         formats = {}
         for lang in ('', '-en', '-de', '-es', '-it', '-ru', '-tr'):
             entries = ET.parse(RES / f'values{lang}' / 'strings.xml').getroot().findall('string')
