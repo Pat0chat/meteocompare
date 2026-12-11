@@ -151,10 +151,9 @@ jobs:
       - name: Prepare Android SDK
         run: bash scripts/prepare_android_sdk.sh build
       - name: Download the validated profile from this run
-        uses: actions/download-artifact@v7
-        with:
-          pattern: perf-ci-${{ github.run_id }}-*-profile
-          path: profile-downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/performance_shards.py download profile-downloads --profile-only
       - name: Install selected profile and build before starting the emulator
         run: |
           set -euo pipefail
@@ -262,11 +261,10 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Download all available group evidence (including failed attempts)
-        uses: actions/download-artifact@v7
-        with:
-          pattern: perf-ci-${{ github.run_id }}-*-*
-          path: performance-downloads
+      - name: Download latest evidence per group (including failed attempts)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/performance_shards.py download performance-downloads
       - name: Organize raw evidence by group
         if: always()
         run: |

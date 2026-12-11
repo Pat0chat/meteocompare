@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
@@ -229,6 +230,61 @@ class PerformanceShardsTest(unittest.TestCase):
         self.assertEqual('perf-ci-123-10-home50', (self.incoming / 'home50/proof').read_text(encoding='utf-8'))
         self.assertEqual('perf-ci-123-1-home25', (self.incoming / 'home25/proof').read_text(encoding='utf-8'))
         self.assertEqual('1', (self.incoming / 'home25/producer-attempt').read_text(encoding='utf-8').strip())
+
+    def test_download_one_profile_keeps_exact_producer_directory(self):
+        dl = self.root / 'downloads'
+        calls = []
+        def api(endpoint, *, paginate):
+            self.assertEqual('repos/owner/meteocompare/actions/runs/123/artifacts?per_page=100', endpoint)
+            self.assertTrue(paginate)
+            return [{'artifacts': [{'name': 'perf-ci-123-1-profile', 'expired': False}]},
+                    {'artifacts': [{'name': 'perf-ci-123-12-profile', 'expired': False},
+                                   {'name': 'perf-ci-999-99-profile', 'expired': False}]}]
+        def download(command, *, check):
+            self.assertTrue(check)
+            calls.append(command[command.index('--name') + 1])
+            (Path(command[-1]) / 'proof').write_text('profile', encoding='utf-8')
+        self.assertEqual(0, shards.download_evidence(dl, 'owner/meteocompare', '123', profile_only=True, api=api, runner=download))
+        self.assertEqual(['perf-ci-123-12-profile'], calls)
+        shards.organize(dl, self.incoming, '123')
+        self.assertEqual('12', (self.incoming / 'profile/producer-attempt').read_text(encoding='utf-8').strip())
+
+    def test_download_never_uses_older_profile_if_latest_expired_or_failed(self):
+        for expired in (True, False):
+            with self.subTest(expired=expired):
+                dl = self.root / f'downloads-{expired}'
+                calls = []
+                def api(endpoint, *, paginate):
+                    return [{'artifacts': [{'name': 'perf-ci-123-1-profile', 'expired': False},
+                                           {'name': 'perf-ci-123-2-profile', 'expired': expired}]}]
+                def download(command, *, check):
+                    calls.append(command[command.index('--name') + 1])
+                    (Path(command[-1]) / 'partial').write_text('partial', encoding='utf-8')
+                    raise subprocess.CalledProcessError(1, command)
+                self.assertEqual(1, shards.download_evidence(dl, 'owner/meteocompare', '123', profile_only=True, api=api, runner=download))
+                self.assertEqual([] if expired else ['perf-ci-123-2-profile'], calls)
+                self.assertEqual([], list(dl.iterdir()))
+
+    def test_partial_group_download_keeps_other_evidence_without_claiming_success(self):
+        dl = self.root / 'downloads'
+        def api(endpoint, *, paginate):
+            return [{'artifacts': [{'name': 'perf-ci-123-1-jvm', 'expired': False},
+                                   {'name': 'perf-ci-123-2-home50', 'expired': False}]}]
+        def download(command, *, check):
+            (Path(command[-1]) / 'proof').write_text('partial', encoding='utf-8')
+            if 'perf-ci-123-2-home50' in command:
+                raise subprocess.CalledProcessError(1, command)
+        self.assertEqual(1, shards.download_evidence(dl, 'owner/meteocompare', '123', api=api, runner=download))
+        shards.organize(dl, self.incoming, '123')
+        self.assertTrue((self.incoming / 'jvm/proof').is_file())
+        self.assertFalse((self.incoming / 'home50').exists())
+        self.assertEqual([], list(dl.iterdir()))
+
+    def test_performance_workflow_downloads_profile_and_groups_by_exact_names(self):
+        workflow = (Path(__file__).resolve().parents[2] / '.github/workflows/performance-checks.yml').read_text(encoding='utf-8')
+        self.assertIn('scripts/performance_shards.py download profile-downloads --profile-only', workflow)
+        self.assertIn('scripts/performance_shards.py download performance-downloads', workflow)
+        self.assertNotIn('pattern: perf-ci-', workflow)
 
     def test_unreadable_junit_not_eligible_for_retry(self):
         attempt = self.write_attempt('home50', complete=False)

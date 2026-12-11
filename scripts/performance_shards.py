@@ -11,15 +11,18 @@ import os
 from pathlib import Path
 import re
 import shutil
+import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
 try:
     from scripts import report_performance_results as report
     from scripts.performance_environment import metadata
+    from scripts.require_successful_quality import gh_json
 except ModuleNotFoundError:
     import report_performance_results as report
     from performance_environment import metadata
+    from require_successful_quality import gh_json
 
 GROUPS = {
     'startup': report.METHODS,
@@ -224,6 +227,62 @@ def aggregate(incoming, dest, expected_sha=None, expected_repo=None, expected_ru
     return int(bool(errors))
 
 
+def download_evidence(downloads, repo, run_id, *, profile_only=False, api=gh_json, runner=subprocess.run):
+    """Download each newest named group into its own directory, even for one match.
+
+    Resolve names from this run only. Never fall back to an older artifact when
+    the newest is expired or cannot be downloaded. Keep available partial evidence
+    from other groups so a failed campaign can still be diagnosed.
+    """
+    if not re.fullmatch(r'[1-9][0-9]*', run_id):
+        raise ValueError('Invalid workflow run ID')
+    if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repo):
+        raise ValueError('Invalid repository')
+    downloads.mkdir(parents=True, exist_ok=True)
+    if any(downloads.iterdir()):
+        raise ValueError('Evidence download directory must be empty')
+    groups = ('profile',) if profile_only else ('jvm', 'profile', *GROUPS)
+    pattern = re.compile(r'perf-ci-' + re.escape(run_id) + r'-([1-9][0-9]*)-(' + '|'.join(groups) + r')')
+    pages = api(f'repos/{repo}/actions/runs/{run_id}/artifacts?per_page=100', paginate=True)
+    latest = {}
+    seen = set()
+    for page in pages:
+        for artifact in page['artifacts']:
+            name = artifact['name']
+            match = pattern.fullmatch(name)
+            if not match:
+                continue
+            if name in seen:
+                raise ValueError(f'Duplicate artifact name: {name}')
+            seen.add(name)
+            attempt, group = int(match.group(1)), match.group(2)
+            if group not in latest or attempt > latest[group][0]:
+                latest[group] = (attempt, artifact)
+    errors = []
+    for group in groups:
+        if group not in latest:
+            errors.append(f'{group}: no artifact in run {run_id}')
+            continue
+        artifact = latest[group][1]
+        name = artifact['name']
+        staging = downloads / ('.' + name + '.partial')
+        try:
+            if artifact.get('expired') is not False:
+                raise ValueError('Newest artifact is expired or expiration unknown')
+            staging.mkdir()
+            runner(['gh', 'run', 'download', run_id, '--repo', repo, '--name', name, '--dir', str(staging)], check=True)
+            if not any(p.is_file() for p in staging.rglob('*')):
+                raise ValueError('Downloaded artifact is empty')
+            staging.rename(downloads / name)
+        except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+            errors.append(f'{name}: {exc}')
+        finally:
+            shutil.rmtree(staging, ignore_errors=True)
+    for error in errors:
+        print(error, file=sys.stderr)
+    return int(bool(errors))
+
+
 def organize(downloads, dest, run_id):
     """Use the newest artifact of each producer within the same workflow run.
 
@@ -253,6 +312,7 @@ def main():
     p = sub.add_parser('filter'); p.add_argument('group', choices=GROUPS)
     p = sub.add_parser('adjudicate'); p.add_argument('group', choices=('profile', *GROUPS)); p.add_argument('root', type=Path); p.add_argument('attempt', type=int, choices=(1, 2)); p.add_argument('outcome'); p.add_argument('--github-output', type=Path)
     p = sub.add_parser('select'); p.add_argument('group', choices=('profile', *GROUPS)); p.add_argument('root', type=Path)
+    p = sub.add_parser('download'); p.add_argument('downloads', type=Path); p.add_argument('--profile-only', action='store_true')
     p = sub.add_parser('organize'); p.add_argument('downloads', type=Path); p.add_argument('dest', type=Path); p.add_argument('run_id')
     p = sub.add_parser('aggregate'); p.add_argument('incoming', type=Path); p.add_argument('dest', type=Path); p.add_argument('--sha')
     a = parser.parse_args()
@@ -266,6 +326,11 @@ def main():
         return 0
     if a.command == 'select':
         return select(a.group, a.root)
+    if a.command == 'download':
+        try:
+            return download_evidence(a.downloads, os.environ['GITHUB_REPOSITORY'], os.environ['GITHUB_RUN_ID'], profile_only=a.profile_only)
+        except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as exc:
+            print(f'Evidence download rejected: {exc}', file=sys.stderr); return 1
     if a.command == 'organize':
         organize(a.downloads, a.dest, a.run_id); return 0
     return aggregate(a.incoming, a.dest, a.sha, os.getenv('GITHUB_REPOSITORY'), os.getenv('GITHUB_RUN_ID'))

@@ -745,6 +745,17 @@ Les cinq exports v7 du 10/12/2026 conservent leurs sorties publiques originales 
   du workflow. Sponsors : une fois par jour à 03:17 UTC et déclenchement manuel.
   Le workflow d'acquisition ERA5 reste manuel et inchangé.
 
+Les téléchargements d'APK et de preuves scellées acceptent les deux structures de
+`actions/download-artifact@v7` : extraction directe lorsqu'un seul artefact correspond,
+ou sous-dossiers nommés pour plusieurs tentatives. Le manifeste, le SHA du commit, le
+run, le dépôt et tous les hashes restent obligatoires ; un mélange des structures est rejeté.
+Les preuves Android sont téléchargées explicitement dans les dossiers API 35 et 36.
+Pour le profil et les groupes de performance, la liste paginée des artefacts du run
+permet de télécharger le dernier artefact de chaque groupe par son nom exact, dans un
+sous-dossier portant ce nom. Une tentative expirée ou un téléchargement incomplet ne
+permet jamais de revenir à une tentative plus ancienne ; les autres groupes disponibles
+restent exploitables pour le diagnostic. Aucun contrôle de validation n'est allégé.
+
 La première campagne réelle après cette migration doit vérifier le lancement ADB, la remontée
 intégrale des preuves et la comparaison de la consommation de runners. Les tests Python de
 protocole, de provenance, de scope et de reprise d'incidents ne remplacent pas cette validation

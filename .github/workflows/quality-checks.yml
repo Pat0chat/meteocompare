@@ -229,12 +229,18 @@ jobs:
         with:
           name: quality-unit-test-results
           path: ci-artifacts/unit
-      - name: Download device-test XML
+      - name: Download device-test XML API 35
         uses: actions/download-artifact@v7
         continue-on-error: true
         with:
-          pattern: androidTest-reports-api*
-          path: ci-artifacts/android
+          name: androidTest-reports-api35
+          path: ci-artifacts/android/androidTest-reports-api35
+      - name: Download device-test XML API 36
+        uses: actions/download-artifact@v7
+        continue-on-error: true
+        with:
+          name: androidTest-reports-api36
+          path: ci-artifacts/android/androidTest-reports-api36
       - name: Download Python test log
         uses: actions/download-artifact@v7
         continue-on-error: true

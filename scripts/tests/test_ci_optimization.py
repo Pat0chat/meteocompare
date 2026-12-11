@@ -83,6 +83,50 @@ class CIOptimizationTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             artifacts.select(downloads, dest, 'quality-apks', REPO, SHA, RUN)
 
+    def test_single_pattern_match_extracted_flat_for_all_sealed_artifacts(self):
+        for kind in artifacts.KINDS:
+            with self.subTest(kind=kind):
+                downloads = self.root / kind / 'downloads'
+                if kind in artifacts.APK_FILES:
+                    self.bundle(name=kind, path=downloads)
+                else:
+                    downloads.mkdir(parents=True)
+                    (downloads / 'unit').mkdir()
+                    (downloads / 'unit/TEST.xml').write_text('<testsuite/>', encoding='utf-8')
+                    artifacts.seal(downloads, kind, REPO, SHA, RUN)
+                dest = downloads.parent / 'selected'
+                artifacts.select(downloads, dest, kind, REPO, SHA, RUN)
+                self.assertEqual(artifacts.verify(downloads, kind, REPO, SHA, RUN),
+                                 artifacts.verify(dest, kind, REPO, SHA, RUN))
+                with self.assertRaises(ValueError):
+                    artifacts.select(downloads, dest, kind, REPO, 'b'*40, RUN)
+                with self.assertRaises(ValueError):
+                    artifacts.select(downloads, dest, kind, REPO, SHA, '43')
+                payload = next(p for p in downloads.rglob('*') if p.is_file() and p.name != 'manifest.json')
+                payload.write_bytes(b'corrupt')
+                with self.assertRaises(ValueError):
+                    artifacts.select(downloads, dest, kind, REPO, SHA, RUN)
+
+    def test_mixed_flat_and_named_layout_is_rejected(self):
+        downloads = self.root / 'downloads'
+        self.bundle(path=downloads)
+        self.bundle(path=downloads / 'quality-apks-42-2')
+        with self.assertRaisesRegex(ValueError, 'Ambiguous artifact layout'):
+            artifacts.select(downloads, self.root / 'selected', 'quality-apks', REPO, SHA, RUN)
+
+    def test_missing_or_unsealed_artifact_never_passes_selection(self):
+        downloads = self.root / 'downloads'
+        downloads.mkdir()
+        (downloads / 'app.apk').write_bytes(b'apk')
+        with self.assertRaisesRegex(ValueError, 'No matching'):
+            artifacts.select(downloads, self.root / 'selected', 'quality-apks', REPO, SHA, RUN)
+
+    def test_device_reports_download_into_explicit_api_directories(self):
+        workflow = (ROOT / '.github/workflows/quality-checks.yml').read_text(encoding='utf-8')
+        for api in (35, 36):
+            self.assertIn(f'name: androidTest-reports-api{api}\n          path: ci-artifacts/android/androidTest-reports-api{api}', workflow)
+        self.assertNotIn('pattern: androidTest-reports-api*', workflow)
+
     def test_scope_is_narrow_and_fail_closed(self):
         self.assertTrue(ci_scope.docs_only([('M', 'README.md'), ('A', 'docs/readme.md'),
                                           ('M', '.github/release-notes/v1.26.0.md'), ('M', 'fastlane/metadata/android/fr-FR/changelogs/61.txt')]))

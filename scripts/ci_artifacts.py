@@ -65,9 +65,19 @@ def select(downloads, dest, kind, repo, sha, run_id):
     # Re-run failed jobs may use an earlier successful producer of this same run.
     pattern = re.compile(re.escape(f'{kind}-{run_id}-') + r'([1-9][0-9]*)$')
     candidates = [(int(m.group(1)), p) for p in downloads.iterdir() if p.is_dir() and (m := pattern.fullmatch(p.name))]
-    if not candidates:
-        raise ValueError('No matching artifact')
-    _, source = max(candidates)
+    # download-artifact extracts a single match directly into the requested path,
+    # even with a pattern and merge-multiple=false. Multiple matches are named.
+    flat_manifest = downloads / 'manifest.json'
+    if flat_manifest.exists() or flat_manifest.is_symlink():
+        if candidates:
+            raise ValueError('Ambiguous artifact layout: flat and named bundles')
+        source = downloads
+    elif candidates:
+        _, source = max(candidates)
+    else:
+        raise ValueError(f'No matching {kind} artifact for run {run_id} in {downloads}')
+    if source.is_symlink():
+        raise ValueError('Symlink artifact directory')
     verify(source, kind, repo, sha, run_id)
     if dest.exists():
         shutil.rmtree(dest)
