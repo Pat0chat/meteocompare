@@ -59,6 +59,21 @@ class HistoricalUiContract(unittest.TestCase):
         self.assertIn('errorScales.getValue(metric)', HISTORY)
         self.assertIn('scales.getValue(metric)', HISTORY)
 
+    def test_expanded_statistics_use_shared_heading_and_aligned_signed_values(self):
+        stats = HISTORY.split('val stats = remember(report, window)', 1)[1].split('private fun HistoryMetricSpec.tagSuffix()', 1)[0]
+        summary, details = stats.split('HorizontalDivider(Modifier.testTag("history_model_bias_$model"))', 1)
+        self.assertIn('R.string.history_coverage, stat.count, window', summary)
+        self.assertIn('clearAndSetSemantics { contentDescription = coverage }', summary)
+        self.assertEqual(details.count('R.string.history_bias'), 1)
+        self.assertNotIn('R.string.history_coverage', details)
+        self.assertNotIn('HistoryValue(', details)
+        self.assertIn('Row(Modifier.fillMaxWidth()', details)
+        self.assertEqual(details.count('Modifier.weight(1f).alignByBaseline()'), 2)
+        self.assertIn('textAlign = TextAlign.End', details)
+        self.assertIn('Text(signed(metric, stat?.bias)', details)
+        self.assertIn('HistoryMetricSpec.entries.forEach', details)
+        self.assertNotIn('if (stat != null)', details)
+
     def test_all_seven_locales_share_resources(self):
         files = list((ROOT / 'app/src/main/res').glob('values*/strings_history.xml'))
         self.assertEqual(len(files), 7)

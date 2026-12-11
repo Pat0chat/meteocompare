@@ -30,6 +30,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -323,7 +325,9 @@ internal fun HistoricalVerificationDialog(state: HistoryUiState, onDismiss: () -
                                                 Text(fmt(metric, stat?.meanAbsoluteError, true), style = MaterialTheme.typography.labelLarge, color = metric.accent(), fontWeight = FontWeight.SemiBold)
                                                 if (stat != null) {
                                                     HistoryMagnitudeRail(stat.meanAbsoluteError, scales.getValue(metric), metric.accent(), Modifier.testTag("history_mae_${model}${metric.tagSuffix()}"))
-                                                    Text("${stat.count}/$window", style = MaterialTheme.typography.labelSmall)
+                                                    val coverage = stringResource(R.string.history_coverage, stat.count, window)
+                                                    Text("${stat.count}/$window", style = MaterialTheme.typography.labelSmall,
+                                                        modifier = Modifier.clearAndSetSemantics { contentDescription = coverage })
                                                     HistoryMagnitudeRail(stat.count.toDouble(), window.toDouble(), MaterialTheme.colorScheme.secondary)
                                                 }
                                             }
@@ -331,14 +335,28 @@ internal fun HistoricalVerificationDialog(state: HistoryUiState, onDismiss: () -
                                     }
                                     if (expanded) {
                                         HorizontalDivider(Modifier.testTag("history_model_bias_$model"))
+                                        // Coverage already appears under each MAE above. Keep one aligned,
+                                        // signed value per metric, with a shared heading instead of three labels.
+                                        Text(stringResource(R.string.history_bias),
+                                            modifier = Modifier.testTag("history_bias_heading_$model"),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         HistoryMetricSpec.entries.forEach { metric ->
                                             val stat = rows.firstOrNull { metric.matches(it.variable) }
-                                            if (stat != null) {
-                                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                                    Text(stringResource(metric.label), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
-                                                    HistoryValue(stringResource(R.string.history_bias), signed(metric, stat.bias))
-                                                }
-                                                Text(stringResource(R.string.history_coverage, stat.count, window), style = MaterialTheme.typography.labelSmall)
+                                            Row(Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                                Text(stringResource(metric.label),
+                                                    Modifier.weight(1f).alignByBaseline()
+                                                        .testTag("history_bias_label_${model}${metric.tagSuffix()}"),
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                Text(signed(metric, stat?.bias),
+                                                    Modifier.weight(1f).alignByBaseline()
+                                                        .testTag("history_bias_value_${model}${metric.tagSuffix()}"),
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    textAlign = TextAlign.End,
+                                                    color = if (stat == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
                                             }
                                         }
                                     }

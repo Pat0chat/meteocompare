@@ -143,7 +143,45 @@ class HistoricalWeatherUiTest {
         composeRule.onNodeWithTag("history_mae_GFS_PRECIPITATION", useUnmergedTree = true).assertDoesNotExist()
         composeRule.onNodeWithTag("history_model_details_GFS").performScrollTo().performClick()
         composeRule.onNodeWithTag("history_model_bias_GFS", useUnmergedTree = true).performScrollTo().assertExists()
+        composeRule.onNodeWithTag("history_bias_value_GFS_PRECIPITATION", useUnmergedTree = true).performScrollTo().assertTextEquals("—")
+        composeRule.onNodeWithTag("history_bias_value_GFS_WIND_SPEED", useUnmergedTree = true).performScrollTo().assertTextEquals("—")
         composeRule.onNodeWithTag("history_export").assertDoesNotExist()
+    }
+
+    @Test fun expanded_statistics_align_signed_bias_values_in_a_single_section() {
+        val date = LocalDate.of(2026, 12, 10)
+        val day = HistoricalDay(date.toString(), HistoricalSource.ARCHIVE_REFERENCE, tempMax = 12.0)
+        val report = HistoricalDayReport(date.toString(), day, emptyList(), emptyList(),
+            listOf(HistoricalAccuracy("GFS", "TEMPERATURE", 7, 1.4, 1.1),
+                HistoricalAccuracy("GFS", "PRECIPITATION", 6, 0.6, -0.4),
+                HistoricalAccuracy("GFS", "WIND_SPEED", 5, 1.4, 0.0)), emptyList(), 1)
+        composeRule.setContent { MeteoCompareTheme(dynamicColor = false) {
+            HistoricalVerificationDialog(HistoryUiState(days = listOf(day), selected = date, report = report), {}, {}, {}, {}, "UTC")
+        } }
+        composeRule.onNodeWithTag("history_tab_2").performScrollTo().performClick()
+        composeRule.onNodeWithTag("history_model_details_GFS").performScrollTo().performClick()
+        composeRule.onNodeWithTag("history_bias_heading_GFS", useUnmergedTree = true).performScrollTo().assertExists()
+        val suffixes = listOf("", "_PRECIPITATION", "_WIND_SPEED")
+        val values = suffixes.map { suffix ->
+            composeRule.onNodeWithTag("history_bias_value_GFS$suffix", useUnmergedTree = true).performScrollTo()
+        }
+        values[0].assertTextContains("+", substring = true)
+        values[1].assertTextContains("−", substring = true)
+        values[2].assertTextContains("0", substring = true)
+        values[2].assert(hasText("+", substring = true).not() and hasText("−", substring = true).not())
+        val labels = suffixes.map { suffix ->
+            composeRule.onNodeWithTag("history_bias_label_GFS$suffix", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        }
+        val bounds = values.map { it.getUnclippedBoundsInRoot() }
+        for (i in suffixes.indices) {
+            assertEquals(labels[0].left.value, labels[i].left.value, 1f)
+            assertEquals(bounds[0].right.value, bounds[i].right.value, 1f)
+            assertEquals(labels[i].top.value, bounds[i].top.value, 1f)
+            assertTrue(labels[i].right <= bounds[i].left)
+            if (i > 0) assertTrue(bounds[i-1].bottom <= bounds[i].top)
+        }
+        composeRule.onNodeWithTag("history_model_details_GFS").performScrollTo().performClick()
+        composeRule.onNodeWithTag("history_bias_heading_GFS", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test fun duration_selector_keeps_selection_and_hides_navigation_when_off() {
