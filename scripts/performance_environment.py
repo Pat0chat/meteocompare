@@ -57,6 +57,12 @@ def comparison_note(current, previous):
     """Never infer identical hardware from a missing or legacy metadata section."""
     previous = previous if isinstance(previous, dict) else {}
     current = current if isinstance(current, dict) else {}
+    if 'shards' in current or 'shards' in previous:
+        old_shards, new_shards = previous.get('shards'), current.get('shards')
+        if not isinstance(old_shards, dict) or not isinstance(new_shards, dict) or not old_shards or set(old_shards) != set(new_shards):
+            return 'Environnement non vérifiable : comparaison d’une campagne multi-runners avec une référence différente ou incomplète.'
+        notes = {group: comparison_note(new_shards[group], old_shards[group]) for group in sorted(new_shards)}
+        return 'Comparaison par groupe (runners indépendants) : ' + ' ; '.join(f'{group}: {note}' for group, note in notes.items())
     old_host = previous.get('host') or {}
     new_host = current.get('host') or {}
     if not isinstance(old_host, dict) or not isinstance(new_host, dict):
@@ -76,6 +82,14 @@ def comparison_note(current, previous):
 
 def describe(meta):
     lines = ['### Environnement de mesure', '']
+    if 'shards' in meta:
+        lines += ['Campagne multi-runners : les comparaisons entre groupes ne supposent pas un matériel commun.', '']
+        for group, shard in sorted(meta['shards'].items()):
+            lines += [f'#### {group} — tentative {shard.get("attempt", "?")}', '']
+            lines += describe(shard)[2:]
+        if not meta['shards']:
+            lines += ['Aucun groupe validé.', '']
+        return lines
     host = meta.get('host', {})
     for key in ('commit', 'runner_image', 'cpu_model', 'cpu_vendor', 'logical_cpus', 'architecture', 'java', 'java_runtime'):
         value = host.get(key, 'non renseigné')

@@ -47,7 +47,7 @@ class GithubActionsNode24Test(unittest.TestCase):
         for expected in (
                 'scripts/generate_weather_regression_corpus.py --check',
                 ':app:testDebugUnitTest :app:testReleaseUnitTest',
-                ':app:connectedDebugAndroidTest',
+                'scripts/run_prebuilt_android_tests.sh quality quality-apks',
                 'name: quality-unit-test-results',
                 'name: androidTest-reports',
                 'name: quality-python-test-log',
@@ -60,15 +60,12 @@ class GithubActionsNode24Test(unittest.TestCase):
     def test_release_gates_and_signed_artifacts_remain_intact(self):
         data = (WORKFLOWS / 'release-fdroid.yml').read_text(encoding='utf-8')
         for expected in (
-                ':app:connectedDebugAndroidTest',
-                ':app:bundleRelease',
-                ':app:lintDebug',
-                'apksigner', 'jarsigner',
+                'uses: ./.github/workflows/quality-checks.yml', 'force_full: true',
+                ':app:bundleRelease', 'apksigner', 'jarsigner',
                 'Create or update GitHub Release',
-                'name: release-python-test-log',
-                'name: release-unit-test-results',
-                'name: release-androidTest-reports',
-                'name: release-consolidated-test-report'):
+                'name: release-consolidated-test-report',
+                'python3 scripts/quality_proof.py validate ci-artifacts',
+                'needs: [test-report]'):
             with self.subTest(expected=expected):
                 self.assertIn(expected, data)
 

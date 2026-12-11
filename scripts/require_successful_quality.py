@@ -15,6 +15,7 @@ REQUIRED_JOBS = frozenset({
     'Run androidTest on API 36 emulator',
     'Consolidated test report (unit, Android and corpus)',
     'Benchmarks available',
+    'Quality validation status',
 })
 
 

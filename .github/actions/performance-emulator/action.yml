@@ -1,0 +1,75 @@
+name: Run isolated performance group
+description: Fresh API 35 emulator, one retry only for proven transport/setup failures
+inputs:
+  group:
+    description: Profile or macrobenchmark group
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: First clean emulator
+      id: first
+      continue-on-error: true
+      uses: reactivecircus/android-emulator-runner@v2
+      with:
+        api-level: 35
+        target: google_apis
+        arch: x86_64
+        profile: pixel_5
+        avd-name: mc-${{ inputs.group }}-1
+        force-avd-creation: true
+        emulator-boot-timeout: 600
+        emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+        disable-animations: true
+        pre-emulator-launch-script: bash scripts/performance_preboot.sh ${{ inputs.group }} 1
+        script: bash scripts/run_performance_attempt.sh ${{ inputs.group }} 1
+    - name: Validate first attempt and classify failure
+      id: classify
+      if: always() && !cancelled()
+      shell: bash
+      env:
+        GROUP: ${{ inputs.group }}
+        OUTCOME: ${{ steps.first.outcome }}
+      run: |
+        mkdir -p "performance-ci/$GROUP/attempt-1"
+        timeout 15s sudo -n dmesg -T > "performance-ci/$GROUP/attempt-1/kernel-after-action.log" 2>&1 || true
+        python3 scripts/performance_shards.py adjudicate "$GROUP" "performance-ci/$GROUP" 1 "$OUTCOME" --github-output "$GITHUB_OUTPUT"
+    - name: Clean up a leftover first emulator and reset its ADB server
+      if: steps.classify.outputs.retry == 'true'
+      shell: bash
+      env:
+        GROUP: ${{ inputs.group }}
+      run: python3 scripts/performance_retry_cleanup.py "$GROUP" 2>&1 | tee "performance-ci/$GROUP/attempt-1/cleanup.log"
+    - name: Retry once on another clean emulator
+      id: retry
+      if: steps.classify.outputs.retry == 'true'
+      continue-on-error: true
+      uses: reactivecircus/android-emulator-runner@v2
+      with:
+        api-level: 35
+        target: google_apis
+        arch: x86_64
+        profile: pixel_5
+        avd-name: mc-${{ inputs.group }}-2
+        force-avd-creation: true
+        emulator-boot-timeout: 600
+        emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+        disable-animations: true
+        pre-emulator-launch-script: bash scripts/performance_preboot.sh ${{ inputs.group }} 2
+        script: bash scripts/run_performance_attempt.sh ${{ inputs.group }} 2
+    - name: Validate retry
+      if: always() && !cancelled() && steps.classify.outputs.retry == 'true'
+      shell: bash
+      env:
+        GROUP: ${{ inputs.group }}
+        OUTCOME: ${{ steps.retry.outcome }}
+      run: |
+        mkdir -p "performance-ci/$GROUP/attempt-2"
+        timeout 15s sudo -n dmesg -T > "performance-ci/$GROUP/attempt-2/kernel-after-action.log" 2>&1 || true
+        python3 scripts/performance_shards.py adjudicate "$GROUP" "performance-ci/$GROUP" 2 "$OUTCOME"
+    - name: Require one complete selected attempt
+      if: always() && !cancelled()
+      shell: bash
+      env:
+        GROUP: ${{ inputs.group }}
+      run: python3 scripts/performance_shards.py select "$GROUP" "performance-ci/$GROUP"

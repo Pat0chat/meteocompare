@@ -5,15 +5,39 @@ on:
   push:
     branches: [master, meteogram]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      force_full:
+        description: Require full validation when used as a release fallback
+        required: true
+        type: boolean
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: quality-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  scope:
+    name: Determine validation scope
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      full: ${{ steps.scope.outputs.full }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          FORCE_FULL: ${{ inputs.force_full }}
+        run: python3 scripts/ci_scope.py
+
   python:
     name: Python static-contract and validator tests
     runs-on: ubuntu-24.04
@@ -27,7 +51,6 @@ jobs:
           python3 scripts/generate_temporal_windows_corpus.py --check
           python3 scripts/generate_civil_day_coverage_corpus.py --check
           python3 scripts/generate_era5_reference_corpus.py --check
-          python3 -m unittest scripts.tests.test_weather_regression_corpus -v
 
       - name: Validate all Python checks (no pytest required)
         run: |
@@ -43,10 +66,14 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: quality-python-test-log
+          overwrite: true
           path: python-test-output.log
           if-no-files-found: warn
+          retention-days: 30
 
   android-jvm:
+    needs: [scope]
+    if: needs.scope.outputs.full == 'true'
     name: JVM tests, lint and androidTest compilation
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -59,15 +86,7 @@ jobs:
       - uses: gradle/actions/wrapper-validation@v6
       - uses: gradle/actions/setup-gradle@v6
       - name: Prepare Android SDK
-        shell: bash
-        run: |
-          set -euo pipefail
-          COMPILE_SDK="$(python3 -c 'import tomllib; print(tomllib.load(open("gradle/libs.versions.toml", "rb"))["versions"]["compileSdk"])')"
-          SDKMANAGER="${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
-          if [[ ! -x "$SDKMANAGER" ]]; then SDKMANAGER="$(command -v sdkmanager)"; fi
-          "$SDKMANAGER" "platform-tools" "platforms;android-${COMPILE_SDK}" "build-tools;36.0.0"
-      - name: Verify frozen ERA5 reference corpus
-        run: python3 scripts/generate_era5_reference_corpus.py --check
+        run: bash scripts/prepare_android_sdk.sh build
       - name: Compile and run JVM suite and compile all instrumented tests
         env:
           METEOCOMPARE_REQUIRE_ERA5: '1'
@@ -103,19 +122,37 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: quality-gradle-failure-log
+          overwrite: true
           path: gradle-quality.log
           if-no-files-found: ignore
       - name: Show JVM and corpus test counts
         if: always()
         run: |
           python3 scripts/report_test_results.py --require-corpus both --require-era5 --summary "$GITHUB_STEP_SUMMARY"
+      - name: Seal common Debug and AndroidTest APKs
+        run: |
+          set -euo pipefail
+          mkdir -p quality-apks
+          cp app/build/outputs/apk/debug/app-debug.apk quality-apks/app.apk
+          cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk quality-apks/test.apk
+          for apk in quality-apks/*.apk; do "$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner" verify --verbose "$apk"; done
+          python3 scripts/ci_artifacts.py seal quality-apks quality-apks
+      - uses: actions/upload-artifact@v7
+        with:
+          name: quality-apks-${{ github.run_id }}-${{ github.run_attempt }}
+          path: quality-apks/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
       - name: Preserve JUnit XML for consolidated report
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: quality-unit-test-results
+          overwrite: true
           path: app/build/test-results/
           if-no-files-found: warn
+          retention-days: 30
 
   android-device:
     name: Run androidTest on API ${{ matrix.api-level }} emulator
@@ -128,12 +165,15 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
+      - uses: actions/download-artifact@v7
         with:
-          distribution: temurin
-          java-version: '21'
-      - uses: gradle/actions/wrapper-validation@v6
-      - uses: gradle/actions/setup-gradle@v6
+          pattern: quality-apks-${{ github.run_id }}-*
+          path: apk-downloads
+      - name: Verify common APK pair
+        run: python3 scripts/ci_artifacts.py select quality-apks apk-downloads --dest quality-apks
+      - uses: ./.github/actions/android-system-image
+        with:
+          api-level: ${{ matrix.api-level }}
       - name: Enable KVM access
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -148,8 +188,7 @@ jobs:
           profile: pixel_5
           disable-animations: true
           script: |
-            chmod +x ./gradlew
-            ./gradlew --no-daemon :app:connectedDebugAndroidTest
+            bash scripts/run_prebuilt_android_tests.sh quality quality-apks
       - name: Show Android test failures in GitHub job summary
         if: always()
         shell: bash
@@ -159,20 +198,28 @@ jobs:
             --api-level ${{ matrix.api-level }} --require-execution --require-v1251 \
             --summary "$GITHUB_STEP_SUMMARY"
 
+      - name: Record verified APK provenance alongside device evidence
+        if: always()
+        run: |
+          if [[ -f quality-apks/manifest.json ]]; then
+            mkdir -p app/build/outputs/androidTest-results/connected
+            cp quality-apks/manifest.json app/build/outputs/androidTest-results/connected/apk-manifest.json
+          fi
       - name: Preserve failing device test reports
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: androidTest-reports-api${{ matrix.api-level }}
+          overwrite: true
           path: |
-            app/build/reports/androidTests/
             app/build/outputs/androidTest-results/
           if-no-files-found: warn
+          retention-days: 30
 
   test-report:
     name: Consolidated test report (unit, Android and corpus)
-    needs: [python, android-jvm, android-device]
-    if: always()
+    needs: [scope, python, android-jvm, android-device]
+    if: always() && !cancelled() && needs.scope.outputs.full == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -205,19 +252,37 @@ jobs:
             --summary "$GITHUB_STEP_SUMMARY" \
             --markdown ci-test-summary.md \
             --json ci-test-summary.json
+      - name: Seal reusable Quality proof (only complete successful suites)
+        if: success() && needs.python.result == 'success' && needs.android-jvm.result == 'success' && needs.android-device.result == 'success'
+        run: |
+          set -euo pipefail
+          python3 scripts/quality_proof.py stage ci-artifacts --dest quality-proof
+          python3 scripts/quality_proof.py validate quality-proof
+          cp ci-test-summary.{json,md} quality-proof/
+          python3 scripts/ci_artifacts.py seal quality-proof quality-proof
+      - name: Publish reusable Quality proof
+        if: success() && needs.python.result == 'success' && needs.android-jvm.result == 'success' && needs.android-device.result == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: quality-proof-${{ github.run_id }}-${{ github.run_attempt }}
+          path: quality-proof/
+          if-no-files-found: error
+          retention-days: 30
       - name: Export machine-readable and Markdown reports
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: quality-consolidated-test-report
+          overwrite: true
           path: |
             ci-test-summary.md
             ci-test-summary.json
+          retention-days: 90
 
   benchmarks-available:
     name: Benchmarks available
     needs: [python, android-jvm, android-device, test-report]
-    if: ${{ success() && github.ref_type == 'branch' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+    if: ${{ success() && github.ref_type == 'branch' && inputs.force_full != true && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -237,3 +302,47 @@ jobs:
             printf 'After this quality run completes, select branch `%s` and enter `quality_run_id = %s` (optional if the branch still points to this commit).\n\n' "$BRANCH" "$QUALITY_RUN_ID"
             printf 'Validated commit: `%s`. If the branch advances, run Quality checks again.\n' "$COMMIT_SHA"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  quality-status:
+    name: Quality validation status
+    needs: [scope, python, android-jvm, android-device, test-report]
+    if: always() && !cancelled()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require appropriate validation level
+        env:
+          FULL: ${{ needs.scope.outputs.full }}
+          SCOPE: ${{ needs.scope.result }}
+          PYTHON: ${{ needs.python.result }}
+          JVM: ${{ needs.android-jvm.result }}
+          DEVICE: ${{ needs.android-device.result }}
+          REPORT: ${{ needs.test-report.result }}
+        run: |
+          set -euo pipefail
+          [[ "$SCOPE" == success && "$PYTHON" == success ]]
+          if [[ "$FULL" == true ]]; then
+            [[ "$JVM" == success && "$DEVICE" == success && "$REPORT" == success ]]
+            echo 'Full Quality validation' >> "$GITHUB_STEP_SUMMARY"
+          elif [[ "$FULL" == false ]]; then
+            echo 'Documentation-only validation: NOT eligible for release or performance.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Summarize observed runner minutes
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci_usage.py minutes --summary "$GITHUB_STEP_SUMMARY" --output quality-usage.json
+      - name: Preserve runner usage
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: quality-usage-${{ github.run_id }}-${{ github.run_attempt }}
+          path: quality-usage.json
+          if-no-files-found: warn
+          retention-days: 90

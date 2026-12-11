@@ -412,14 +412,16 @@ ni contourner le quota ; relancer après résolution ou utiliser une machine aut
 2. Exécuter `python scripts/generate_era5_reference_corpus.py --check` puis committer
    le dossier complet sur la branche de release. Ne pas remplacer un corpus existant
    sans revue. Les attributs Git préservent les octets hachés sur toutes les plateformes.
-3. Relancer `quality-checks.yml`. Les jobs Python et JVM vérifient le corpus hors ligne ;
+3. Relancer `quality-checks.yml`. Le job Python vérifie les empreintes du corpus hors ligne ;
    le test ERA5 est obligatoire en Debug et Release. Lint Debug/Release et validation du
    Gradle Wrapper sont obligatoires. Les tests Android tournent sur API 35 **et** 36,
    avec des artefacts distincts `androidTest-reports-api35` et `androidTest-reports-api36`.
-4. Ne créer le tag de release qu'après réussite. `release-fdroid.yml` exige d'abord le
-   corpus intègre, puis les deux émulateurs et toutes les validations JVM/qualité avant
-   signature et publication. Les artefacts instrumentés sont préfixés
-   `release-androidTest-reports-api`. Les rapports consolidés sont exportés même en échec.
+4. Ne créer le tag de release qu'après réussite. `release-fdroid.yml` vérifie les preuves
+   complètes d'une Quality réussie sur `master`, pour le même SHA et le même dépôt.
+   Sans preuve valide, le workflow Quality complet est appelé avec `force_full: true`.
+   Le rapport consolidé, les deux appareils et les preuves des corpus sont obligatoires
+   avant la compilation/signature de release. Les rapports Android restent dans
+   `androidTest-reports-api35` et `androidTest-reports-api36`, y compris pour le fallback.
 
 Les workflows ordinaires ne téléchargent jamais ERA5. Tant que les données réelles
 ne sont pas versionnées, **Quality checks et Release échouent volontairement**.
@@ -523,14 +525,42 @@ invalide bloque l’exécution avant l’installation. Le journal
 Le contrôle JUnit/JSON reste obligatoire : un `BUILD SUCCESSFUL` de Gradle ne
 garantit pas que les tests instrumentés ont réellement démarré.
 
-Le runner génère un Baseline Profile applicatif, le copie dans le source
-set `benchmark` temporaire, assemble et vérifie les APK, puis exécute douze
-macrobenchmarks (8 itérations chacun, 96 itérations au total). Avant l'installation
-par la tâche connected, le script désinstalle l'APK utilisé pour générer le profil
-(s'il est encore présent), sans conserver ses données, et vérifie son absence.
-Le profil déjà copié et embarqué dans l'APK de mesure reste intact. Le journal
-`performance-isolation.log` est conservé dans l'artefact. Cette opération est
-réservée à un émulateur CI jetable, jamais à un appareil utilisateur.
+La campagne est répartie entre runners indépendants, pour limiter la durée de vie
+et la pression mémoire de chaque émulateur :
+
+- JVM (sans émulateur) et génération du Baseline Profile sont indépendants.
+- Le profil est généré sur un AVD jetable dédié, les deux JUnit doivent réussir.
+- Les cinq groupes Macrobenchmark reçoivent le même fichier de profil validé
+  (SHA-256 vérifié à la consolidation). Les APK sont assemblés et signés avant
+  de démarrer leur AVD ; les deux modes de démarrage utilisent le même APK.
+- Groupes : `startup` (2 tests), `home25` (1), `home50` (1), `detail` (4) et
+  `events` (4). Chaque groupe dispose d'un AVD Pixel 5 API 35 x86_64 neuf,
+  sans snapshot ; trois groupes au maximum sont planifiés en parallèle, sur
+  des machines distinctes, sans `fail-fast`. Les douze tests gardent leurs
+  huit itérations (96 au total). Aucune désactivation des parcours lourds.
+- Une installation propre est vérifiée avant instrumentation. Pendant la
+  présence de l'AVD, Gradle est limité à deux workers, sans build parallèle.
+  Un délai maximal borne chaque tentative (25 min de macro, 30 min de profil),
+  sans réduire le nombre d'itérations ; un timeout inexpliqué reste un échec.
+
+La relance automatique est limitée à **une** seconde tentative sur un nouvel
+AVD, après échec de démarrage/setup avant le script ou incident ADB démontré
+(`device offline`, disparition/rupture de transport). Une erreur JUnit explicite,
+un skip, un crash, une erreur de compilation ou un OOM applicatif ne sont
+jamais retentés automatiquement. Un échec non classifiable reste rouge.
+L'ancien AVD est nettoyé de manière ciblée sur le runner GitHub-hosted et son
+serveur ADB redémarré. Aucune fusion des tentatives, aucune sélection au temps
+mesuré : seul le premier succès complet ou la relance autorisée est retenu.
+
+Pour chaque tentative, les journaux ADB avant/après, Logcat crash et système
+(si disponibles), configuration AVD, version de l'émulateur et des outils,
+échantillons mémoire/espace disque/pression hôte toutes les 30 s, processus
+et journal kernel/KVM sont archivés. Pas de sondage ADB pendant les mesures
+(lecture continue du buffer crash seulement). Les logs de lancement de
+l'émulateur restent également visibles dans le job GitHub. Les rapports et
+traces sont copiés avant la fermeture de l'AVD, même en cas d'échec. Si l'hôte
+est tué brutalement, les derniers fichiers peuvent être incomplets : le gate
+ne les valide pas. Les signatures, SHA-256 des APK et du profil sont conservés.
 
 Dans la seule variante `benchmark`, l'application ne planifie pas les travaux
 périodiques au démarrage et le receiver de réparation système est désactivé :
@@ -568,15 +598,28 @@ Les six nouveaux parcours mesurent le défilement de 25 et 50 cartes hétérogè
 le changement de plage et le focus à J+9 avec événements, le basculement Colonnes/Chrono
 et les plages journalières, ainsi que le changement de plage dans le vrai composant
 de détail avec fixture hors ligne (sans ViewModel, Room ni NavHost).
-Le workflow exige douze succès JUnit, douze résultats JSON avec huit itérations,
+Le workflow exige douze succès JUnit, douze résultats JSON avec huit itérations, 96 fichiers Perfetto non vides avec indices distincts,
 les mesures de démarrage historiques, les temps de frames des neuf parcours dédiés,
 les huit durées du détail avec une transition chacune et les 60
 échantillons JVM complets. Un résultat ignoré, absent ou invalide est un échec.
 
 Le résumé GitHub et l'artefact `performance-api35-<run_id>-<run_attempt>`
 contiennent les JSON normalisés `weather-performance.json` et
-`macro-performance.json`, les mesures brutes, traces Perfetto, rapports JUnit,
-profil et journaux, conservés 30 jours. Pour comparer à une autre release ayant
+`macro-performance.json`, les preuves XML/JSON sélectionnées dans `performance-selected/`,
+ainsi que `performance-artifact-index.json` (noms des artefacts par groupe, chemins et
+SHA-256 des traces). Ces rapports sont conservés 90 jours. Les traces Perfetto, journaux,
+profil et tentatives brutes sont conservés 30 jours **uniquement** dans les artefacts
+individuels `perf-ci-<run_id>-<run_attempt>-<group>`, sans duplication dans le ZIP consolidé.
+Télécharger ces artefacts depuis le même run GitHub pour analyser les traces. Un échec partiel ne supprime plus les résultats des
+groupes terminés ; il interdit le JSON macro officiel et la validation globale.
+La consolidation exige les succès des jobs producteurs. Avec « Re-run failed
+jobs », les artefacts des jobs déjà réussis du même run peuvent être réutilisés ;
+le dernier artefact de chaque groupe est sélectionné et les empreintes du profil
+et des deux APK communs sont contrôlées. Aucun mélange entre runs distincts.
+Si la recompilation lors d'une relance partielle change les APK ou le profil, les
+anciens groupes ne peuvent pas être réutilisés ; relancer toute la campagne. Les mesures d'un groupe
+sont comparées avec l'environnement de ce groupe ; aucune équivalence matérielle
+n'est supposée entre runners. Pour comparer à une autre release ayant
 exécuté ce même périmètre, indiquer son identifiant numérique de run dans
 `baseline_run_id` lors du déclenchement manuel. Les deux rapports précédents
 sont téléchargés du même dépôt. Par défaut, sans identifiant, la référence figée
@@ -597,7 +640,7 @@ python scripts/report_weather_performance.py
 
 Les runners Ubuntu standards sont gratuits pour les dépôts publics (hors
 conditions particulières de stockage) ; dans un dépôt privé, le quota du compte
-s'applique. Le workflow reste manuel, avec un timeout de 180 minutes.
+s'applique. Le workflow reste manuel. Les jobs Android sont bornés à 90 minutes chacun (JVM 45 min, consolidation 30 min). Cette isolation consomme davantage de minutes et de stockage, mais réduit le périmètre à rejouer.
 
 Références : [Macrobenchmark en CI](https://developer.android.com/topic/performance/benchmarking/benchmarking-in-ci),
 [configuration des Baseline Profiles](https://developer.android.com/topic/performance/baselineprofiles/configure-baselineprofiles).
@@ -655,3 +698,54 @@ climatique dans leurs fixtures, afin de préserver la comparabilité.
 Les 28 fixtures réelles sont consommées par `ParisForecastReplayTest`, `CoastalForecastReplayTest` et `GlobalForecastReplayTest`, avec le lecteur commun `RealForecastReplay`. Les 476 000 comparaisons numériques et 20 000 points techniques (exports v4 à v7) sont des références figées, non des observations. Les reçus de rejeu sont obligatoires dans les deux variantes Debug et Release avec `--require-corpus both`. Ne pas supprimer un corpus utilisé ni recalculer les résultats attendus pour faire passer un test.
 
 Les cinq exports v7 du 10/12/2026 conservent leurs sorties publiques originales dans `conditions.tsv` à titre de preuve d'audit. Les tests comparent les valeurs, les votes techniques, les distributions de ciel, les raisons de départage et les durées solaires à ces références figées ; les nouvelles conditions publiques sont vérifiées par des assertions ciblées indépendantes. Les précipitations à cumul central nul restent possibles, le risque brut sous 50 % est affiché « <50% » sur les surfaces textuelles, les rafales centrales inférieures au vent consolidé sont masquées sans modifier les données ni les plages intermodèles, et les parts des scénarios sont arrondies par la méthode des plus forts restes avant limitation du nombre de variantes affichées.
+
+
+### Optimisation du temps GitHub Actions
+
+- **Quality complète** : le job JVM compile les deux APK Debug/Hilt AndroidTest une seule fois.
+  Les deux appareils API 35/36 reçoivent exactement les mêmes binaires, avec un manifeste
+  SHA-256 liant le dépôt, le commit et le run. Les tests Android sont exécutés directement
+  par `adb shell am instrument -w -r` (runner Hilt inchangé), sans Gradle ni compilation
+  sur les appareils. Le convertisseur `instrumentation_report.py` exige le compte `numtests`,
+  un résultat terminal réussi, un compte final cohérent, aucune assertion/erreur/skip et des
+  cas uniques. Il produit le XML à partir des événements réels ; le journal brut est conservé.
+  Les rapports HTML AGP ne sont plus produits par ce chemin. Aucun filtre de tests pour Quality.
+- **Quality légère** : uniquement README/CHANGELOG, Markdown `docs/`, badges SVG/JSON et
+  notes de release/changelogs précisément autorisés. Les contrôles Python et métadonnées
+  restent complets. Un diff inconnu, une suppression, un changement de ressources Android,
+  de code, de dépendances ou de scripts impose la Quality complète. `workflow_dispatch`
+  et `force_full: true` imposent toujours la validation complète. La conclusion légère
+  ne produit aucune preuve réutilisable et n'autorise ni Performance ni Release.
+  Configurer la protection de branche sur le check stable `Quality validation status`
+  (les anciens checks spécifiques aux jobs peuvent être ignorés par GitHub lorsque le scope
+  est léger). Les règles de protection du dépôt doivent être adaptées côté GitHub si nécessaire.
+- **Performance** : génération réelle du Baseline Profile sur son AVD dédié, puis une compilation
+  unique des APK benchmark, signature vérifiée, et transfert aux cinq groupes. Ils exécutent
+  AndroidJUnitRunner directement avec les filtres historiques. AndroidX Benchmark écrit ses
+  propres JSON et traces (additionalTestOutputDir dans Android/media) ; aucune mesure n'est
+  générée par le convertisseur XML. Les 12 parcours, 96 itérations et 96 traces restent exigés.
+  Même politique de retry et diagnostics qu'avant. Le mode local Gradle historique reste
+  utilisable via `scripts/run_performance_checks.sh all`.
+- **Release** : réutilisation facultative d'une preuve Quality complète, réussie, issue du dépôt
+  et de `master`, sur le commit exact (pas de pull request). Vérification de l'API GitHub, du
+  run et de sa tentative, de tous les jobs obligatoires, des hashes et des preuves XML/JSON
+  des tests et corpus. Une preuve absente/expirée/incompatible ou une API indisponible déclenche
+  le fallback Quality complet ; l'entrée manuelle `force_full_quality` permet de l'imposer.
+  `quality_run_id` permet de désigner une exécution précise. Les preuves sont vérifiées avant
+  le build de publication. Les contrôles de version, 16 Kio, packaging, signatures APK/AAB,
+  certificat F-Droid et la compilation reproductible sans caches restent obligatoires.
+- **Caches** : conserver le cache Gradle existant des seuls jobs de compilation ; installation
+  SDK conditionnelle. Cache exact des images système API 35/36 par version de runner, jamais
+  d'AVD, de snapshot ou de données applicatives. Les mesures conservent leurs métadonnées Android
+  et hôte. Aucun cache de build/configuration sur le build de publication.
+- **Rétention et usage** : APK intermédiaires 7 jours, logs de compilation benchmark 14 jours,
+  preuves Quality et traces brutes 30 jours, rapports consolidés et usage 90 jours. L'artefact
+  `*-usage*.json` rapporte les minutes écoulées cumulées des jobs terminés et celles des jobs
+  encore en cours au moment du relevé. Ce n'est pas le temps facturé GitHub ni la durée totale
+  du workflow. Sponsors : une fois par jour à 03:17 UTC et déclenchement manuel.
+  Le workflow d'acquisition ERA5 reste manuel et inchangé.
+
+La première campagne réelle après cette migration doit vérifier le lancement ADB, la remontée
+intégrale des preuves et la comparaison de la consommation de runners. Les tests Python de
+protocole, de provenance, de scope et de reprise d'incidents ne remplacent pas cette validation
+sur les émulateurs Android et GitHub Actions.
