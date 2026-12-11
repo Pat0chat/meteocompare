@@ -722,8 +722,10 @@ Les cinq exports v7 du 10/12/2026 conservent leurs sorties publiques originales 
 - **Performance** : génération réelle du Baseline Profile sur son AVD dédié, puis une compilation
   unique des APK benchmark, signature vérifiée, et transfert aux six groupes. Ils exécutent
   AndroidJUnitRunner directement avec les filtres historiques. AndroidX Benchmark écrit ses
-  propres JSON et traces (additionalTestOutputDir dans Android/media) ; aucune mesure n'est
-  générée par le convertisseur XML. Les 13 parcours, 104 itérations et 104 traces restent exigés.
+  propres JSON et traces dans son répertoire média par défaut
+  (`/storage/emulated/0/Android/media/com.meteocompare.benchmark` sur les AVD API 35).
+  Ne pas transmettre `additionalTestOutputDir` avec un alias de ce répertoire : AndroidX
+  pourrait déplacer la trace sur elle-même. Aucune mesure n'est générée par le convertisseur XML. Les 13 parcours, 104 itérations et 104 traces restent exigés.
   Même politique de retry et diagnostics qu'avant. Le mode local Gradle historique reste
   utilisable via `scripts/run_performance_checks.sh all`.
 - **Release** : réutilisation facultative d'une preuve Quality complète, réussie, issue du dépôt

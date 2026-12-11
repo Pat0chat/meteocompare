@@ -36,9 +36,11 @@ adb_cmd shell pm list instrumentation | tr -d '\r' | grep -Fx "instrumentation:$
 args=()
 if [[ "$kind" == benchmark ]]; then
   [[ -n "$filter" ]]
-  remote="/sdcard/Android/media/$test_package"
-  adb_cmd shell mkdir -p "$remote"
-  args=(-e androidx.benchmark.suppressErrors EMULATOR -e androidx.benchmark.output.enable true -e additionalTestOutputDir "$remote" -e class "$filter")
+  # API 35 disposable AVDs run as user 0. Keep AndroidX's default external media
+  # directory: overriding it with the /sdcard alias makes FileMover attempt to
+  # move a trace onto itself (the same file under /storage/emulated/0).
+  remote="/storage/emulated/0/Android/media/$test_package"
+  args=(-e androidx.benchmark.suppressErrors EMULATOR -e androidx.benchmark.output.enable true -e class "$filter")
 fi
 rc=0
 timeout --signal=TERM --kill-after=15s "$limit" adb -s "$serial" shell am instrument -w -r "${args[@]}" "$component" 2>&1 | tee "$results/instrumentation.log" || rc=$?

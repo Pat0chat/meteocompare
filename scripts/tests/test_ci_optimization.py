@@ -274,9 +274,15 @@ if a[:4]==['shell','pm','list','packages']: sys.exit(0)
 if a[:4]==['shell','pm','list','instrumentation']:
  print(os.environ['INSTRUMENTATION']); sys.exit(0)
 if a[:2]==['shell','am']:
+ # The old override aliases AndroidX's default directory and triggers FileMover.
+ if 'additionalTestOutputDir' in a:
+  print('FileMover: mv: No such file or directory'); sys.exit(1)
  print(Path(os.environ['PROTOCOL']).read_text(encoding='utf-8')); sys.exit(0)
 if a[0]=='pull':
- Path(a[-1],'fixture-benchmarkData.json').write_text('{}'); sys.exit(0)
+ if a[1]!='/storage/emulated/0/Android/media/com.meteocompare.benchmark/.': sys.exit(1)
+ Path(a[-1],'fixture-benchmarkData.json').write_text('{}', encoding='utf-8')
+ Path(a[-1],'fixture_iter000.perfetto-trace').write_bytes(b'transport fixture')
+ sys.exit(0)
 if a[0]=='install' or a[:2]==['shell','mkdir']: sys.exit(0)
 raise SystemExit(2)
 '''); adb.chmod(0o755)
@@ -294,6 +300,18 @@ raise SystemExit(2)
         self.assertIn("'class', 'a.Test#one'", log.read_text(encoding='utf-8'))
         self.assertTrue((repo / 'benchmark/build/outputs/connected_android_test_additional_output/fixture-benchmarkData.json').is_file())
         self.assertNotIn('gradle', log.read_text(encoding='utf-8'))
+        self.assertNotIn('additionalTestOutputDir', log.read_text(encoding='utf-8'))
+        self.assertIn("'pull', '/storage/emulated/0/Android/media/com.meteocompare.benchmark/.'", log.read_text(encoding='utf-8'))
+        self.assertEqual(b'transport fixture', (repo / 'benchmark/build/outputs/connected_android_test_additional_output/fixture_iter000.perfetto-trace').read_bytes())
+        # Even if adb returns zero and partial files can be pulled, a genuine
+        # instrumentation failure must remain a failure in the process and XML.
+        stream.write_text(protocol([('a.Test', 'one', -2)]), encoding='utf-8')
+        log.write_text('', encoding='utf-8')
+        result = subprocess.run(['bash', str(scripts / 'run_prebuilt_android_tests.sh'), 'benchmark', str(path), 'a.Test#one'],
+                                env=env, capture_output=True, text=True, timeout=30)
+        self.assertNotEqual(0, result.returncode)
+        self.assertIsNotNone(ET.parse(repo / 'benchmark/build/outputs/androidTest-results/connected/TEST-instrumentation.xml').find('.//failure'))
+        self.assertIn("'pull', '/storage/emulated/0/Android/media/com.meteocompare.benchmark/.'", log.read_text(encoding='utf-8'))
 
 
 if __name__ == '__main__':
