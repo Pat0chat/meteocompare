@@ -134,6 +134,6 @@ class ForecastEvolutionRecorder @Inject constructor(
     companion object {
         /** Au plus un snapshot utile par tranche de 3 h et par valeur métier. */
         internal const val SNAPSHOT_BUCKET_MS = 3L * 60L * 60L * 1000L
-        private const val RETENTION_MS = 5L * 24L * 60L * 60L * 1000L
+        private const val RETENTION_MS = 12L * 24L * 60L * 60L * 1000L
     }
 }

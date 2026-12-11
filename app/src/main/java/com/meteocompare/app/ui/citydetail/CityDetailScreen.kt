@@ -303,6 +303,7 @@ private fun CityDetailLoadedStateBridge(
         onDetailContentTabChange = viewModel::setDetailContentTab,
         onRefreshMarine = viewModel::refreshMarine,
         onRequestBiasHistory = viewModel::requestBiasHistory,
+        historicalNavigation = true,
         onConfidenceClick = onConfidenceClick
     )
 }
@@ -672,7 +673,8 @@ private fun LoadedView(
     onDetailContentTabChange: (CityDetailContentTab) -> Unit,
     onRefreshMarine: () -> Unit,
     onConfidenceClick: (isoDate: String) -> Unit = {},
-    onRequestBiasHistory: () -> Unit = {}
+    onRequestBiasHistory: () -> Unit = {},
+    historicalNavigation: Boolean = false
 ) {
     val displayMode = detailViewMode.toDisplayMode()
     val reliabilityExpanded = CityDetailSection.CONFIDENCE !in collapsedSections
@@ -950,8 +952,21 @@ private fun LoadedView(
 
         if (timelineDisplayPoints.isNotEmpty()) {
             item("simplified_timeline_overview") {
+                val historyVm = if (historicalNavigation && timelineMode == DisplayMode.DAILY &&
+                    !com.meteocompare.app.data.repository.HistoricalWeatherRepository.historyLocationExcluded(forecast.city.id))
+                    hiltViewModel<HistoricalWeatherViewModel>() else null
+                val history = if (historyVm != null) {
+                    val past by historyVm.state.collectAsStateWithLifecycle()
+                    val today = presentationNow.atZone(com.meteocompare.app.core.util.resolveZoneOrUtc(forecast.city.timezone)).toLocalDate()
+                    LaunchedEffect(historyVm, forecast.city, today) { historyVm.bind(forecast.city, today) }
+                    if (past.selected != null) HistoricalVerificationDialog(past, historyVm::dismiss,
+                        { historyVm.load(explicit = true) }, historyVm::setLead, historyVm::fetchArchived, forecast.city.timezone)
+                    TimelineHistory(com.meteocompare.app.domain.model.historicalDates(today, past.count), past.days,
+                        past.count, historyVm::setCount, { historyVm.load() }, historyVm::select)
+                } else null
                 SimplifiedTimelineCard(
                     points = timelineDisplayPoints,
+                    history = history,
                     thermalAnomalies = timelineThermalAnomalies,
                     thermalRanges = timelineThermalRanges,
                     events = timelineEvents,

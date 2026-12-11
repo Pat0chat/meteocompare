@@ -67,7 +67,8 @@ internal object ForecastDiagnosticExport {
         calibratedContext: ForecastEngineContext,
         exportedAt: Instant,
         appVersion: String,
-        confidenceCalculator: ConfidenceCalculator
+        confidenceCalculator: ConfidenceCalculator,
+        cachedHistory: JsonElement? = null
     ): JsonObject {
         val snapshot = requireNotNull(loaded.exportSnapshot)
         val forecast = snapshot.forecast
@@ -188,7 +189,8 @@ internal object ForecastDiagnosticExport {
                 "eligibleModelsByHour" to hours.associate { it.toString() to scope.solarAt(it) },
                 "modelDiagnosticsByHour" to hours.associate { it.toString() to solarModelDiagnostics(forecast, it, solar(it.atZone(zone).toLocalDate())) }
             ),
-            "engines" to engines
+            "engines" to engines,
+            "historicalWeather" to cachedHistory
         )
     }
 

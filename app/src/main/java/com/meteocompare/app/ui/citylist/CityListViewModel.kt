@@ -102,7 +102,8 @@ class CityListViewModel @Inject constructor(
     private val clock: Clock,
     @param:DefaultDispatcher private val computationDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val engineContextProvider: ForecastEngineContextProvider,
-    private val uvIndexRepository: UvIndexRepository
+    private val uvIndexRepository: UvIndexRepository,
+    private val historicalWeatherRepository: dagger.Lazy<com.meteocompare.app.data.repository.HistoricalWeatherRepository>
 ) : ViewModel() {
 
     private val _homeExpansion = MutableStateFlow(HomeExpansionState())
@@ -806,7 +807,8 @@ class CityListViewModel @Inject constructor(
                         calibratedContext = calibrated,
                         exportedAt = clock.instant(),
                         appVersion = BuildConfig.VERSION_NAME,
-                        confidenceCalculator = confidenceCalculator
+                        confidenceCalculator = confidenceCalculator,
+                        cachedHistory = historicalWeatherRepository.get().cachedExport(snapshot.forecast.city)
                     ).toString()
                 }
                 withContext(Dispatchers.IO) {

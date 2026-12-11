@@ -49,7 +49,7 @@ class PerformanceChecksTest(unittest.TestCase):
         self.assertFalse(errors)
         self.assertEqual(2 * len(report.ALL_METHODS), len(rows))
         self.assertIn('P95: 14.500', str(rows))
-        self.assertEqual(12, len(report.ALL_METHODS))
+        self.assertEqual(13, len(report.ALL_METHODS))
         self.assertEqual(0, report.main(['--results', str(self.results), '--outputs', str(self.outputs),
                                          '--output', str(self.root / 'report.md')]))
         self.assertTrue((self.root / 'report.md').is_file())

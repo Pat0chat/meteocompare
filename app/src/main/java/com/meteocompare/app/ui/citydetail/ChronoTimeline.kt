@@ -44,6 +44,7 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.outlined.DateRange
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Thermostat
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.outlined.WaterDrop
@@ -82,6 +83,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.meteocompare.app.R
 import com.meteocompare.app.ui.components.ConditionStatusIcon
+import com.meteocompare.app.ui.components.WeatherIconDecorative
 import com.meteocompare.app.ui.components.semanticTint
 import com.meteocompare.app.ui.components.temperatureHeatmapColor
 import com.meteocompare.app.ui.theme.confidenceColor
@@ -113,7 +115,9 @@ internal fun ChronoTimelineView(
     thermalAnomalies: Map<LocalDate, DailyThermalAnomalies> = emptyMap(),
     thermalRanges: Map<LocalDate, DailyThermalRanges> = emptyMap(),
     thermalReadingWidth: Dp? = null,
-    onConvergenceClick: (() -> Unit)? = null
+    onConvergenceClick: (() -> Unit)? = null,
+    pastCount: Int = 0,
+    onPastDayClick: ((LocalDate) -> Unit)? = null
 ) {
     if (points.isEmpty()) return
 
@@ -183,6 +187,7 @@ internal fun ChronoTimelineView(
                         showCape = showCape,
                         showThermal = showThermal,
                         highlightedIndex = highlightedIndex,
+                        pastCount = pastCount,
                         modifier = Modifier.matchParentSize()
                     )
 
@@ -195,12 +200,15 @@ internal fun ChronoTimelineView(
                             dayFormatter = dayFormatter,
                             today = today,
                             currentHour = currentHour,
-                            highlightedIndex = highlightedIndex
+                            highlightedIndex = highlightedIndex,
+                            pastCount = pastCount,
+                            onPastDayClick = onPastDayClick
                         )
                         ChronoTemperaturePlot(
                             points = points,
                             mode = mode,
-                            showDailyRanges = showDailyRanges
+                            showDailyRanges = showDailyRanges,
+                            pastCount = pastCount
                         )
                         if (mode == DisplayMode.DAILY) {
                             Row(Modifier.fillMaxWidth().height(chronoDailyApparentHeight(showDailyRanges, LocalDensity.current.fontScale))
@@ -230,7 +238,7 @@ internal fun ChronoTimelineView(
                                 }
                             }
                         }
-                        ChronoConditionsLane(points = points, mode = mode)
+                        ChronoConditionsLane(points = points, mode = mode, pastCount = pastCount, onPastDayClick = onPastDayClick)
                         ChronoRainLane(points = points, mode = mode, showDailyRanges = showDailyRanges)
                         if (showRainPeak) ChronoAdaptationLane(points, mode, AdaptationMetric.RAIN_PEAK, showDailyRanges, zone)
                         ChronoCloudLane(points = points, mode = mode, showDailyRanges = showDailyRanges)
@@ -240,7 +248,7 @@ internal fun ChronoTimelineView(
                         ChronoMoistureLane(points = points, humidity = true, mode = mode, showDailyRanges = showDailyRanges)
                         ChronoMoistureLane(points = points, humidity = false, mode = mode, showDailyRanges = showDailyRanges)
                         ChronoWindLane(points = points, mode = mode, showDailyRanges = showDailyRanges)
-                        ChronoAgreementLane(points = points, onConvergenceClick = onConvergenceClick)
+                        ChronoAgreementLane(points = points, onConvergenceClick = onConvergenceClick, pastCount = pastCount, onPastDayClick = onPastDayClick)
                     }
                 }
             }
@@ -257,6 +265,7 @@ private fun ChronoGridBackdrop(
     showCape: Boolean,
     showThermal: Boolean,
     highlightedIndex: Int?,
+    pastCount: Int = 0,
     modifier: Modifier = Modifier
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -270,6 +279,11 @@ private fun ChronoGridBackdrop(
     Canvas(modifier = modifier) {
         if (pointCount <= 0) return@Canvas
         val step = size.width / pointCount
+        if (pastCount > 0) {
+            val boundary = pastCount * step
+            drawRect(scheme.surfaceContainerHighest.copy(alpha = 0.48f), size = Size(boundary, size.height))
+            drawLine(scheme.outline.copy(alpha = 0.65f), Offset(boundary, 0f), Offset(boundary, size.height), strokeWidth = 2.dp.toPx())
+        }
 
         highlightedIndex?.let { index ->
             drawRoundRect(
@@ -571,7 +585,9 @@ private fun ChronoDateLane(
     dayFormatter: DateTimeFormatter,
     today: LocalDate,
     currentHour: Instant,
-    highlightedIndex: Int?
+    highlightedIndex: Int?,
+    pastCount: Int = 0,
+    onPastDayClick: ((LocalDate) -> Unit)? = null
 ) {
     Row(
         modifier = Modifier
@@ -592,8 +608,11 @@ private fun ChronoDateLane(
                 today = today,
                 currentHour = currentHour
             )
+            val pastDate = point.date?.takeIf { index < pastCount && onPastDayClick != null }
             ChronoCell(
-                modifier = if (index == highlightedIndex) {
+                modifier = if (pastDate != null) {
+                    Modifier.testTag("history_day_$pastDate").clickable(role = Role.Button) { onPastDayClick?.invoke(pastDate) }
+                } else if (index == highlightedIndex) {
                     Modifier.testTag(TAG_TIMELINE_POINT_FOCUSED)
                 } else {
                     Modifier
@@ -604,7 +623,7 @@ private fun ChronoDateLane(
                     verticalArrangement = Arrangement.Center,
                     modifier = Modifier.padding(horizontal = 6.dp)
                 ) {
-                    labels.contextLabel?.let { context ->
+                    (if (pastDate != null) stringResource(R.string.history_past) else labels.contextLabel)?.let { context ->
                         Text(
                             text = context,
                             style = MaterialTheme.typography.labelSmall,
@@ -616,8 +635,8 @@ private fun ChronoDateLane(
                     Text(
                         text = labels.timeLabel,
                         style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (index == 0) FontWeight.Bold else FontWeight.SemiBold,
-                        color = if (index == 0) {
+                        fontWeight = if (index == pastCount) FontWeight.Bold else FontWeight.SemiBold,
+                        color = if (index == pastCount) {
                             MaterialTheme.colorScheme.primary
                         } else {
                             MaterialTheme.colorScheme.onSurface
@@ -635,7 +654,8 @@ private fun ChronoTemperaturePlot(
     points: List<SimplifiedTimelinePoint>,
     mode: DisplayMode,
     showDailyRanges: Boolean,
-    units: WeatherUnits = LocalWeatherUnits.current
+    units: WeatherUnits = LocalWeatherUnits.current,
+    pastCount: Int = 0
 ) {
     val displayLocale = LocalConfiguration.current.locales[0]
     val centralValues = remember(points, mode) { points.map { metricPlotValue(chronoTemperature(it, mode)) } }
@@ -704,6 +724,7 @@ private fun ChronoTemperaturePlot(
                     lineColors = maxLineColors,
                     stepPx = stepPx,
                     pointHaloColor = scheme.surfaceContainerLowest,
+                    pastCount = pastCount,
                     y = ::y
                 )
                 drawChronoTemperatureSeries(
@@ -711,6 +732,7 @@ private fun ChronoTemperaturePlot(
                     lineColors = minLineColors,
                     stepPx = stepPx,
                     pointHaloColor = scheme.surfaceContainerLowest,
+                    pastCount = pastCount,
                     y = ::y
                 )
             } else {
@@ -916,12 +938,19 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawChronoTemperatu
     lineColors: List<Color>,
     stepPx: Float,
     pointHaloColor: Color,
+    pastCount: Int = 0,
     y: (Double) -> Float
 ) {
     val path = Path()
     var started = false
+    var anyValid = false
     values.forEachIndexed { index, value ->
-        if (value == null || !value.isFinite()) return@forEachIndexed
+        if (pastCount > 0 && index == pastCount) started = false
+        if (value == null || !value.isFinite()) {
+            if (index < pastCount) started = false
+            return@forEachIndexed
+        }
+        anyValid = true
         val x = index * stepPx + stepPx / 2f
         val pointY = y(value)
         if (!started) {
@@ -931,7 +960,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawChronoTemperatu
             path.lineTo(x, pointY)
         }
     }
-    if (!started) return
+    if (!anyValid) return
 
     // Même grammaire visuelle que la courbe horaire : trait arrondi de 3 dp,
     // puis point cerclé par la couleur de fond avant le cœur coloré.
@@ -975,21 +1004,26 @@ internal fun chronoTemperatureHeatmapColors(
 }
 
 @Composable
-private fun ChronoConditionsLane(points: List<SimplifiedTimelinePoint>, mode: DisplayMode) {
+private fun ChronoConditionsLane(points: List<SimplifiedTimelinePoint>, mode: DisplayMode,
+                                 pastCount: Int = 0, onPastDayClick: ((LocalDate) -> Unit)? = null) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(CHRONO_CONDITIONS_HEIGHT)
             .testTag(TAG_TIMELINE_CHRONO_CONDITIONS_LANE)
     ) {
-        points.forEach { point ->
-            ChronoCell {
+        points.forEachIndexed { index, point ->
+            val pastDate = point.date?.takeIf { index < pastCount && onPastDayClick != null }
+            ChronoCell(modifier = if (pastDate != null) Modifier.clickable(role = Role.Button) { onPastDayClick?.invoke(pastDate) } else Modifier) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(
                         modifier = Modifier.height(if (mode == DisplayMode.DAILY) 48.dp else 34.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (mode == DisplayMode.DAILY) {
+                        if (index < pastCount) {
+                            if (point.condition == null) Text("—", style = MaterialTheme.typography.labelMedium)
+                            else WeatherIconDecorative(point.condition, size = 32.dp, tint = point.condition.semanticTint())
+                        } else if (mode == DisplayMode.DAILY) {
                             DayNightConditionIcons(
                                 point.dayCondition, point.nightCondition,
                                 dayDiagnostic = point.dayConditionDiagnostic,
@@ -1278,7 +1312,9 @@ internal const val TAG_TIMELINE_CHRONO_CONVERGENCE_TITLE = "timeline_chrono_conv
 @Composable
 private fun ChronoAgreementLane(
     points: List<SimplifiedTimelinePoint>,
-    onConvergenceClick: (() -> Unit)? = null
+    onConvergenceClick: (() -> Unit)? = null,
+    pastCount: Int = 0,
+    onPastDayClick: ((LocalDate) -> Unit)? = null
 ) {
     val scheme = MaterialTheme.colorScheme
     val openInfoLabel = stringResource(R.string.timeline_convergence_open_info)
@@ -1287,7 +1323,15 @@ private fun ChronoAgreementLane(
             .fillMaxWidth()
             .height(CHRONO_AGREEMENT_HEIGHT)
     ) {
-        points.forEach { point ->
+        points.forEachIndexed { index, point ->
+            if (index < pastCount) {
+                val date = point.date
+                ChronoCell(modifier = if (date != null && onPastDayClick != null)
+                    Modifier.clickable(role = Role.Button) { onPastDayClick(date) } else Modifier) {
+                    Icon(Icons.Outlined.Info, contentDescription = stringResource(R.string.history_verification), tint = scheme.onSurfaceVariant)
+                }
+                return@forEachIndexed
+            }
             val reasons = chronoOrderedDivergenceReasons(point.divergenceReasons)
             val displayLevel = timelineConsensusDisplayLevel(point)
             val colorAnchor = timelineConsensusColorAnchor(displayLevel)

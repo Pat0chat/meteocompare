@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="history_title">History</string>
+    <string name="history_past">Past</string>
+    <string name="history_reference">Historical reference</string>
+    <string name="history_provisional">Provisional recent model estimate</string>
+    <string name="history_calibration">Calibration reference</string>
+    <string name="history_missing">Data unavailable</string>
+    <string name="history_reference_explanation">Estimated reference, not a station measurement. Provisional estimates are excluded from errors.</string>
+    <string name="history_load">Load / refresh</string>
+    <string name="history_verification">Forecast verification</string>
+    <string name="history_lead">D+%1$d</string>
+    <string name="history_tmax">Max temp.</string>
+    <string name="history_rain">Rain</string>
+    <string name="history_wind">Wind</string>
+    <string name="history_fixed_lead">Error = forecast − reference. Fixed 24-hour lead per offset day (Previous Runs).</string>
+    <string name="history_no_pairs">Not enough forecast/reference pairs.</string>
+    <string name="history_fetch_archived">Load archived forecasts</string>
+    <string name="history_local_evolution">Recorded local evolution</string>
+    <string name="history_no_snapshots">No earlier snapshot available.</string>
+    <string name="history_engine_snapshots">Historical four-engine comparison</string>
+    <string name="history_no_engines">No common snapshot of all four engines.</string>
+    <string name="history_statistics">Accuracy statistics</string>
+    <string name="history_days">%1$d d</string>
+    <string name="history_off">Off</string>
+    <string name="history_bias">Bias</string>
+    <string name="history_stats_explanation">MAE: mean absolute error (smaller = closer). Bias: mean signed error. Only comparable days count.</string>
+    <string name="history_today">Today</string>
+    <string name="history_predicted">Forecast</string>
+    <string name="history_reference_short">Ref.</string>
+    <string name="history_fetch_window">Complete data for %1$d days</string>
+    <string name="history_tab_models">Models</string>
+    <string name="history_tab_evolution">Evolution</string>
+    <string name="history_tab_statistics">Statistics</string>
+    <string name="history_lead_title">Forecast lead time</string>
+    <string name="history_mae">MAE</string>
+    <string name="history_coverage">%1$d / %2$d comparable days</string>
+    <string name="history_under">Underestimate</string>
+    <string name="history_over">Overestimate</string>
+    <string name="history_snapshot_count">%1$d local snapshots</string>
+    <string name="history_gust_short">Gusts</string>
+    <string name="history_model_summary_hint">Compare bars within the same metric. Tap a model to see its values and reference.</string>
+    <string name="history_stats_summary_hint">Below each error: comparable days / period. Tap a model to see its bias.</string>
+</resources>

@@ -44,6 +44,8 @@ class ClimateNormalsCacheConsolidationTest {
     }
 
     private class Api : ClimateArchiveApi {
+        override suspend fun recentHistory(latitude: Double, longitude: Double, startDate: String, endDate: String,
+            daily: String, timezone: String, models: String): ArchiveResponseDto = error("Not used for climate normals")
         var calls = 0
         var complete = false
         override suspend fun archive(latitude: Double, longitude: Double, startDate: String, endDate: String,

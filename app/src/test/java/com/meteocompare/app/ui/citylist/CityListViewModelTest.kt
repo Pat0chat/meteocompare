@@ -173,7 +173,8 @@ class CityListViewModelTest {
         clock = clock,
         computationDispatcher = computationDispatcher,
         engineContextProvider = engineContextProvider,
-        uvIndexRepository = uvIndexRepository
+        uvIndexRepository = uvIndexRepository,
+        historicalWeatherRepository = dagger.Lazy { io.mockk.mockk { coEvery { cachedExport(any()) } returns null } }
     ).also(createdViewModels::add)
 
     /**

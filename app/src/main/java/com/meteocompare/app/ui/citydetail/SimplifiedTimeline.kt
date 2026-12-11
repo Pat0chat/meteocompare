@@ -62,6 +62,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -89,6 +94,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.meteocompare.app.R
 import com.meteocompare.app.ui.components.CollapsibleSectionHeader
+import com.meteocompare.app.ui.components.WeatherIconDecorative
+import com.meteocompare.app.domain.model.HistoricalDay
+import com.meteocompare.app.domain.model.WeatherCondition
 import com.meteocompare.app.ui.components.ConditionStatusIcon
 import com.meteocompare.app.ui.components.blendedHeatmapColor
 import com.meteocompare.app.ui.components.semanticTint
@@ -130,7 +138,8 @@ internal fun SimplifiedTimelineCard(
     expanded: Boolean = true,
     thermalAnomalies: Map<LocalDate, DailyThermalAnomalies> = emptyMap(),
     thermalRanges: Map<LocalDate, DailyThermalRanges> = emptyMap(),
-    onExpandedChange: (Boolean) -> Unit = {}
+    onExpandedChange: (Boolean) -> Unit = {},
+    history: TimelineHistory? = null
 ) {
     if (points.isEmpty()) return
 
@@ -151,8 +160,16 @@ internal fun SimplifiedTimelineCard(
     val showThermal = remember(points, mode, thermalAnomalies) {
         mode == DisplayMode.DAILY && points.any { it.date?.let(thermalAnomalies::get) != null }
     }
-    val listState = rememberLazyListState()
-    val chronoScrollState = rememberScrollState()
+    val pastDates = if (mode == DisplayMode.DAILY) history?.dates.orEmpty() else emptyList()
+    val listState = if (history == null) rememberLazyListState() else key(pastDates.size) { rememberLazyListState(initialFirstVisibleItemIndex = pastDates.size) }
+    val historyScrollScope = rememberCoroutineScope()
+    val reserveDailyUv = pastDates.isNotEmpty() && points.any { it.uvIndex != null }
+    val historyByDate = remember(history?.days) { history?.days.orEmpty().associateBy { it.date } }
+    LaunchedEffect(listState, pastDates, expanded, layout) {
+        if (!expanded || pastDates.isEmpty() || layout != TimelineLayout.COLUMNS) return@LaunchedEffect
+        snapshotFlow { listState.layoutInfo.visibleItemsInfo.any { it.index < pastDates.size } }
+            .distinctUntilChanged().collect { visible -> if (visible) history?.onVisible?.invoke() }
+    }
     val snapFlingBehavior = rememberSnapFlingBehavior(listState)
     val density = LocalDensity.current
     val thermalWidth = if (showThermal) rememberTimelineThermalReadingWidth(
@@ -161,20 +178,33 @@ internal fun SimplifiedTimelineCard(
     ) else 0.dp
     val columnWidth = timelineColumnWidth(mode, showDailyRanges, showThermal, density.fontScale, thermalWidth)
     val chronoWidth = chronoPointWidth(mode, showDailyRanges, showThermal, density.fontScale, thermalWidth)
+    val chronoPastOffset = with(density) { (chronoWidth * pastDates.size.toFloat()).roundToPx() }
+    val chronoScrollState = if (pastDates.isEmpty()) rememberScrollState() else key(pastDates.size, chronoPastOffset) {
+        rememberScrollState(initial = chronoPastOffset)
+    }
+    val chronoPoints = remember(points, pastDates, historyByDate, layout) {
+        if (layout == TimelineLayout.CHRONO && pastDates.isNotEmpty())
+            pastDates.map { historicalTimelinePoint(it, historyByDate[it.toString()]) } + points else points
+    }
+    LaunchedEffect(chronoScrollState, chronoPastOffset, expanded, layout) {
+        if (!expanded || chronoPastOffset == 0 || layout != TimelineLayout.CHRONO) return@LaunchedEffect
+        snapshotFlow { chronoScrollState.maxValue != Int.MAX_VALUE && chronoScrollState.value < chronoPastOffset }
+            .distinctUntilChanged().collect { visible -> if (visible) history?.onVisible?.invoke() }
+    }
     var highlightedKey by remember { mutableStateOf<String?>(null) }
     var showConvergenceInfo by remember { mutableStateOf(false) }
 
-    LaunchedEffect(focusRequestId, focusPoint, points, layout, mode, showDailyRanges, expanded, showThermal, density.fontScale, chronoWidth) {
+    LaunchedEffect(focusRequestId, focusPoint, points, layout, mode, showDailyRanges, expanded, showThermal, density.fontScale, chronoWidth, pastDates.size) {
         if (!expanded || focusRequestId <= 0 || focusPoint == null) return@LaunchedEffect
         val index = nearestTimelineDisplayIndex(points, focusPoint)
         if (index < 0) return@LaunchedEffect
         val key = timelinePointKey(points[index])
         when (layout) {
-            TimelineLayout.COLUMNS -> listState.animateScrollToItem(index)
+            TimelineLayout.COLUMNS -> listState.animateScrollToItem(index + pastDates.size)
             TimelineLayout.CHRONO -> {
                 val target = with(density) {
                     chronoFocusScrollOffset(
-                        index = index,
+                        index = index + pastDates.size,
                         pointWidthPx = chronoWidth.roundToPx()
                     )
                 }
@@ -252,6 +282,28 @@ internal fun SimplifiedTimelineCard(
                     Spacer(Modifier.height(8.dp))
                 }
 
+                if (history != null && mode == DisplayMode.DAILY) {
+                    HistoryDurationSelector(
+                        count = history.count,
+                        onCount = history.onCount,
+                        onPast = if (pastDates.isEmpty()) null else {
+                            {
+                                if (layout == TimelineLayout.COLUMNS) {
+                                    historyScrollScope.launch { listState.animateScrollToItem(0) }
+                                } else {
+                                    historyScrollScope.launch { chronoScrollState.animateScrollTo(0) }
+                                }
+                            }
+                        },
+                        onToday = if (pastDates.isEmpty()) null else {
+                            {
+                                if (layout == TimelineLayout.COLUMNS) {
+                                    historyScrollScope.launch { listState.animateScrollToItem(pastDates.size) }
+                                } else historyScrollScope.launch { chronoScrollState.animateScrollTo(chronoPastOffset) }
+                            }
+                        }
+                    )
+                }
                 when (layout) {
                     TimelineLayout.COLUMNS -> LazyRow(
                         state = listState,
@@ -260,6 +312,12 @@ internal fun SimplifiedTimelineCard(
                         horizontalArrangement = Arrangement.spacedBy(0.dp),
                         flingBehavior = snapFlingBehavior
                     ) {
+                        if (history != null) itemsIndexed(pastDates, key = { _, date -> "history-$date" }) { index, date ->
+                            HistoricalDayColumn(date, historyByDate[date.toString()], columnWidth,
+                                ranges = showDailyRanges, showRainPeak = showRainPeak, showCape = showCape,
+                                showThermal = showThermal, reserveUv = reserveDailyUv,
+                                isFirst = index == 0, isLast = false, zone = zone) { history.onDay(date) }
+                        }
                         itemsIndexed(
                             items = points,
                             key = { _, point -> timelinePointKey(point) }
@@ -288,7 +346,11 @@ internal fun SimplifiedTimelineCard(
                                 events = slotEvents,
                                 precipitationAccent = precipitationAccent,
                                 windAccent = windAccent,
-                                isFirst = index == 0,
+                                isFirst = index == 0 && pastDates.isEmpty(),
+                                isToday = index == 0,
+                                historyBoundary = index == 0 && pastDates.isNotEmpty(),
+                                reserveUv = reserveDailyUv,
+                                alignedRangeRows = pastDates.isNotEmpty() && showDailyRanges,
                                 isLast = index == points.lastIndex,
                                 isFocused = focused,
                                 showDailyRanges = showDailyRanges,
@@ -305,7 +367,9 @@ internal fun SimplifiedTimelineCard(
                     }
 
                     TimelineLayout.CHRONO -> ChronoTimelineView(
-                        points = points,
+                        points = chronoPoints,
+                        pastCount = pastDates.size,
+                        onPastDayClick = history?.onDay,
                         mode = mode,
                         timezone = timezone,
                         now = now,
@@ -689,6 +753,29 @@ private fun timelineLabels(
     }
 }
 
+/** Display-only adapter: no fabricated probability, day/night split or model agreement. */
+internal fun historicalTimelinePoint(date: LocalDate, day: HistoricalDay?): SimplifiedTimelinePoint =
+    SimplifiedTimelinePoint(date = date, tempMinC = day?.tempMin, tempMaxC = day?.tempMax,
+        precipitationMm = day?.precipitation, windKmh = day?.wind, windGustKmh = day?.gust,
+        estimatedSunHours = day?.sunshineSeconds?.div(3600.0), condition = WeatherCondition.fromWmoCode(day?.weatherCode))
+
+@Composable
+internal fun HistoricalDayColumn(date: LocalDate, day: HistoricalDay?, width: Dp,
+    ranges: Boolean = false, showRainPeak: Boolean = false, showCape: Boolean = false,
+    showThermal: Boolean = false, reserveUv: Boolean = false, isFirst: Boolean = true,
+    isLast: Boolean = true, zone: ZoneId = ZoneId.of("UTC"), onClick: () -> Unit) {
+    val locale = LocalConfiguration.current.locales[0]
+    val point = remember(date, day) { historicalTimelinePoint(date, day) }
+    val label = remember(date, locale) { date.format(DateTimeFormatter.ofPattern("EEE d", locale)).replaceFirstChar { it.uppercase() } }
+    TimelinePointColumn(point = point, mode = DisplayMode.DAILY, label = label,
+        contextLabel = stringResource(R.string.history_past), events = emptyList(),
+        precipitationAccent = precipitationMetricAccent(), windAccent = windMetricAccent(),
+        isFirst = isFirst, isLast = isLast, isFocused = false, isToday = false,
+        showDailyRanges = ranges, zone = zone, showRainPeak = showRainPeak, showCape = showCape,
+        showThermal = showThermal, columnWidth = width, thermalAnomalies = null, thermalRanges = null,
+        reserveUv = reserveUv, alignedRangeRows = ranges, onHistoricalClick = onClick)
+}
+
 @Composable
 private fun TimelinePointColumn(
     point: SimplifiedTimelinePoint,
@@ -710,14 +797,23 @@ private fun TimelinePointColumn(
     thermalAnomalies: DailyThermalAnomalies?,
     thermalRanges: DailyThermalRanges?,
     onConvergenceClick: (() -> Unit)? = null,
-    units: WeatherUnits = LocalWeatherUnits.current
+    units: WeatherUnits = LocalWeatherUnits.current,
+    isToday: Boolean = isFirst,
+    historyBoundary: Boolean = false,
+    reserveUv: Boolean = false,
+    alignedRangeRows: Boolean = false,
+    onHistoricalClick: (() -> Unit)? = null
 ) {
+    val historical = onHistoricalClick != null
+    // Reserve the same breathing room in every daily column, not just historical ones.
+    val contextTopInset = if (mode == DisplayMode.DAILY) 4.dp else 0.dp
+    val rangeRowModifier = if (alignedRangeRows) Modifier.heightIn(min = 34.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)) else Modifier
     val displayLocale = LocalConfiguration.current.locales[0]
     val rangePrefix = if (mode == DisplayMode.DAILY) "columns_daily" else "columns_hourly"
     val separatorColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)
     val focusColor = MaterialTheme.colorScheme.primary
     val focusShape = RoundedCornerShape(14.dp)
-    val pointTag = if (isFocused) {
+    val pointTag = if (historical) "history_day_${point.date}" else if (isFocused) {
         TAG_TIMELINE_POINT_FOCUSED
     } else {
         "${TAG_TIMELINE_POINT_PREFIX}${timelinePointKey(point)}"
@@ -737,15 +833,19 @@ private fun TimelinePointColumn(
         Modifier
     }
 
+    val historyBackground = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.48f)
+    val boundaryColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)
     Column(
         modifier = Modifier
             .width(columnWidth)
+            .then(if (historical) Modifier.background(historyBackground).clickable(role = Role.Button, onClick = requireNotNull(onHistoricalClick)) else Modifier)
             .then(focusModifier)
             .drawBehind {
+                if (historyBoundary) drawLine(boundaryColor, Offset(0f, 0f), Offset(0f, size.height), strokeWidth = 2.dp.toPx())
                 if (!isLast) {
                     drawLine(
                         color = separatorColor,
-                        start = Offset(size.width, EVENT_RULER_HEIGHT.toPx() + 36.dp.toPx()),
+                        start = Offset(size.width, EVENT_RULER_HEIGHT.toPx() + (36.dp + contextTopInset).toPx()),
                         end = Offset(size.width, size.height - 8.dp.toPx()),
                         strokeWidth = 1.dp.toPx()
                     )
@@ -755,12 +855,13 @@ private fun TimelinePointColumn(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
-            modifier = Modifier.height(17.dp),
+            modifier = Modifier.height(17.dp + contextTopInset).padding(top = contextTopInset),
             contentAlignment = Alignment.Center
         ) {
             contextLabel?.let {
                 Text(
                     text = it,
+                    modifier = if (historical) Modifier.testTag("history_past_label") else Modifier,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.tertiary,
@@ -773,8 +874,8 @@ private fun TimelinePointColumn(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            fontWeight = if (isFirst || isFocused) FontWeight.SemiBold else FontWeight.Medium,
-            color = if (isFirst || isFocused) {
+            fontWeight = if (isToday || isFocused) FontWeight.SemiBold else FontWeight.Medium,
+            color = if (isToday || isFocused) {
                 MaterialTheme.colorScheme.primary
             } else {
                 MaterialTheme.colorScheme.onSurfaceVariant
@@ -790,7 +891,11 @@ private fun TimelinePointColumn(
 
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(modifier = Modifier.height(if (mode == DisplayMode.DAILY) 48.dp else 34.dp), contentAlignment = Alignment.Center) {
-                if (mode == DisplayMode.DAILY) {
+                if (historical) {
+                    // Historical API supplies one whole-day code, not separate day/night codes.
+                    if (point.condition == null) Text("—", style = MaterialTheme.typography.labelMedium)
+                    else WeatherIconDecorative(point.condition, size = 32.dp, tint = point.condition.semanticTint())
+                } else if (mode == DisplayMode.DAILY) {
                     DayNightConditionIcons(
                         point.dayCondition, point.nightCondition,
                         dayDiagnostic = point.dayConditionDiagnostic,
@@ -809,7 +914,9 @@ private fun TimelinePointColumn(
                     )
                 }
             }
-            UvIndexCompact(point.uvIndex)
+            if (reserveUv) Box(Modifier.height(18.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)), contentAlignment = Alignment.Center) {
+                UvIndexCompact(point.uvIndex)
+            } else UvIndexCompact(point.uvIndex)
         }
 
         TemperatureHeatmapBand(
@@ -894,6 +1001,7 @@ private fun TimelinePointColumn(
             icon = Icons.Outlined.WaterDrop,
             value = point.displayPrecipitationLabel ?: "—",
             tint = precipitationAccent,
+            modifier = rangeRowModifier,
             compact = showDailyRanges,
             range = if (showDailyRanges)
                 timelineMetricRange(point, TimelineRangeMetric.RAIN_PROBABILITY, units, displayLocale) else null,
@@ -903,6 +1011,7 @@ private fun TimelinePointColumn(
         )
         TimelineSupportingText(
             text = timelinePrecipitationAmountLabel(point),
+            modifier = rangeRowModifier,
             compact = showDailyRanges,
             range = if (showDailyRanges)
                 timelineMetricRange(point, TimelineRangeMetric.RAIN_AMOUNT, units, displayLocale) else null,
@@ -915,6 +1024,7 @@ private fun TimelinePointColumn(
             icon = Icons.Outlined.Cloud,
             value = point.cloudCoverPercent?.let { "$it%" } ?: "—",
             tint = MaterialTheme.colorScheme.secondary,
+            modifier = rangeRowModifier,
             compact = showDailyRanges,
             range = if (showDailyRanges)
                 timelineMetricRange(point, TimelineRangeMetric.CLOUD_COVER, units, displayLocale) else null,
@@ -931,6 +1041,7 @@ private fun TimelinePointColumn(
                 point.estimatedSunHours, hourly = point.instant != null, units, LocalConfiguration.current.locales[0], localizedSunshineDurationFormats()
             ),
             tint = MaterialTheme.colorScheme.tertiary,
+            modifier = rangeRowModifier,
             compact = showDailyRanges,
             semanticLabel = stringResource(R.string.compare_sunshine)
         )
@@ -939,6 +1050,7 @@ private fun TimelinePointColumn(
             value = point.humidityPercent?.let { "$it%" } ?: "—",
             tint = MaterialTheme.colorScheme.secondary,
             semanticLabel = stringResource(R.string.metric_humidity),
+            modifier = rangeRowModifier,
             compact = showDailyRanges,
             range = if (showDailyRanges)
                 timelineMetricRange(point, TimelineRangeMetric.HUMIDITY, units, displayLocale) else null,
@@ -949,6 +1061,7 @@ private fun TimelinePointColumn(
             value = point.dewPointC?.let { units.temp(it) } ?: "—",
             tint = MaterialTheme.colorScheme.tertiary,
             semanticLabel = stringResource(R.string.metric_dew_point),
+            modifier = rangeRowModifier,
             compact = showDailyRanges,
             range = if (showDailyRanges)
                 timelineMetricRange(point, TimelineRangeMetric.DEW_POINT, units, displayLocale) else null,
@@ -960,6 +1073,7 @@ private fun TimelinePointColumn(
                 units.format(it, WeatherUnit.PRESSURE, if (units.pressureInInHg) 2 else 0)
             } ?: "—",
             tint = MaterialTheme.colorScheme.tertiary,
+            modifier = rangeRowModifier,
             compact = showDailyRanges,
             range = if (showDailyRanges)
                 timelineMetricRange(point, TimelineRangeMetric.PRESSURE, units, displayLocale) else null,
@@ -972,6 +1086,7 @@ private fun TimelinePointColumn(
                 windCardinal(point.windDirectionDeg, displayLocale)?.let { "$formatted · $it" } ?: formatted
             } ?: "—",
             tint = windAccent,
+            modifier = rangeRowModifier,
             compact = showDailyRanges,
             range = if (showDailyRanges)
                 timelineMetricRange(point, TimelineRangeMetric.WIND, units, displayLocale) else null,
@@ -979,6 +1094,7 @@ private fun TimelinePointColumn(
         )
         TimelineSupportingText(
             text = point.displayWindGustKmh?.let { stringResource(R.string.timeline_wind_gust, it) } ?: "—",
+            modifier = rangeRowModifier,
             compact = showDailyRanges,
             range = if (showDailyRanges)
                 timelineMetricRange(point, TimelineRangeMetric.WIND_GUST, units, displayLocale) else null,
@@ -986,7 +1102,12 @@ private fun TimelinePointColumn(
         )
 
         Spacer(Modifier.height(6.dp))
-        TimelineConsensus(point, onConvergenceClick)
+        if (historical) {
+            Box(Modifier.height(26.dp), contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.Info, contentDescription = stringResource(R.string.history_verification),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+            }
+        } else TimelineConsensus(point, onConvergenceClick)
         Spacer(Modifier.height(8.dp))
     }
 }

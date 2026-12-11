@@ -62,6 +62,16 @@ class FixtureMacrobenchmark {
         device.waitForIdle()
     }
 
+    @Test fun openHistoricalDay() = measure("history", "history_show_past") {
+        check(device.findObject(By.res("history_verification_dialog")) == null)
+        checkNotNull(device.findObject(By.res("history_show_past"))).click()
+        val selector = By.res(Pattern.compile("history_day_.*"))
+        check(device.wait(Until.hasObject(selector), 15_000)) { "Missing previous day" }
+        checkNotNull(device.findObject(selector)).click()
+        awaitTag("history_verification_dialog")
+        device.waitForIdle()
+    }
+
     @Test fun heterogeneousHome25() = measure("home_mixed25", "city_card_perf0") {
         scrollMixedHome()
     }

@@ -32,7 +32,7 @@ class WeatherPerformanceReportTest(unittest.TestCase):
         self.write()
         current = report.collect(self.root)
         self.assertEqual(set(report.BATCHES), set(current['workloads']))
-        self.assertEqual(60, sum(len(row['samples']) for row in current['workloads'].values()))
+        self.assertEqual(72, sum(len(row['samples']) for row in current['workloads'].values()))
         self.assertTrue(all(row[-1] == 0 for row in report.compare(current, current)))
         output = self.root / 'out.json'
         self.assertEqual(0, report.main(['--results', str(self.root), '--output', str(output)]))

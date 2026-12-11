@@ -1,0 +1,1 @@
+Historique des 3 ou 5 derniers jours dans la vue journalière. Touchez une date passée pour consulter les anciennes prévisions, leurs écarts, leur évolution et les statistiques de précision disponibles. Les estimations provisoires sont distinguées des références historiques. Bilan visuel avec graphiques. (#73)

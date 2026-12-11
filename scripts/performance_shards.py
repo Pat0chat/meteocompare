@@ -23,6 +23,7 @@ except ModuleNotFoundError:
 
 GROUPS = {
     'startup': report.METHODS,
+    'history': ('openHistoricalDay',),
     'home25': ('heterogeneousHome25',),
     'home50': ('heterogeneousHome50',),
     'detail': ('populatedHomeScroll', 'openCityDetail', 'switchHourlyDaily', 'navigateTenDays'),

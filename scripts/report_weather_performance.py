@@ -15,7 +15,7 @@ except ModuleNotFoundError:  # direct script invocation
     from performance_environment import metadata, comparison_note, describe
 
 CLASS = 'com.meteocompare.app.performance.WeatherPerformanceTest'
-BATCHES = {'cape_24h': 20, 'convection_10d': 5, 'thermal_10d': 100, 'era5_10y': 5, 'timeline_10d': 3}
+BATCHES = {'cape_24h': 20, 'convection_10d': 5, 'thermal_10d': 100, 'era5_10y': 5, 'timeline_10d': 3, 'history_accuracy_30d': 20}
 SCHEMA = 'meteocompare-weather-perf-v1'
 MARKER = re.compile(r'^METEOCOMPARE_PERF_V1 (\w+) (\d+) (\d+) (\d+) (\d+)$')
 
@@ -53,10 +53,12 @@ def collect(directory):
 
 
 def compare(current, previous):
-    if previous.get('schema') != SCHEMA or set(previous.get('workloads', {})) != set(BATCHES):
+    if previous.get('schema') != SCHEMA or set(previous.get('workloads', {})) not in (set(BATCHES), set(BATCHES) - {'history_accuracy_30d'}):
         raise ValueError('Incompatible baseline workload schema')
     rows = []
     for name in BATCHES:
+        if name not in previous['workloads']:
+            continue  # historical v1.25/1.26 baseline has no history workload
         for key in ('ns_per_operation', 'bytes_per_operation'):
             old = previous['workloads'][name][key]
             new = current['workloads'][name][key]

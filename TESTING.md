@@ -530,7 +530,7 @@ et la pression mémoire de chaque émulateur :
 
 - JVM (sans émulateur) et génération du Baseline Profile sont indépendants.
 - Le profil est généré sur un AVD jetable dédié, les deux JUnit doivent réussir.
-- Les cinq groupes Macrobenchmark reçoivent le même fichier de profil validé
+- Les six groupes Macrobenchmark reçoivent le même fichier de profil validé
   (SHA-256 vérifié à la consolidation). Les APK sont assemblés et signés avant
   de démarrer leur AVD ; les deux modes de démarrage utilisent le même APK.
 - Groupes : `startup` (2 tests), `home25` (1), `home50` (1), `detail` (4) et
@@ -720,10 +720,10 @@ Les cinq exports v7 du 10/12/2026 conservent leurs sorties publiques originales 
   (les anciens checks spécifiques aux jobs peuvent être ignorés par GitHub lorsque le scope
   est léger). Les règles de protection du dépôt doivent être adaptées côté GitHub si nécessaire.
 - **Performance** : génération réelle du Baseline Profile sur son AVD dédié, puis une compilation
-  unique des APK benchmark, signature vérifiée, et transfert aux cinq groupes. Ils exécutent
+  unique des APK benchmark, signature vérifiée, et transfert aux six groupes. Ils exécutent
   AndroidJUnitRunner directement avec les filtres historiques. AndroidX Benchmark écrit ses
   propres JSON et traces (additionalTestOutputDir dans Android/media) ; aucune mesure n'est
-  générée par le convertisseur XML. Les 12 parcours, 96 itérations et 96 traces restent exigés.
+  générée par le convertisseur XML. Les 13 parcours, 104 itérations et 104 traces restent exigés.
   Même politique de retry et diagnostics qu'avant. Le mode local Gradle historique reste
   utilisable via `scripts/run_performance_checks.sh all`.
 - **Release** : réutilisation facultative d'une preuve Quality complète, réussie, issue du dépôt
@@ -749,3 +749,7 @@ La première campagne réelle après cette migration doit vérifier le lancement
 intégrale des preuves et la comparaison de la consommation de runners. Les tests Python de
 protocole, de provenance, de scope et de reprise d'incidents ne remplacent pas cette validation
 sur les émulateurs Android et GitHub Actions.
+
+### Historique météo (#73)
+
+Voir [la documentation de l’historique](docs/weather-history.md). Le groupe `history` ajoute un macrobenchmark Android (8 itérations) ; `history_accuracy_30d` ajoute une charge JVM (12 échantillons). Les contrôles existants restent obligatoires.

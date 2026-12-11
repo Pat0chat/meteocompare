@@ -202,7 +202,7 @@ jobs:
       fail-fast: false
       max-parallel: 3
       matrix:
-        group: [startup, home25, home50, detail, events]
+        group: [startup, home25, home50, detail, events, history]
     steps:
       - uses: actions/checkout@v7
         with:

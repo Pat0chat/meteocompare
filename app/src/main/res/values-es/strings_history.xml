@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="history_title">Historial</string>
+    <string name="history_past">Pasado</string>
+    <string name="history_reference">Referencia histórica</string>
+    <string name="history_provisional">Estimación reciente provisional</string>
+    <string name="history_calibration">Referencia de calibración</string>
+    <string name="history_missing">Datos no disponibles</string>
+    <string name="history_reference_explanation">Referencia estimada, no una medición de estación. Las estimaciones provisionales no se usan para calcular errores.</string>
+    <string name="history_load">Cargar / actualizar</string>
+    <string name="history_verification">Verificación del pronóstico</string>
+    <string name="history_lead">D+%1$d</string>
+    <string name="history_tmax">T. máx.</string>
+    <string name="history_rain">Lluvia</string>
+    <string name="history_wind">Viento</string>
+    <string name="history_fixed_lead">Error = pronóstico − referencia. Antelación fija de 24 h por día (Previous Runs).</string>
+    <string name="history_no_pairs">No hay suficientes pares pronóstico/referencia.</string>
+    <string name="history_fetch_archived">Cargar pronósticos archivados</string>
+    <string name="history_local_evolution">Evolución local registrada</string>
+    <string name="history_no_snapshots">No hay capturas anteriores.</string>
+    <string name="history_engine_snapshots">Comparación histórica de los cuatro motores</string>
+    <string name="history_no_engines">No hay una captura común de los cuatro motores.</string>
+    <string name="history_statistics">Estadísticas de precisión</string>
+    <string name="history_days">%1$d d</string>
+    <string name="history_off">No</string>
+    <string name="history_bias">Sesgo</string>
+    <string name="history_stats_explanation">MAE: error absoluto medio (menor = más cercano). Sesgo: error medio con signo. Solo cuentan los días comparables.</string>
+    <string name="history_today">Hoy</string>
+    <string name="history_predicted">Previsto</string>
+    <string name="history_reference_short">Ref.</string>
+    <string name="history_fetch_window">Completar datos de %1$d días</string>
+    <string name="history_tab_models">Modelos</string>
+    <string name="history_tab_evolution">Evolución</string>
+    <string name="history_tab_statistics">Estadísticas</string>
+    <string name="history_lead_title">Antelación del pronóstico</string>
+    <string name="history_mae">MAE</string>
+    <string name="history_coverage">%1$d / %2$d días comparables</string>
+    <string name="history_under">Subestimación</string>
+    <string name="history_over">Sobreestimación</string>
+    <string name="history_snapshot_count">%1$d capturas locales</string>
+    <string name="history_gust_short">Rachas</string>
+    <string name="history_model_summary_hint">Compara las barras de una misma variable. Toca un modelo para ver sus valores y su referencia.</string>
+    <string name="history_stats_summary_hint">Bajo cada error: días comparables / periodo. Toca un modelo para ver su sesgo.</string>
+</resources>

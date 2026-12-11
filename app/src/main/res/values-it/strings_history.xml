@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="history_title">Storico</string>
+    <string name="history_past">Passato</string>
+    <string name="history_reference">Riferimento storico</string>
+    <string name="history_provisional">Stima recente provvisoria</string>
+    <string name="history_calibration">Riferimento di calibrazione</string>
+    <string name="history_missing">Dati non disponibili</string>
+    <string name="history_reference_explanation">Riferimento stimato, non una misura di stazione. Le stime provvisorie sono escluse dagli errori.</string>
+    <string name="history_load">Carica / aggiorna</string>
+    <string name="history_verification">Verifica della previsione</string>
+    <string name="history_lead">G+%1$d</string>
+    <string name="history_tmax">T. max</string>
+    <string name="history_rain">Pioggia</string>
+    <string name="history_wind">Vento</string>
+    <string name="history_fixed_lead">Errore = previsione − riferimento. Anticipo fisso di 24 ore per giorno (Previous Runs).</string>
+    <string name="history_no_pairs">Coppie previsione/riferimento insufficienti.</string>
+    <string name="history_fetch_archived">Carica previsioni archiviate</string>
+    <string name="history_local_evolution">Evoluzione locale registrata</string>
+    <string name="history_no_snapshots">Nessuna istantanea precedente.</string>
+    <string name="history_engine_snapshots">Confronto storico dei quattro motori</string>
+    <string name="history_no_engines">Nessuna istantanea comune dei quattro motori.</string>
+    <string name="history_statistics">Statistiche di precisione</string>
+    <string name="history_days">%1$d g</string>
+    <string name="history_off">No</string>
+    <string name="history_bias">Bias</string>
+    <string name="history_stats_explanation">MAE: errore assoluto medio (minore = più vicino). Bias: errore medio con segno. Contano solo i giorni confrontabili.</string>
+    <string name="history_today">Oggi</string>
+    <string name="history_predicted">Previsto</string>
+    <string name="history_reference_short">Rif.</string>
+    <string name="history_fetch_window">Completa i dati per %1$d giorni</string>
+    <string name="history_tab_models">Modelli</string>
+    <string name="history_tab_evolution">Evoluzione</string>
+    <string name="history_tab_statistics">Statistiche</string>
+    <string name="history_lead_title">Anticipo della previsione</string>
+    <string name="history_mae">MAE</string>
+    <string name="history_coverage">%1$d / %2$d giorni confrontabili</string>
+    <string name="history_under">Sottostima</string>
+    <string name="history_over">Sovrastima</string>
+    <string name="history_snapshot_count">%1$d istantanee locali</string>
+    <string name="history_gust_short">Raffiche</string>
+    <string name="history_model_summary_hint">Confronta le barre della stessa variabile. Tocca un modello per vedere valori e riferimento.</string>
+    <string name="history_stats_summary_hint">Sotto ogni errore: giorni confrontabili / periodo. Tocca un modello per vedere il suo bias.</string>
+</resources>

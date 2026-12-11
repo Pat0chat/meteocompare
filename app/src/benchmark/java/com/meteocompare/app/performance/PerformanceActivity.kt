@@ -111,6 +111,24 @@ class PerformanceActivity : ComponentActivity() {
                                     collapsed = if (expanded) collapsed - section else collapsed + section
                                 })
                         }
+                        "history" -> Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState())) {
+                            val past = remember(today) { historicalDates(today, 5).map { date ->
+                                HistoricalDay(date.toString(), HistoricalSource.ARCHIVE_REFERENCE, 16.0, 7.0, 2.4, 17.0, 30.0, 10800.0, 61)
+                            } }
+                            var selected by remember { mutableStateOf<java.time.LocalDate?>(null) }
+                            var count by remember { mutableIntStateOf(5) }
+                            SimplifiedTimelineCard(daily, DisplayMode.DAILY, "UTC", now = now,
+                                history = TimelineHistory(historicalDates(today, count), past, count,
+                                    { count = it }, {}, { selected = it }))
+                            selected?.let { date ->
+                                val ref = past.first { it.date == date.toString() }
+                                val pairs = models.map { model -> HistoricalPair(model.name, "TEMPERATURE", date.toString(), 1, 17.0, 16.0, 0, model.apiKey, HistoricalSource.ARCHIVE_REFERENCE) }
+                                val rows = (1..5).map { i -> HistoricalSnapshot(models.first().name, "TEMPERATURE", date.toString(), now.minusSeconds(i * 86400L).toEpochMilli(), 15.0 + i) }
+                                HistoricalVerificationDialog(HistoryUiState(count = count, days = past, selected = date,
+                                    report = HistoricalDayReport(date.toString(), ref, pairs, rows, emptyList(), emptyList(), 1)),
+                                    { selected = null }, {}, {}, {}, "UTC")
+                            }
+                        }
                         "timeline_events" -> Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                             Button(onClick = { focus++ }, modifier = Modifier.semantics {
                                 contentDescription = "perf_day10:${dates.last()}"

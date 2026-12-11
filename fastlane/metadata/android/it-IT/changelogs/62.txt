@@ -1,0 +1,1 @@
+Consulta gli ultimi 3 o 5 giorni nella vista giornaliera. Tocca una data passata per confrontare previsioni archiviate e riferimenti storici, osservare la loro evoluzione e le statistiche disponibili. Le stime provvisorie sono identificate. Grafici di verifica. (#73)

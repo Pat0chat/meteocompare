@@ -1,0 +1,1 @@
+Consulta los últimos 3 o 5 días en la vista diaria. Toca una fecha pasada para comparar pronósticos archivados con referencias históricas, ver su evolución y las estadísticas disponibles. Las estimaciones provisionales se identifican claramente. Gráficos de verificación. (#73)

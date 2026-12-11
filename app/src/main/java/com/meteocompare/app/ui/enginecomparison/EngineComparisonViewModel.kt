@@ -77,7 +77,8 @@ class EngineComparisonViewModel @Inject constructor(
     private val comparisonBuilder: EngineComparisonBuilder,
     private val clock: Clock,
     @param:ApplicationContext private val appContext: Context,
-    @param:DefaultDispatcher private val computationDispatcher: CoroutineDispatcher = Dispatchers.Default
+    @param:DefaultDispatcher private val computationDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val historicalEngineRecorder: com.meteocompare.app.data.repository.HistoricalEngineRecorder
 ) : ViewModel() {
     private val cityId: String = checkNotNull(savedStateHandle[Destinations.CITY_DETAIL_ARG])
     private val _state = MutableStateFlow<EngineComparisonUiState>(EngineComparisonUiState.Loading)
@@ -148,9 +149,13 @@ class EngineComparisonViewModel @Inject constructor(
                                         ForecastEngine.ADAPTIVE,
                                         now
                                     )
+                                    val days = comparisonBuilder.build(result.data, context, now)
+                                    runSuspendCatching {
+                                        historicalEngineRecorder.record(result.data, days, now, context.cacheSignature)
+                                    }.onFailure { android.util.Log.w("MeteoCompare/History", "Engine archive unavailable", it) }
                                     EngineComparisonForecastState.Data(
                                         cityName = result.data.city.name,
-                                        days = comparisonBuilder.build(result.data, context, now),
+                                        days = days,
                                         forecast = result.data,
                                         calculatedAt = now
                                     )

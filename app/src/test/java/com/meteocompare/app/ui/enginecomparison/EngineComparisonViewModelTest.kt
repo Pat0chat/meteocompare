@@ -107,7 +107,8 @@ class EngineComparisonViewModelTest {
         comparisonBuilder = comparisonBuilder,
         clock = clock,
         appContext = appContext,
-        computationDispatcher = dispatcher
+        computationDispatcher = dispatcher,
+        historicalEngineRecorder = io.mockk.mockk(relaxed = true)
     ).also(createdViewModels::add)
 
     /**

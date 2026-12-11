@@ -81,10 +81,10 @@ class PerformanceShardsTest(unittest.TestCase):
             (proc / str(pid) / 'cmdline').write_bytes(argv)
         self.assertEqual([1, 2], sorted(matching_processes('mc-home50-1', proc)))
 
-    def test_partition_has_all_twelve_without_duplicates(self):
+    def test_partition_has_all_thirteen_without_duplicates(self):
         methods = [m for group in shards.GROUPS.values() for m in group]
         self.assertEqual(sorted(report.ALL_METHODS), sorted(methods))
-        self.assertEqual(12, len(methods))
+        self.assertEqual(13, len(methods))
         self.assertEqual(('heterogeneousHome50',), shards.GROUPS['home50'])
         self.assertEqual(('heterogeneousHome25',), shards.GROUPS['home25'])
         self.assertEqual(report.METHODS, shards.GROUPS['startup'])

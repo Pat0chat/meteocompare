@@ -1,0 +1,1 @@
+Günlük görünümde son 3 veya 5 günü inceleyin. Arşiv tahminlerini tarihsel referanslarla karşılaştırmak, değişimi ve doğruluk istatistiklerini görmek için geçmiş bir güne dokunun. Geçici tahminler ayrı gösterilir. Görsel doğrulama grafikleri. (#73)

@@ -1,0 +1,1 @@
+Verlauf der letzten 3 oder 5 Tage in der Tagesansicht. Ein vergangener Tag öffnet den Vergleich archivierter Vorhersagen mit historischen Referenzen, den Verlauf und verfügbare Genauigkeitsstatistiken. Vorläufige Schätzungen sind gekennzeichnet. Grafische Auswertung. (#73)

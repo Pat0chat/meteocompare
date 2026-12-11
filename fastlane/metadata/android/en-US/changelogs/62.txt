@@ -1,0 +1,1 @@
+Browse the previous 3 or 5 days in the daily view. Tap a past day to compare archived forecasts with historical references, explore forecast evolution and view available accuracy statistics. Provisional estimates are clearly identified. Visual verification charts. (#73)

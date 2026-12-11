@@ -21,7 +21,7 @@ METHODS = ('startupAndHomeScroll_withBaselineProfile', 'startupAndHomeScroll_wit
 FIXTURE_CLASS = 'com.meteocompare.benchmark.FixtureMacrobenchmark'
 FIXTURE_METHODS = ('populatedHomeScroll', 'openCityDetail', 'switchHourlyDaily', 'navigateTenDays',
                    'heterogeneousHome25', 'heterogeneousHome50', 'switchHourlyDailyWithEvents',
-                   'navigateTenDaysWithEvents', 'switchChronoAndRanges', 'realDetailSwitchRange')
+                   'navigateTenDaysWithEvents', 'switchChronoAndRanges', 'realDetailSwitchRange', 'openHistoricalDay')
 ITERATIONS = 8
 DETAIL_METHOD = 'openCityDetail'
 DETAIL_DURATION = 'mcDetailOpenToDrawSumMs'
