@@ -30,7 +30,7 @@ internal data class HistoryUiState(
 
 @HiltViewModel
 class HistoricalWeatherViewModel @Inject constructor(
-    @param:ApplicationContext context: Context,
+    @ApplicationContext context: Context,
     private val repository: HistoricalWeatherRepository,
     private val preferences: UserPreferencesRepository
 ) : ViewModel() {

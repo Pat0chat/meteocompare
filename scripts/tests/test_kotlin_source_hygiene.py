@@ -48,6 +48,23 @@ class KotlinSourceHygieneTest(unittest.TestCase):
                     unused.append(f"{source.relative_to(ROOT)}: {imported}")
         self.assertEqual([], unused)
 
+    def test_history_export_reuses_json_with_original_defaults(self):
+        source = (ROOT / "app/src/main/java/com/meteocompare/app/data/repository/HistoricalWeatherRepository.kt").read_text(encoding="utf-8")
+        export = source.split("suspend fun cachedExport(", 1)[1].split("private suspend fun", 1)[0]
+        self.assertIn("exportJson.encodeToJsonElement(HistoricalCache.serializer(), cached.copy(days = days))", export)
+        self.assertNotIn("Json {", export)
+        companion = source.split("companion object {", 1)[1]
+        self.assertIn("private val exportJson by lazy { Json { encodeDefaults = true } }", companion)
+        self.assertIn("json.decodeFromString(HistoricalCache.serializer()", source)
+        self.assertIn("json.encodeToString(HistoricalCache.serializer()", source)
+
+    def test_history_viewmodel_retains_application_context_qualifier(self):
+        source = (ROOT / "app/src/main/java/com/meteocompare/app/ui/citydetail/HistoricalWeatherViewModel.kt").read_text(encoding="utf-8")
+        self.assertIn("import dagger.hilt.android.qualifiers.ApplicationContext", source)
+        self.assertIn("@ApplicationContext context: Context,", source)
+        self.assertNotIn("@param:ApplicationContext context: Context,", source)
+        self.assertIn('@HiltViewModel\nclass HistoricalWeatherViewModel @Inject constructor(', source)
+
     def test_debug_weather_gallery_uses_all_conditions_and_shared_labels(self):
         source = (ROOT / "app/src/debug/java/com/meteocompare/app/ui/components/AnimatedWeatherIconPreview.kt").read_text(encoding="utf-8")
         self.assertIn("private val previewConditions = WeatherCondition.entries", source)

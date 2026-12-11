@@ -5,9 +5,9 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
 UI = ROOT / 'app/src/main/java/com/meteocompare/app/ui/citydetail'
-HISTORY = (UI / 'HistoricalWeatherUi.kt').read_text()
-COLUMNS = (UI / 'SimplifiedTimeline.kt').read_text()
-CHRONO = (UI / 'ChronoTimeline.kt').read_text()
+HISTORY = (UI / 'HistoricalWeatherUi.kt').read_text(encoding="utf-8")
+COLUMNS = (UI / 'SimplifiedTimeline.kt').read_text(encoding="utf-8")
+CHRONO = (UI / 'ChronoTimeline.kt').read_text(encoding="utf-8")
 
 
 class HistoricalUiContract(unittest.TestCase):

@@ -200,7 +200,7 @@ class HistoricalWeatherRepository @Inject constructor(
         val allowed = historicalDates(today(city), 5).map(LocalDate::toString).toSet()
         val days = cached.days.filter { it.date in allowed }
         if (days.isEmpty()) return@withContext null
-        Json { encodeDefaults = true }.encodeToJsonElement(HistoricalCache.serializer(), cached.copy(days = days))
+        exportJson.encodeToJsonElement(HistoricalCache.serializer(), cached.copy(days = days))
     }
 
     private suspend fun <T> safeRequest(block: suspend () -> T): T? = try { block() } catch (cancelled: CancellationException) { throw cancelled } catch (error: Exception) {
@@ -209,6 +209,9 @@ class HistoricalWeatherRepository @Inject constructor(
     }
 
     companion object {
+        // Preserve the export format without allocating a new Json instance per export.
+        private val exportJson by lazy { Json { encodeDefaults = true } }
+
         private fun digest(value: String): String = MessageDigest.getInstance("SHA-256").digest(value.encodeToByteArray()).joinToString("") { "%02x".format(it) }
         internal fun historyLocationExcluded(cityId: String) = CurrentLocationStore.isCurrentCity(cityId) || cityId == CurrentLocationStore.WIDGET_CITY_ID
         internal fun clearCityCache(context: Context, cityId: String) {
