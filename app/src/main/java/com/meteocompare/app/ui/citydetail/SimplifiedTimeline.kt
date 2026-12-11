@@ -76,10 +76,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -91,6 +95,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.meteocompare.app.R
 import com.meteocompare.app.ui.components.CollapsibleSectionHeader
@@ -316,7 +321,7 @@ internal fun SimplifiedTimelineCard(
                             HistoricalDayColumn(date, historyByDate[date.toString()], columnWidth,
                                 ranges = showDailyRanges, showRainPeak = showRainPeak, showCape = showCape,
                                 showThermal = showThermal, reserveUv = reserveDailyUv,
-                                isFirst = index == 0, isLast = false, zone = zone) { history.onDay(date) }
+                                isFirst = index == 0, isLast = false, endsHistory = index == pastDates.lastIndex, zone = zone) { history.onDay(date) }
                         }
                         itemsIndexed(
                             items = points,
@@ -347,7 +352,7 @@ internal fun SimplifiedTimelineCard(
                                 precipitationAccent = precipitationAccent,
                                 windAccent = windAccent,
                                 isFirst = index == 0 && pastDates.isEmpty(),
-                                isToday = index == 0,
+                                isToday = if (mode == DisplayMode.DAILY) point.date == today else index == 0,
                                 historyBoundary = index == 0 && pastDates.isNotEmpty(),
                                 reserveUv = reserveDailyUv,
                                 alignedRangeRows = pastDates.isNotEmpty() && showDailyRanges,
@@ -598,24 +603,61 @@ private fun TimelineLayoutSelector(
 private fun TimelineEventRulerSegment(
     events: List<ForecastEvent>,
     showStartCap: Boolean,
-    showEndCap: Boolean
+    showEndCap: Boolean,
+    dailyPhase: DailyColumnPhase? = null,
+    historyBoundary: Boolean = false
 ) {
     val markerLabels = mutableListOf<String>()
     for (event in events.take(MAX_MARKERS_PER_SLOT)) {
         markerLabels += eventMarkerLabel(event)
     }
     val markerDescription = markerLabels.joinToString(", ")
+    val colors = MaterialTheme.colorScheme
+    val pastRail = colors.onSurfaceVariant.copy(alpha = 0.62f)
+    val forecastRail = colors.primary.copy(alpha = 0.56f)
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(EVENT_RULER_HEIGHT)
+            .then(if (dailyPhase == null) Modifier else Modifier.drawWithCache {
+                // Draw from logical start/end so the axis also follows RTL layout.
+                val center = size.width / 2f
+                val y = size.height / 2f
+                val start = if (layoutDirection == LayoutDirection.Ltr) 0f else size.width
+                val end = size.width - start
+                val dash = if (dailyPhase == DailyColumnPhase.PAST || historyBoundary)
+                    PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx())) else null
+                onDrawBehind {
+                    fun half(edge: Float, past: Boolean) {
+                        drawLine(
+                            color = if (past) pastRail else forecastRail,
+                            start = Offset(center, y), end = Offset(edge, y),
+                            strokeWidth = 1.5.dp.toPx(), cap = StrokeCap.Round,
+                            pathEffect = if (past) dash else null
+                        )
+                    }
+                    if (!showStartCap) half(start, dailyPhase == DailyColumnPhase.PAST || historyBoundary)
+                    if (!showEndCap) half(end, dailyPhase == DailyColumnPhase.PAST)
+                    if (events.isEmpty()) {
+                        val isToday = dailyPhase == DailyColumnPhase.TODAY
+                        val isPast = dailyPhase == DailyColumnPhase.PAST
+                        val radius = if (isToday) 5.dp.toPx() else 3.5.dp.toPx()
+                        val position = Offset(center, y)
+                        val ink = if (isPast) pastRail else colors.primary
+                        // Cover the line inside the hollow marker; a surface-colored center is intentional.
+                        drawCircle(colors.surface, radius, position)
+                        if (!isPast) drawCircle(ink, if (isToday) 2.5.dp.toPx() else radius, position)
+                        if (isPast || isToday) drawCircle(ink, radius, position, style = Stroke(1.5.dp.toPx()))
+                    }
+                }
+            })
             .semantics {
                 if (markerDescription.isNotBlank()) contentDescription = markerDescription
             }
             .testTag(TAG_TIMELINE_EVENT_RULER),
         contentAlignment = Alignment.Center
     ) {
-        HorizontalDivider(
+        if (dailyPhase == null) HorizontalDivider(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
@@ -649,7 +691,7 @@ private fun TimelineEventRulerSegment(
                     }
                 }
             }
-        } else {
+        } else if (dailyPhase == null) {
             Box(
                 modifier = Modifier
                     .size(5.dp)
@@ -763,7 +805,7 @@ internal fun historicalTimelinePoint(date: LocalDate, day: HistoricalDay?): Simp
 internal fun HistoricalDayColumn(date: LocalDate, day: HistoricalDay?, width: Dp,
     ranges: Boolean = false, showRainPeak: Boolean = false, showCape: Boolean = false,
     showThermal: Boolean = false, reserveUv: Boolean = false, isFirst: Boolean = true,
-    isLast: Boolean = true, zone: ZoneId = ZoneId.of("UTC"), onClick: () -> Unit) {
+    isLast: Boolean = true, endsHistory: Boolean = isLast, zone: ZoneId = ZoneId.of("UTC"), onClick: () -> Unit) {
     val locale = LocalConfiguration.current.locales[0]
     val point = remember(date, day) { historicalTimelinePoint(date, day) }
     val label = remember(date, locale) { date.format(DateTimeFormatter.ofPattern("EEE d", locale)).replaceFirstChar { it.uppercase() } }
@@ -773,8 +815,10 @@ internal fun HistoricalDayColumn(date: LocalDate, day: HistoricalDay?, width: Dp
         isFirst = isFirst, isLast = isLast, isFocused = false, isToday = false,
         showDailyRanges = ranges, zone = zone, showRainPeak = showRainPeak, showCape = showCape,
         showThermal = showThermal, columnWidth = width, thermalAnomalies = null, thermalRanges = null,
-        reserveUv = reserveUv, alignedRangeRows = ranges, onHistoricalClick = onClick)
+        reserveUv = reserveUv, alignedRangeRows = ranges, endsHistory = endsHistory, onHistoricalClick = onClick)
 }
+
+private enum class DailyColumnPhase { PAST, TODAY, FORECAST }
 
 @Composable
 private fun TimelinePointColumn(
@@ -800,13 +844,20 @@ private fun TimelinePointColumn(
     units: WeatherUnits = LocalWeatherUnits.current,
     isToday: Boolean = isFirst,
     historyBoundary: Boolean = false,
+    endsHistory: Boolean = false,
     reserveUv: Boolean = false,
     alignedRangeRows: Boolean = false,
     onHistoricalClick: (() -> Unit)? = null
 ) {
     val historical = onHistoricalClick != null
-    // Reserve the same breathing room in every daily column, not just historical ones.
+    val dailyPhase = if (mode == DisplayMode.DAILY) when {
+        historical -> DailyColumnPhase.PAST
+        isToday -> DailyColumnPhase.TODAY
+        else -> DailyColumnPhase.FORECAST
+    } else null
+    // Reserve the same breathing room in every daily column, including larger fonts.
     val contextTopInset = if (mode == DisplayMode.DAILY) 4.dp else 0.dp
+    val contextHeight = if (dailyPhase != null) 21.dp * LocalDensity.current.fontScale.coerceAtLeast(1f) else 17.dp
     val rangeRowModifier = if (alignedRangeRows) Modifier.heightIn(min = 34.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)) else Modifier
     val displayLocale = LocalConfiguration.current.locales[0]
     val rangePrefix = if (mode == DisplayMode.DAILY) "columns_daily" else "columns_hourly"
@@ -833,16 +884,30 @@ private fun TimelinePointColumn(
         Modifier
     }
 
-    val historyBackground = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.48f)
-    val boundaryColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)
+    val colors = MaterialTheme.colorScheme
+    val periodModifier = when (dailyPhase) {
+        DailyColumnPhase.PAST -> Modifier.background(
+            colors.surfaceContainerHighest.copy(alpha = 0.66f),
+            RoundedCornerShape(
+                topStart = if (isFirst) 16.dp else 0.dp,
+                bottomStart = if (isFirst) 16.dp else 0.dp,
+                topEnd = if (endsHistory) 16.dp else 0.dp,
+                bottomEnd = if (endsHistory) 16.dp else 0.dp
+            )
+        )
+        DailyColumnPhase.TODAY -> Modifier.background(colors.primaryContainer.copy(alpha = 0.22f), RoundedCornerShape(16.dp))
+        else -> Modifier
+    }
     Column(
         modifier = Modifier
             .width(columnWidth)
-            .then(if (historical) Modifier.background(historyBackground).clickable(role = Role.Button, onClick = requireNotNull(onHistoricalClick)) else Modifier)
+            .then(periodModifier)
+            .then(if (historical) Modifier.clickable(role = Role.Button,
+                onClickLabel = stringResource(R.string.history_verification), onClick = requireNotNull(onHistoricalClick)) else Modifier)
             .then(focusModifier)
             .drawBehind {
-                if (historyBoundary) drawLine(boundaryColor, Offset(0f, 0f), Offset(0f, size.height), strokeWidth = 2.dp.toPx())
-                if (!isLast) {
+                // The daily axis and rounded period surfaces replace hard vertical rules.
+                if (dailyPhase == null && !isLast) {
                     drawLine(
                         color = separatorColor,
                         start = Offset(size.width, EVENT_RULER_HEIGHT.toPx() + (36.dp + contextTopInset).toPx()),
@@ -855,38 +920,63 @@ private fun TimelinePointColumn(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
-            modifier = Modifier.height(17.dp + contextTopInset).padding(top = contextTopInset),
+            modifier = Modifier.height(contextHeight + contextTopInset).padding(top = contextTopInset),
             contentAlignment = Alignment.Center
         ) {
-            contextLabel?.let {
+            val periodLabel = if (dailyPhase == DailyColumnPhase.PAST || dailyPhase == null) contextLabel
+                else stringResource(R.string.history_forecast)
+            periodLabel?.let {
                 Text(
                     text = it,
-                    modifier = if (historical) Modifier.testTag("history_past_label") else Modifier,
+                    modifier = if (historical) Modifier
+                        .background(colors.surface.copy(alpha = 0.8f), CircleShape)
+                        .padding(horizontal = 8.dp)
+                        .testTag("history_past_label")
+                    else if (dailyPhase != null) Modifier.testTag("columns_forecast_label") else Modifier,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.tertiary,
+                    color = if (dailyPhase == null) colors.tertiary else colors.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
         }
 
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = if (isToday || isFocused) FontWeight.SemiBold else FontWeight.Medium,
-            color = if (isToday || isFocused) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-            maxLines = 1
-        )
+        if (dailyPhase == null) {
+            // Preserve the hourly header and its existing layout exactly.
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = if (isToday || isFocused) FontWeight.SemiBold else FontWeight.Medium,
+                color = if (isToday || isFocused) colors.primary else colors.onSurfaceVariant,
+                maxLines = 1
+            )
+        } else Box(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 3.dp)
+                .heightIn(min = 24.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = label,
+                modifier = if (dailyPhase == DailyColumnPhase.TODAY) Modifier
+                    .background(colors.primaryContainer, CircleShape)
+                    .padding(horizontal = 7.dp, vertical = 2.dp)
+                    .testTag("columns_today_label") else Modifier,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = if (isToday || isFocused) FontWeight.SemiBold else FontWeight.Medium,
+                color = if (dailyPhase == DailyColumnPhase.TODAY) colors.onPrimaryContainer
+                    else if (isToday || isFocused) colors.primary else colors.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
 
         TimelineEventRulerSegment(
             events = events,
             showStartCap = isFirst,
-            showEndCap = isLast
+            showEndCap = isLast,
+            dailyPhase = dailyPhase,
+            historyBoundary = historyBoundary
         )
 
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -922,8 +1012,8 @@ private fun TimelinePointColumn(
         TemperatureHeatmapBand(
             point = point,
             mode = mode,
-            isFirst = isFirst,
-            isLast = isLast,
+            isFirst = isFirst || historyBoundary,
+            isLast = isLast || endsHistory,
             showDailyRanges = showDailyRanges
         )
         if (mode == DisplayMode.HOURLY) {
@@ -1104,8 +1194,17 @@ private fun TimelinePointColumn(
         Spacer(Modifier.height(6.dp))
         if (historical) {
             Box(Modifier.height(26.dp), contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.Info, contentDescription = stringResource(R.string.history_verification),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                Row(
+                    modifier = Modifier.background(colors.surface.copy(alpha = 0.8f), CircleShape)
+                        .padding(horizontal = 7.dp, vertical = 3.dp).testTag("history_review_pill"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(Icons.Outlined.Info, contentDescription = null,
+                        tint = colors.onSurfaceVariant, modifier = Modifier.size(13.dp))
+                    Text(stringResource(R.string.history_review_short), style = MaterialTheme.typography.labelSmall,
+                        color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         } else TimelineConsensus(point, onConvergenceClick)
         Spacer(Modifier.height(8.dp))

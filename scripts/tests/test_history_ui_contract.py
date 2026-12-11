@@ -43,8 +43,32 @@ class HistoricalUiContract(unittest.TestCase):
 
     def test_past_header_spacing_is_shared(self):
         self.assertIn('val contextTopInset = if (mode == DisplayMode.DAILY) 4.dp else 0.dp', COLUMNS)
-        self.assertIn('Modifier.height(17.dp + contextTopInset).padding(top = contextTopInset)', COLUMNS)
+        self.assertIn('Modifier.height(contextHeight + contextTopInset).padding(top = contextTopInset)', COLUMNS)
+        self.assertIn('21.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)', COLUMNS)
         self.assertIn('history_past_label', COLUMNS)
+
+    def test_daily_axis_distinguishes_periods_without_replacing_event_markers(self):
+        ruler = COLUMNS.split('private fun TimelineEventRulerSegment(', 1)[1].split('private fun eventMarkerLabel(', 1)[0]
+        self.assertIn('PathEffect.dashPathEffect', ruler)
+        self.assertIn('dailyPhase == DailyColumnPhase.PAST || historyBoundary', ruler)
+        self.assertIn('if (!showEndCap) half(end, dailyPhase == DailyColumnPhase.PAST)', ruler)
+        self.assertIn('style = Stroke(1.5.dp.toPx())', ruler)
+        self.assertIn('if (events.isEmpty())', ruler)
+        self.assertIn('if (dailyPhase == null) HorizontalDivider', ruler)
+        self.assertIn('eventMarkerColor(event)', ruler)
+        self.assertIn('TAG_TIMELINE_EVENT_MARKER', ruler)
+        self.assertIn('if (mode == DisplayMode.DAILY) point.date == today else index == 0', COLUMNS)
+
+    def test_daily_period_surfaces_and_review_keep_shared_geometry(self):
+        self.assertIn('endsHistory = index == pastDates.lastIndex', COLUMNS)
+        self.assertIn('isFirst = isFirst || historyBoundary', COLUMNS)
+        self.assertIn('isLast = isLast || endsHistory', COLUMNS)
+        self.assertIn('if (dailyPhase == null && !isLast)', COLUMNS)
+        self.assertIn('columns_today_label', COLUMNS)
+        self.assertIn('columns_forecast_label', COLUMNS)
+        self.assertIn('history_review_pill', COLUMNS)
+        self.assertIn('onClickLabel = stringResource(R.string.history_verification)', COLUMNS)
+        self.assertIn('Modifier.height(26.dp)', COLUMNS)
 
     def test_popup_uses_one_contextual_menu_per_tab_and_all_metrics(self):
         for obsolete in ('history_variable_', 'history_window_', 'mutableIntStateOf(0) }\n    var variable'):

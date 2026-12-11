@@ -41,4 +41,6 @@
     <string name="history_gust_short">Rafales</string>
     <string name="history_model_summary_hint">Les barres sont comparables pour une même variable. Touchez un modèle pour voir ses valeurs et sa référence.</string>
     <string name="history_stats_summary_hint">Sous chaque erreur : jours comparables / période. Touchez un modèle pour voir son biais.</string>
+    <string name="history_forecast">Prévision</string>
+    <string name="history_review_short">Bilan</string>
 </resources>

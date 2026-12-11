@@ -41,4 +41,6 @@
     <string name="history_gust_short">Böen</string>
     <string name="history_model_summary_hint">Balken derselben Messgröße sind vergleichbar. Tippen Sie auf ein Modell, um Werte und Referenz zu sehen.</string>
     <string name="history_stats_summary_hint">Unter jedem Fehler: vergleichbare Tage / Zeitraum. Tippen Sie auf ein Modell, um dessen Bias zu sehen.</string>
+    <string name="history_forecast">Prognose</string>
+    <string name="history_review_short">Bilanz</string>
 </resources>

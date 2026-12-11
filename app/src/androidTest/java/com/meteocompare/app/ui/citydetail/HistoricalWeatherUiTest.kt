@@ -57,16 +57,35 @@ class HistoricalWeatherUiTest {
         composeRule.waitForIdle()
         val history = hasAnyAncestor(hasTestTag("history_day_$yesterday"))
         val future = hasAnyAncestor(hasTestTag("timeline_point_date:$today"))
-        for (tag in listOf(TAG_TIMELINE_HEATMAP_BAND, "columns_daily_rain_probability_value", "columns_daily_cloud_value")) {
+        for (tag in listOf(TAG_TIMELINE_EVENT_RULER, TAG_TIMELINE_HEATMAP_BAND, "columns_daily_rain_probability_value", "columns_daily_cloud_value")) {
             val a = composeRule.onNode(hasTestTag(tag) and history, useUnmergedTree = true).getUnclippedBoundsInRoot()
             val b = composeRule.onNode(hasTestTag(tag) and future, useUnmergedTree = true).getUnclippedBoundsInRoot()
             assertEquals(a.top.value, b.top.value, 1f)
         }
+        composeRule.onNode(hasTestTag("history_review_pill") and history, useUnmergedTree = true).assertExists()
+        composeRule.onNode(hasTestTag("columns_today_label") and future, useUnmergedTree = true).assertExists()
+        composeRule.onNode(hasTestTag("columns_forecast_label") and future, useUnmergedTree = true).assertExists()
+        composeRule.onNode(hasTestTag("columns_forecast_label") and history, useUnmergedTree = true).assertDoesNotExist()
         val a = composeRule.onNodeWithTag("history_day_$yesterday", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val b = composeRule.onNodeWithTag("timeline_point_date:$today", useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertEquals((a.right-a.left).value, (b.right-b.left).value, 1f)
         val pastLabel = composeRule.onNode(hasTestTag("history_past_label") and history, useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertTrue("Past label needs at least 4dp top inset", (pastLabel.top-a.top).value >= 3.5f)
+    }
+
+    @Test fun daily_axis_keeps_weather_events_when_history_is_off() {
+        val today = LocalDate.of(2026, 12, 11)
+        val point = SimplifiedTimelinePoint(date = today, tempMaxC = 12.0)
+        composeRule.setContent { MeteoCompareTheme(dynamicColor = false) {
+            SimplifiedTimelineCard(points = listOf(point, point.copy(date = today.plusDays(1))),
+                mode = DisplayMode.DAILY, timezone = "UTC", now = Instant.parse("2026-12-11T12:00:00Z"),
+                events = listOf(ForecastEvent(ForecastEventKind.WIND, ForecastInsightLevel.WATCH, 80, point)),
+                history = TimelineHistory(emptyList(), emptyList(), 0, {}, {}, {}))
+        } }
+        composeRule.onNodeWithTag("columns_today_label", useUnmergedTree = true).assertExists()
+        composeRule.onAllNodesWithTag(TAG_TIMELINE_EVENT_MARKER, useUnmergedTree = true).assertCountEquals(1)
+        composeRule.onNodeWithTag("history_past_label", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithTag("history_review_pill", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test fun historical_adapter_keeps_unknown_fields_unknown() {

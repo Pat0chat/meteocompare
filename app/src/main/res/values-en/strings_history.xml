@@ -41,4 +41,6 @@
     <string name="history_gust_short">Gusts</string>
     <string name="history_model_summary_hint">Compare bars within the same metric. Tap a model to see its values and reference.</string>
     <string name="history_stats_summary_hint">Below each error: comparable days / period. Tap a model to see its bias.</string>
+    <string name="history_forecast">Forecast</string>
+    <string name="history_review_short">Review</string>
 </resources>

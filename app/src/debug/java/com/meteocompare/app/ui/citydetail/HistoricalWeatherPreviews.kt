@@ -8,6 +8,7 @@ import com.meteocompare.app.ui.theme.MeteoCompareTheme
 import java.time.LocalDate
 
 @Preview(showBackground = true)
+@Preview(showBackground = true, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun HistoricalDayPreview() {
     MeteoCompareTheme(dynamicColor = false) {

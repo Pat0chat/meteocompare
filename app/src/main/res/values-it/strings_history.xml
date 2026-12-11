@@ -41,4 +41,6 @@
     <string name="history_gust_short">Raffiche</string>
     <string name="history_model_summary_hint">Confronta le barre della stessa variabile. Tocca un modello per vedere valori e riferimento.</string>
     <string name="history_stats_summary_hint">Sotto ogni errore: giorni confrontabili / periodo. Tocca un modello per vedere il suo bias.</string>
+    <string name="history_forecast">Previsione</string>
+    <string name="history_review_short">Bilancio</string>
 </resources>

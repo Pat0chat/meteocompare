@@ -41,4 +41,6 @@
     <string name="history_gust_short">Hamleler</string>
     <string name="history_model_summary_hint">Aynı değişkene ait çubukları karşılaştırın. Değerleri ve referansı görmek için modele dokunun.</string>
     <string name="history_stats_summary_hint">Her hatanın altında: karşılaştırılabilir günler / dönem. Sapmayı görmek için modele dokunun.</string>
+    <string name="history_forecast">Tahmin</string>
+    <string name="history_review_short">Özet</string>
 </resources>

@@ -41,4 +41,6 @@
     <string name="history_gust_short">Rachas</string>
     <string name="history_model_summary_hint">Compara las barras de una misma variable. Toca un modelo para ver sus valores y su referencia.</string>
     <string name="history_stats_summary_hint">Bajo cada error: días comparables / periodo. Toca un modelo para ver su sesgo.</string>
+    <string name="history_forecast">Previsión</string>
+    <string name="history_review_short">Balance</string>
 </resources>

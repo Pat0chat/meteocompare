@@ -41,4 +41,6 @@
     <string name="history_gust_short">Порывы</string>
     <string name="history_model_summary_hint">Сравнивайте полосы одной и той же величины. Нажмите на модель, чтобы увидеть значения и эталон.</string>
     <string name="history_stats_summary_hint">Под каждой ошибкой: сопоставимые дни / период. Нажмите на модель, чтобы увидеть смещение.</string>
+    <string name="history_forecast">Прогноз</string>
+    <string name="history_review_short">Итоги</string>
 </resources>

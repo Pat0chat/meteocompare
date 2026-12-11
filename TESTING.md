@@ -786,3 +786,5 @@ sur les émulateurs Android et GitHub Actions.
 ### Historique météo (#73)
 
 Voir [la documentation de l’historique](docs/weather-history.md). Le groupe `history` ajoute un macrobenchmark Android (8 itérations) ; `history_accuracy_30d` ajoute une charge JVM (12 échantillons). Les contrôles existants restent obligatoires.
+
+Les tests `HistoricalWeatherUiTest` contrôlent également l’alignement du rail et des métriques entre passé et prévisions, les libellés de période, la capsule Bilan et la présence des événements météo lorsque l’historique est désactivé. Vérifier visuellement les thèmes clair/sombre et la taille de police agrandie sur appareil.
