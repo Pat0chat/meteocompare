@@ -756,6 +756,26 @@ sous-dossier portant ce nom. Une tentative expirée ou un téléchargement incom
 permet jamais de revenir à une tentative plus ancienne ; les autres groupes disponibles
 restent exploitables pour le diagnostic. Aucun contrôle de validation n'est allégé.
 
+### Précontrôle KVM des runners Android
+
+Quality API 35/36 (y compris le fallback de release), le Baseline Profile et les six
+groupes de macrobenchmarks exécutent `scripts/ensure_kvm.py` immédiatement après le
+checkout. Le script vérifie KVM sous l'identité réelle du runner (ouverture de `/dev/kvm`,
+version de l'API et création puis fermeture d'une VM de contrôle). Si nécessaire, il attend
+udev, charge les modules correspondant au processeur lorsque le périphérique manque, et
+corrige directement les permissions du périphérique existant. Les commandes et sondages
+sont bornés ; un runner sans virtualisation utilisable échoue avant les préparations coûteuses.
+Il n'y a pas de création artificielle de périphérique ni de bascule vers l'émulation CPU
+logicielle (`disable-linux-hw-accel: false`, `-accel on`). La configuration graphique
+SwiftShader reste inchangée. Aucun contrôle de tests ou de preuve n'est contourné.
+
+Le journal `kvm.log` est conservé dans `androidTest-reports-api35/36` ou dans l'artefact
+`perf-ci-<run>-<attempt>-<group>` même si aucun AVD n'a démarré. Si la réparation ne suffit
+pas, consulter ce journal et relancer les jobs en échec sur un nouveau runner GitHub ;
+le retry interne des macrobenchmarks reste réservé aux incidents de lancement/transport,
+et ne peut pas rendre disponible un hyperviseur absent. La réparation des permissions
+est prévue uniquement pour les runners Linux GitHub hébergés et jetables.
+
 La première campagne réelle après cette migration doit vérifier le lancement ADB, la remontée
 intégrale des preuves et la comparaison de la consommation de runners. Les tests Python de
 protocole, de provenance, de scope et de reprise d'incidents ne remplacent pas cette validation

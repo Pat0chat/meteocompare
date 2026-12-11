@@ -19,7 +19,8 @@ runs:
         avd-name: mc-${{ inputs.group }}-1
         force-avd-creation: true
         emulator-boot-timeout: 600
-        emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+        disable-linux-hw-accel: false
+        emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -accel on
         disable-animations: true
         pre-emulator-launch-script: bash scripts/performance_preboot.sh ${{ inputs.group }} 1
         script: bash scripts/run_performance_attempt.sh ${{ inputs.group }} 1
@@ -53,7 +54,8 @@ runs:
         avd-name: mc-${{ inputs.group }}-2
         force-avd-creation: true
         emulator-boot-timeout: 600
-        emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+        disable-linux-hw-accel: false
+        emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -accel on
         disable-animations: true
         pre-emulator-launch-script: bash scripts/performance_preboot.sh ${{ inputs.group }} 2
         script: bash scripts/run_performance_attempt.sh ${{ inputs.group }} 2
