@@ -28,7 +28,35 @@ UNSUPPORTED_SPLIT_SEMANTICS_INDEX = re.compile(
 )
 
 
+DEPRECATED_COMPOSE_RULE_IMPORT = re.compile(
+    r"^[ \t]*import[ \t]+androidx\.compose\.ui\.test\.junit4\."
+    r"(?:createComposeRule|createAndroidComposeRule|createEmptyComposeRule)\b",
+    re.MULTILINE,
+)
+
+
 class AndroidComposeSemanticsCompilationContract(unittest.TestCase):
+    def test_compose_rule_imports_use_v2(self):
+        sources = list(ANDROID_TEST.rglob("*.kt"))
+        self.assertTrue(sources, "Instrumented Kotlin tests must exist")
+        for source in sources:
+            with self.subTest(source=source.relative_to(ROOT)):
+                self.assertNotRegex(
+                    source.read_text(encoding="utf-8"), DEPRECATED_COMPOSE_RULE_IMPORT
+                )
+
+    def test_compose_rule_guard_distinguishes_v1_and_v2(self):
+        for name in ("createComposeRule", "createAndroidComposeRule", "createEmptyComposeRule"):
+            with self.subTest(name=name):
+                self.assertRegex(
+                    f"import androidx.compose.ui.test.junit4.{name} as rule",
+                    DEPRECATED_COMPOSE_RULE_IMPORT,
+                )
+                self.assertNotRegex(
+                    f"import androidx.compose.ui.test.junit4.v2.{name}",
+                    DEPRECATED_COMPOSE_RULE_IMPORT,
+                )
+
     def test_no_unsupported_get_or_null_on_semantics_configuration(self):
         sources = list(ANDROID_TEST.rglob("*.kt"))
         self.assertTrue(sources, "Instrumented Kotlin tests must exist")

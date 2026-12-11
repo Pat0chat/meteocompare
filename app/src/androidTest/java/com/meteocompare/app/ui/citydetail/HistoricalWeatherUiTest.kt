@@ -3,7 +3,7 @@ package com.meteocompare.app.ui.citydetail
 import androidx.compose.runtime.*
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
 import com.meteocompare.app.domain.model.*
 import com.meteocompare.app.ui.theme.MeteoCompareTheme
@@ -99,6 +99,7 @@ class HistoricalWeatherUiTest {
             }
         }
         composeRule.onNodeWithTag("history_show_past").performClick()
+        composeRule.waitForIdle() // Wait for the queued scroll animation with Compose v2.
         composeRule.onNodeWithTag("history_day_$yesterday").assertHasClickAction().performClick()
         composeRule.onNodeWithTag("history_verification_dialog").assertExists()
     }
