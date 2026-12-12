@@ -642,13 +642,6 @@ internal fun MeteogramContent(state: GraphicForecastUiState.Loaded, modifier: Mo
                     bounds = if (compareKind == MeteogramKind.HUMIDITY) 0.0..100.0 else null
                 )
             }
-            val compareWindDomain = remember(compareHours) {
-                meteogramDomain(
-                    compareHours.asSequence().flatMap { sequenceOf(it.windKmh, it.gustKmh) },
-                    5.0,
-                    includeZero = true
-                )
-            }
             val compareRainDomain = remember(compareHours) {
                 meteogramDomain(
                     compareHours.asSequence().map { it.rainMm },

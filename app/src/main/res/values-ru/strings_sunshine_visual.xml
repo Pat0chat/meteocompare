@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sunshine_visual_estimate">Прогнозируемая длительность</string>
+    <string name="sunshine_visual_evidence">Диапазон по данным и допущениям</string>
+    <string name="sunshine_visual_range_note">Это не доверительный интервал.</string>
+    <string name="sunshine_visual_coverage">Представленные семейства</string>
+    <string name="sunshine_visual_cloud_contrast">Солнце несмотря на облачность</string>
+    <string name="sunshine_visual_families">Оценки по семействам моделей</string>
+    <string name="sunshine_visual_family_count">Полных семейств: %1$d</string>
+    <string name="sunshine_visual_marker">Вертикальная отметка: показанная оценка</string>
+    <string name="sunshine_visual_methods">Методы расчёта</string>
+    <string name="sunshine_visual_expanded">Развёрнуто</string>
+    <string name="sunshine_visual_collapsed">Свёрнуто</string>
+</resources>

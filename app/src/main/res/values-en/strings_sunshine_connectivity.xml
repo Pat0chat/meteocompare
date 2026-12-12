@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sunshine_uncertain">Uncertain sunshine</string>
+    <string name="sunshine_cloud_contrast">An overcast sky can still transmit direct sunlight. Cloud cover describes the start of the slot; sunshine duration describes the whole hour. These are separate forecasts, not observations.</string>
+    <string name="sunshine_wide_dispersion">Model families predict very different sunshine durations. The median is not a certainty.</string>
+    <string name="error_connection_unreachable">Unable to reach the server</string>
+</resources>

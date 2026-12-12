@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.meteocompare.app.ui.components.formatSunshineDuration
+import com.meteocompare.app.ui.components.sunshineInfoLabel
 import com.meteocompare.app.ui.components.localizedSunshineDurationFormats
 import com.meteocompare.app.R
 import com.meteocompare.app.domain.model.WeatherCondition
@@ -83,7 +84,8 @@ internal fun MiniForecastStrip(
     startInstant: Instant? = null,
     timezone: ZoneId? = null,
     nightFlags: List<Boolean?> = emptyList(),
-    hourlySunshineHours: List<Double?> = emptyList()
+    hourlySunshineHours: List<Double?> = emptyList(),
+    hourlySunshineUncertain: List<Boolean> = emptyList()
 ) {
     val containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.52f)
     val themeContentColor = MaterialTheme.colorScheme.onSurface
@@ -167,6 +169,7 @@ internal fun MiniForecastStrip(
                         sunshineText = validMiniTimelineSunshineHours(hourlySunshineHours.getOrNull(index))
                             ?.let { formatSunshineDuration(it, hourly = true, units, platformLocale, sunshineFormats) },
                         sunshineLabel = sunshineLabel,
+                        sunshineUncertain = hourlySunshineUncertain.getOrNull(index) == true,
                         showSunshine = hasSunshine,
                         index = index
                     )
@@ -193,9 +196,11 @@ private fun MiniForecastHour(
     sunshineLabel: String,
     showSunshine: Boolean,
     index: Int,
-    units: WeatherUnits = LocalWeatherUnits.current
+    units: WeatherUnits = LocalWeatherUnits.current,
+    sunshineUncertain: Boolean = false
 ) {
     val currentHourA11y = stringResource(R.string.mini_forecast_current_hour_a11y)
+    val uncertaintyLabel = if (sunshineUncertain) stringResource(R.string.sunshine_uncertain) else null
 
     Column(
         modifier = modifier.padding(vertical = 5.dp),
@@ -314,7 +319,7 @@ private fun MiniForecastHour(
                         modifier = Modifier
                             .testTag("$TAG_MINI_FORECAST_SUNSHINE_PREFIX$index")
                             .semantics {
-                                contentDescription = listOfNotNull(hour, "$sunshineLabel: $minutes").joinToString(", ")
+                                contentDescription = listOfNotNull(hour, "$sunshineLabel: $minutes", uncertaintyLabel).joinToString(", ")
                             },
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(1.dp)
@@ -326,7 +331,7 @@ private fun MiniForecastHour(
                             tint = MaterialTheme.colorScheme.tertiary
                         )
                         Text(
-                            text = minutes,
+                            text = sunshineInfoLabel(minutes, sunshineUncertain, compact = true),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontSize = 9.sp,

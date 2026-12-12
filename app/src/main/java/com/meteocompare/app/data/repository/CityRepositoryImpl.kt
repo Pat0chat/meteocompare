@@ -16,12 +16,14 @@ import com.meteocompare.app.domain.util.FavoriteCityOrder
 import com.meteocompare.app.data.remote.GeocodingApi
 import com.meteocompare.app.di.IoDispatcher
 import com.meteocompare.app.domain.model.City
+import com.meteocompare.app.domain.model.storageWrites
+import com.meteocompare.app.data.worker.StorageMaintenanceScheduler
 import com.meteocompare.app.domain.repository.CityRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.IOException
-import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -40,6 +42,13 @@ import kotlinx.serialization.json.Json
 private val Context.favoritesDataStore by preferencesDataStore(name = "favorites")
 private val FAVORITES_KEY = stringPreferencesKey("cities")
 private val HOME_ORDER_KEY = stringPreferencesKey("home_city_order")
+
+/** Destructive maintenance must never use the UI's empty-on-error fallback. */
+internal suspend fun readStorageCities(context: Context, json: Json): List<City> {
+    val raw = context.favoritesDataStore.data.first()[FAVORITES_KEY]
+    val favorites = raw?.let { json.decodeFromString(ListSerializer(City.serializer()), it) }.orEmpty()
+    return favorites + listOfNotNull(readCurrentStorageCity(context))
+}
 
 /**
  * Stockage des favoris : sérialisation JSON dans une seule clé DataStore Preferences.
@@ -66,7 +75,7 @@ class CityRepositoryImpl @Inject constructor(
     private val cityListSerializer = ListSerializer(City.serializer())
     private val orderSerializer = ListSerializer(String.serializer())
     /** Déduplique l'enrichissement d'un même favori lancé par Home et Détails. */
-    private val departmentResolutionLocks = ConcurrentHashMap<String, Mutex>()
+    private val departmentResolutionLocks = Array(32) { Mutex() }
 
     override suspend fun searchCities(query: String): ApiResult<List<City>> =
         withContext(ioDispatcher) {
@@ -116,12 +125,17 @@ class CityRepositoryImpl @Inject constructor(
 
     override suspend fun addFavorite(city: City) = withContext(ioDispatcher) {
         if (CurrentLocationStore.isCurrentCity(city.id)) return@withContext
-        context.favoritesDataStore.edit { prefs ->
-            val current = prefs[FAVORITES_KEY]
-                ?.let { runCatching { json.decodeFromString(cityListSerializer, it) }.getOrDefault(emptyList()) }
-                ?: emptyList()
-            if (current.none { it.id == city.id }) {
-                prefs[FAVORITES_KEY] = json.encodeToString(cityListSerializer, current + city)
+        storageWrites.exclusive {
+            withContext(NonCancellable) {
+                context.favoritesDataStore.edit { prefs ->
+                    val current = prefs[FAVORITES_KEY]
+                        ?.let { json.decodeFromString(cityListSerializer, it) }
+                        ?: emptyList()
+                    if (current.none { it.id == city.id }) {
+                        prefs[FAVORITES_KEY] = json.encodeToString(cityListSerializer, current + city)
+                    }
+                }
+                include(city.id)
             }
         }
         Unit
@@ -147,20 +161,26 @@ class CityRepositoryImpl @Inject constructor(
             locationController.disable()
             return@withContext
         }
-        context.favoritesDataStore.edit { prefs ->
-            val current = prefs[FAVORITES_KEY]
-                ?.let { runCatching { json.decodeFromString(cityListSerializer, it) }.getOrDefault(emptyList()) }
-                ?: emptyList()
-            prefs[FAVORITES_KEY] = json.encodeToString(cityListSerializer, current.filterNot { it.id == cityId })
-            // An explicitly deleted favorite must not regain its old position
-            // if the user chooses to add it back later.
-            prefs[HOME_ORDER_KEY]?.let { raw ->
-                val saved = runCatching { json.decodeFromString(orderSerializer, raw) }.getOrNull()
-                if (saved != null) {
-                    prefs[HOME_ORDER_KEY] = json.encodeToString(
-                        orderSerializer, saved.filterNot { it == cityId }
-                    )
+        storageWrites.exclusive {
+            withContext(NonCancellable) {
+                context.favoritesDataStore.edit { prefs ->
+                    val current = prefs[FAVORITES_KEY]
+                        ?.let { json.decodeFromString(cityListSerializer, it) }
+                        ?: emptyList()
+                    prefs[FAVORITES_KEY] = json.encodeToString(cityListSerializer, current.filterNot { it.id == cityId })
+                    // An explicitly deleted favorite must not regain its old position
+                    // if the user chooses to add it back later.
+                    prefs[HOME_ORDER_KEY]?.let { raw ->
+                        val saved = runCatching { json.decodeFromString(orderSerializer, raw) }.getOrNull()
+                        if (saved != null) {
+                            prefs[HOME_ORDER_KEY] = json.encodeToString(
+                                orderSerializer, saved.filterNot { it == cityId }
+                            )
+                        }
+                    }
                 }
+                exclude(cityId)
+                runCatching { StorageMaintenanceScheduler.requestSoon(context) }
             }
         }
         Unit
@@ -170,7 +190,7 @@ class CityRepositoryImpl @Inject constructor(
         if (CurrentLocationStore.isCurrentCity(cityId)) return@withContext
         context.favoritesDataStore.edit { prefs ->
             val current = prefs[FAVORITES_KEY]
-                ?.let { runCatching { json.decodeFromString(cityListSerializer, it) }.getOrDefault(emptyList()) }
+                ?.let { json.decodeFromString(cityListSerializer, it) }
                 ?: emptyList()
             val updated = current.map { city ->
                 if (city.id == cityId) city.copy(marineEnabled = enabled) else city
@@ -190,7 +210,8 @@ class CityRepositoryImpl @Inject constructor(
         val id = city.id.toLongOrNull() ?: return@withContext null
         if (!networkMonitor.isOnline()) return@withContext null
 
-        departmentResolutionLocks.getOrPut(city.id) { Mutex() }.withLock {
+        val storageTicket = storageWrites.ticket(city.id)
+        departmentResolutionLocks[(city.id.hashCode() and Int.MAX_VALUE) % departmentResolutionLocks.size].withLock {
             // Un appel concurrent a peut-être déjà enrichi le favori pendant
             // l'attente du verrou. Relire la source persistée avant le réseau.
             val persistedDepartment = safeFavorites.first()[FAVORITES_KEY]
@@ -219,27 +240,25 @@ class CityRepositoryImpl @Inject constructor(
             // pas annuler une résolution réseau déjà réussie. Une prochaine
             // reprise pourra retenter l'écriture si DataStore est indisponible.
             runSuspendCatching {
-                context.favoritesDataStore.edit { prefs ->
-                    val current = prefs[FAVORITES_KEY]
-                        ?.let {
-                            runCatching {
-                                json.decodeFromString(cityListSerializer, it)
-                            }.getOrDefault(emptyList())
+                storageWrites.persist(storageTicket) {
+                    context.favoritesDataStore.edit { prefs ->
+                        val current = prefs[FAVORITES_KEY]
+                            ?.let { json.decodeFromString(cityListSerializer, it) }
+                            ?: emptyList()
+                        val updated = current.map { favorite ->
+                            if (favorite.id == city.id) {
+                                favorite.copy(
+                                    countryCode = resolved.countryCode ?: favorite.countryCode,
+                                    departmentName = resolved.departmentName ?: favorite.departmentName,
+                                    departmentCode = code ?: favorite.departmentCode,
+                                    timezone = resolved.timezone ?: favorite.timezone
+                                )
+                            } else {
+                                favorite
+                            }
                         }
-                        ?: emptyList()
-                    val updated = current.map { favorite ->
-                        if (favorite.id == city.id) {
-                            favorite.copy(
-                                countryCode = resolved.countryCode ?: favorite.countryCode,
-                                departmentName = resolved.departmentName ?: favorite.departmentName,
-                                departmentCode = code ?: favorite.departmentCode,
-                                timezone = resolved.timezone ?: favorite.timezone
-                            )
-                        } else {
-                            favorite
-                        }
+                        prefs[FAVORITES_KEY] = json.encodeToString(cityListSerializer, updated)
                     }
-                    prefs[FAVORITES_KEY] = json.encodeToString(cityListSerializer, updated)
                 }
             }.onFailure { error ->
                 android.util.Log.w(

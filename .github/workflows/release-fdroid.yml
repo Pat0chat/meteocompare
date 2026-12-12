@@ -5,97 +5,157 @@ on:
     tags:
       - "v*.*.*"
   workflow_dispatch:
+    inputs:
+      quality_run_id:
+        description: Optional successful full Quality run for this exact commit
+        required: false
+        type: string
+      force_full_quality:
+        description: Do not reuse Quality evidence
+        required: false
+        type: boolean
+        default: false
 
 # Permission minimale nécessaire pour créer / mettre à jour une GitHub Release.
 permissions:
-  contents: write
+  contents: read
+  actions: read
 
 concurrency:
   group: fdroid-release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  era5-gate:
-    name: Release gate — frozen ERA5 integrity
+  quality-proof-gate:
+    name: Select validated Quality evidence or require full fallback
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: read
+      actions: read
+    outputs:
+      reuse: ${{ steps.proof.outputs.reuse }}
+      quality_run_id: ${{ steps.proof.outputs.quality_run_id }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Require reviewed frozen ERA5 corpus
-        run: python3 scripts/generate_era5_reference_corpus.py --check
-
-  android-device-gate:
-    needs: [era5-gate]
-    name: Release gate — Android instrumentation (API ${{ matrix.api-level }})
-    strategy:
-      fail-fast: false
-      matrix:
-        api-level: [35, 36]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 70
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Ensure Git tag matches Android version
+      - name: Require exact tag and version before selecting evidence
         if: github.ref_type == 'tag'
-        shell: bash
         run: |
           set -euo pipefail
-          VERSION_NAME="$(sed -nE 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' app/build.gradle.kts | head -n1)"
-          if [[ -z "$VERSION_NAME" || "$GITHUB_REF_NAME" != "v${VERSION_NAME}" ]]; then
-            echo "::error::Tag ${GITHUB_REF_NAME} does not match Android versionName ${VERSION_NAME}."
-            exit 1
+          version="$(sed -nE 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' app/build.gradle.kts | head -n1)"
+          [[ -n "$version" && "$GITHUB_REF_NAME" == "v$version" ]]
+      - name: Verify completed full Quality run and raw evidence
+        id: proof
+        env:
+          GH_TOKEN: ${{ github.token }}
+          QUALITY_RUN_ID: ${{ inputs.quality_run_id }}
+          FORCE_FULL: ${{ inputs.force_full_quality }}
+        run: |
+          set -euo pipefail
+          if [[ "$FORCE_FULL" != true ]] && python3 scripts/quality_proof.py reuse reused-quality --quality-run-id "$QUALITY_RUN_ID"; then
+            echo 'Full Quality proof accepted for this exact commit.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            rm -rf reused-quality
+            echo 'reuse=false' >> "$GITHUB_OUTPUT"
+            echo 'Full release validation required (no reusable proof).' >> "$GITHUB_STEP_SUMMARY"
           fi
-
-      - uses: actions/setup-java@v6
+      - name: Transfer validated Quality proof within release run
+        if: steps.proof.outputs.reuse == 'true'
+        uses: actions/upload-artifact@v7
         with:
-          distribution: temurin
-          java-version: '21'
-      - uses: gradle/actions/wrapper-validation@v6
-      - uses: gradle/actions/setup-gradle@v6
+          name: release-reused-quality-proof
+          path: reused-quality/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
 
-      - name: Enable emulator hardware acceleration
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
+  fallback-quality:
+    name: Full Quality fallback (same workflow, same commit)
+    needs: [quality-proof-gate]
+    if: needs.quality-proof-gate.outputs.reuse == 'false'
+    uses: ./.github/workflows/quality-checks.yml
+    with:
+      force_full: true
+    permissions:
+      contents: read
+      actions: read
 
-      - name: Run release instrumentation gate
-        uses: reactivecircus/android-emulator-runner@v2
+  test-report:
+    name: Release validation — consolidated test report
+    needs: [quality-proof-gate, fallback-quality]
+    if: always() && !cancelled()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
         with:
-          api-level: ${{ matrix.api-level }}
-          target: google_apis
-          arch: x86_64
-          profile: pixel_5
-          disable-animations: true
-          script: |
-            chmod +x ./gradlew
-            ./gradlew --no-daemon :app:connectedDebugAndroidTest
-
-      - name: Show Android test failures in GitHub job summary
-        if: always()
-        shell: bash
+          persist-credentials: false
+      - name: Require a successful complete validation route
+        env:
+          GATE: ${{ needs.quality-proof-gate.result }}
+          REUSE: ${{ needs.quality-proof-gate.outputs.reuse }}
+          FALLBACK: ${{ needs.fallback-quality.result }}
         run: |
-          python3 scripts/summarize_android_test_results.py \
-            --results app/build/outputs/androidTest-results/connected \
-            --api-level ${{ matrix.api-level }} --require-execution --require-v1251 \
-            --summary "$GITHUB_STEP_SUMMARY"
-
-      - name: Preserve failing instrumentation reports
+          set -euo pipefail
+          [[ "$GATE" == success ]]
+          if [[ "$REUSE" == true ]]; then
+            [[ "$FALLBACK" == skipped ]]
+          else
+            [[ "$REUSE" == false && "$FALLBACK" == success ]]
+          fi
+      - name: Download previously verified Quality proof
+        if: needs.quality-proof-gate.outputs.reuse == 'true'
+        uses: actions/download-artifact@v7
+        with:
+          name: release-reused-quality-proof
+          path: ci-artifacts
+      - name: Verify reused proof provenance and integrity
+        if: needs.quality-proof-gate.outputs.reuse == 'true'
+        env:
+          QUALITY_RUN_ID: ${{ needs.quality-proof-gate.outputs.quality_run_id }}
+        run: python3 scripts/ci_artifacts.py verify quality-proof ci-artifacts --run-id "$QUALITY_RUN_ID"
+      - name: Download full fallback Quality proof
+        if: needs.quality-proof-gate.outputs.reuse == 'false'
+        uses: actions/download-artifact@v7
+        with:
+          pattern: quality-proof-${{ github.run_id }}-*
+          path: proof-downloads
+      - name: Verify fallback proof provenance and integrity
+        if: needs.quality-proof-gate.outputs.reuse == 'false'
+        run: python3 scripts/ci_artifacts.py select quality-proof proof-downloads --dest ci-artifacts
+      - name: Validate actual Python, JVM, Android and corpus results before signing
+        run: |
+          set -euo pipefail
+          python3 scripts/quality_proof.py validate ci-artifacts
+          python3 scripts/report_test_results.py \
+            --debug ci-artifacts/unit/testDebugUnitTest \
+            --release ci-artifacts/unit/testReleaseUnitTest \
+            --android ci-artifacts/android \
+            --python-log ci-artifacts/python/python-test-output.log \
+            --require-corpus both --require-era5 \
+            --summary "$GITHUB_STEP_SUMMARY" \
+            --markdown ci-test-summary.md \
+            --json ci-test-summary.json
+      - name: Preserve release test summary
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: release-androidTest-reports-api${{ matrix.api-level }}
+          name: release-consolidated-test-report
+          overwrite: true
           path: |
-            app/build/reports/androidTests/
-            app/build/outputs/androidTest-results/
+            ci-test-summary.md
+            ci-test-summary.json
           if-no-files-found: warn
+          retention-days: 90
 
   build-apk:
-    needs: [android-device-gate]
+    needs: [test-report]
+    if: always() && !cancelled() && needs.test-report.result == 'success'
+    permissions:
+      contents: write
+      actions: read
     name: Build signed reproducible APK
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -124,35 +184,7 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Install Android SDK packages
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          SDKMANAGER="${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
-          if [[ ! -x "$SDKMANAGER" ]]; then
-            SDKMANAGER="$(command -v sdkmanager)"
-          fi
-
-          COMPILE_SDK="$(
-            python3 - <<'PY'
-          import tomllib
-          with open("gradle/libs.versions.toml", "rb") as f:
-              data = tomllib.load(f)
-          print(data["versions"]["compileSdk"])
-          PY
-          )"
-
-          echo "compileSdk=${COMPILE_SDK}"
-          echo "sdkmanager=${SDKMANAGER}"
-
-          # AGP 9.4 utilise Build Tools 36 pour construire.
-          # Build Tools 34 est installé séparément uniquement pour apksigner,
-          # car F-Droid recommande apksigner 34 pour les reproducible builds.
-          "$SDKMANAGER" \
-            "platform-tools" \
-            "platforms;android-${COMPILE_SDK}" \
-            "build-tools;36.0.0" \
-            "build-tools;34.0.0"
+        run: bash scripts/prepare_android_sdk.sh release
 
       - name: Show build environment
         shell: bash
@@ -162,81 +194,19 @@ jobs:
           ./gradlew --version
           "${ANDROID_SDK_ROOT}/build-tools/34.0.0/apksigner" version
 
-      - name: Verify weather regression golden corpus (SHA256 and generated expectations)
-        run: |
-          python3 scripts/generate_weather_regression_corpus.py --check
-          python3 scripts/generate_unit_conversion_corpus.py --check
-          python3 scripts/generate_condition_status_corpus.py --check
-          python3 scripts/generate_temporal_windows_corpus.py --check
-          python3 scripts/generate_civil_day_coverage_corpus.py --check
-          python3 scripts/generate_era5_reference_corpus.py --check
-          python3 -m unittest scripts.tests.test_weather_regression_corpus -v
-
-      - name: Validate repository release gates
+      # No signing secrets are passed to Gradle. Reproducible, uncached build.
+      - name: Build reproducible release APK/AAB from validated commit
         shell: bash
         run: |
           set -euo pipefail
-          python3 scripts/validate-compose-previews.py
-          python3 scripts/check_android_strings.py
-          python3 scripts/test-summary-dialog-copy.py
-          python3 scripts/verify_atmospheric_localizations.py
-          bash scripts/validate-fdroid-metadata.sh
-          python3 -m unittest discover -s scripts/tests -p 'test_*.py' -v 2>&1 | tee python-test-output.log
-
-      - name: Preserve release Python test counts
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: release-python-test-log
-          path: python-test-output.log
-          if-no-files-found: warn
-
-      # IMPORTANT :
-      # On NE fournit AUCUN secret de signature à Gradle.
-      # Ton app/build.gradle.kts produira donc app-release-unsigned.apk.
-      # Cela évite que Gradle/AGP signe l’APK avec apksigner 36.
-      # L’AAB sera signé ensuite avec jarsigner et le même keystore.
-      - name: Validate tests, Hilt instrumentation build and lint, then build release APK/AAB
-        env:
-          METEOCOMPARE_REQUIRE_ERA5: '1'
-        shell: bash
-        run: |
-          set -euo pipefail
-
           if [[ -f keystore.properties ]]; then
             echo "::error::keystore.properties ne doit pas être présent dans le dépôt/runner."
             exit 1
           fi
-
-          ./gradlew \
-            --no-daemon \
-            --no-parallel \
-            --max-workers=1 \
+          ./gradlew --no-daemon --no-parallel --max-workers=1 \
             -Dorg.gradle.jvmargs="-Xmx3g -Dfile.encoding=UTF-8" \
-            --no-build-cache \
-            --no-configuration-cache \
-            --stacktrace \
-            clean \
-            :app:testDebugUnitTest \
-            :app:testReleaseUnitTest \
-            :app:assembleDebugAndroidTest \
-            :app:lintDebug \
-            :app:lintRelease \
-            :app:assembleRelease \
-            :app:bundleRelease
-
-      - name: Show JVM and corpus test counts
-        if: always()
-        run: |
-          python3 scripts/report_test_results.py --require-corpus both --require-era5 --python-log python-test-output.log --summary "$GITHUB_STEP_SUMMARY"
-
-      - name: Preserve release unit-test XML
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: release-unit-test-results
-          path: app/build/test-results/
-          if-no-files-found: warn
+            --no-build-cache --no-configuration-cache --stacktrace \
+            clean :app:assembleRelease :app:bundleRelease
 
       - name: Verify Android 16 KiB page-size compatibility
         shell: bash
@@ -525,47 +495,17 @@ jobs:
               --title "$TAG"
           fi
 
-  test-report:
-    name: Release validation — consolidated test report
-    needs: [android-device-gate, build-apk]
-    if: always()
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-      - name: Download release unit-test XML
-        uses: actions/download-artifact@v7
+      - name: Summarize observed runner minutes
+        if: always()
         continue-on-error: true
-        with:
-          name: release-unit-test-results
-          path: ci-artifacts/unit
-      - name: Download release instrumentation XML
-        uses: actions/download-artifact@v7
-        continue-on-error: true
-        with:
-          pattern: release-androidTest-reports-api*
-          path: ci-artifacts/android
-      - name: Download release Python test log
-        uses: actions/download-artifact@v7
-        continue-on-error: true
-        with:
-          name: release-python-test-log
-          path: ci-artifacts/python
-      - name: Publish release test counts and verified corpus scenarios
-        run: |
-          python3 scripts/report_test_results.py \
-            --debug ci-artifacts/unit/testDebugUnitTest \
-            --release ci-artifacts/unit/testReleaseUnitTest \
-            --android ci-artifacts/android \
-            --python-log ci-artifacts/python/python-test-output.log \
-            --require-corpus both --require-era5 \
-            --summary "$GITHUB_STEP_SUMMARY" \
-            --markdown ci-test-summary.md \
-            --json ci-test-summary.json
-      - name: Preserve release test summary
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci_usage.py minutes --summary "$GITHUB_STEP_SUMMARY" --output release-usage.json
+      - name: Preserve runner usage
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: release-consolidated-test-report
-          path: |
-            ci-test-summary.md
-            ci-test-summary.json
+          name: release-usage-${{ github.run_id }}-${{ github.run_attempt }}
+          path: release-usage.json
+          if-no-files-found: warn
+          retention-days: 90

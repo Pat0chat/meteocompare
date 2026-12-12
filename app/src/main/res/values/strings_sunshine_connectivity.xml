@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sunshine_uncertain">Ensoleillement incertain</string>
+    <string name="sunshine_cloud_contrast">Le ciel peut être couvert tout en laissant passer le rayonnement direct. La couverture nuageuse décrit le début du créneau ; la durée de soleil décrit toute l’heure. Ces indications sont distinctes et ne sont pas des observations.</string>
+    <string name="sunshine_wide_dispersion">Les familles de modèles prévoient des durées de soleil très différentes. La médiane ne représente pas une certitude.</string>
+    <string name="error_connection_unreachable">Impossible de joindre le serveur</string>
+</resources>

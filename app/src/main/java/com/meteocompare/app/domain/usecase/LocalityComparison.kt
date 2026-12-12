@@ -146,6 +146,9 @@ fun estimatedSunshineHours(forecast: CityForecast, date: LocalDate): Double? =
 /** Methods actually used by the eligible model inputs, not the possible fallbacks. */
 enum class SunshineSource { MODEL_DURATION, DIRECT_RADIATION, CLOUD_LAYERS, TOTAL_CLOUD }
 
+/** Instantaneous cloud layers at the start of the hourly interval, never slot averages. */
+data class SunshineCloudContext(val total: Int?, val low: Int?, val mid: Int?, val high: Int?)
+
 data class SunshineEstimate(
     val hours: Double,
     val sources: Set<SunshineSource>,
@@ -157,7 +160,10 @@ data class SunshineEstimate(
     /** Range of family central estimates, distinct from physical evidence bounds. */
     val familyMinHours: Double? = null,
     val familyMaxHours: Double? = null,
-    val dispersionFamilyCount: Int = 0
+    val dispersionFamilyCount: Int = 0,
+    /** Central estimates already computed by the family aggregation, for presentation. */
+    val familyHours: Map<ForecastConsensus.Group, Double> = emptyMap(),
+    val modelCloudContext: Map<WeatherModel, SunshineCloudContext> = emptyMap()
 )
 
 fun estimatedSunshineDetails(forecast: CityForecast, date: LocalDate): SunshineEstimate? {
@@ -181,7 +187,7 @@ fun estimatedSunshineDetails(forecast: CityForecast, date: LocalDate): SunshineE
     var count = 0
     while (hour < set) {
         val inputs = solarModelInputs(forecast, hour, window) { geometry }
-        val slot = familySunshineMedian(inputs, forecast.conditionModelScope.solarAt(hour)) ?: return null
+        val slot = familySunshineMedian(inputs, forecast.conditionModelScope.solarAt(hour), includeFamilyHours = false) ?: return null
         central += slot.hours; lower += slot.lowerHours; upper += slot.upperHours
         coverage = minOf(coverage, slot.familyCoverage)
         sources += slot.sources
@@ -191,32 +197,14 @@ fun estimatedSunshineDetails(forecast: CityForecast, date: LocalDate): SunshineE
         hour = hour.plusSeconds(3600)
     }
     if (count == 0) return null
-    val familyTotals = complete.groupBy(ForecastConsensus::groupFor).values.mapNotNull { family ->
-        medianAvailable(family.mapNotNull(modelTotals::get))
+    val familyTotals = complete.groupBy(ForecastConsensus::groupFor).mapValues { (_, family) ->
+        requireNotNull(medianAvailable(family.mapNotNull(modelTotals::get)))
     }
     return SunshineEstimate(central, sources, lowerHours = lower, upperHours = upper,
-        familyCoverage = coverage, familyMinHours = familyTotals.takeIf { it.size >= 2 }?.minOrNull(),
-        familyMaxHours = familyTotals.takeIf { it.size >= 2 }?.maxOrNull(), dispersionFamilyCount = familyTotals.size)
+        familyCoverage = coverage, familyMinHours = familyTotals.values.takeIf { it.size >= 2 }?.minOrNull(),
+        familyMaxHours = familyTotals.values.takeIf { it.size >= 2 }?.maxOrNull(), dispersionFamilyCount = familyTotals.size,
+        familyHours = familyTotals)
 }
-
-/** A family is one vote, regardless of the number of related regional variants.
- * Require a strict majority of eligible families; missing evidence is not zero.
- */
-
-/**
- * A forecast sunshine fraction (NOT observed irradiance or measured sunshine).
- * Evidence order: Open-Meteo's forecast sunshine_duration (DNI above 120 W/m²),
- * direct-normal radiation, cloud-layer transmissivity, total cloud fraction.
- * Each successive fallback is less physically informative. Missing fields are
- * never interpreted as zero. Cloud and mean radiation are proxies, not observed
- * minutes; no discontinuity based on cloud-cover percentage is applied.
- */
-internal fun estimatedSunFraction(
-    totalCloud: Int?, lowCloud: Int? = null, midCloud: Int? = null,
-    highCloud: Int? = null, sunshineSeconds: Double? = null,
-    directNormalWm2: Double? = null
-): Double? = sunshineFractionWithSource(totalCloud, lowCloud, midCloud, highCloud,
-    sunshineSeconds, directNormalWm2)?.fraction
 
 private data class SunshineFraction(val fraction: Double, val source: SunshineSource,
     val lower: Double = fraction, val upper: Double = fraction)
@@ -293,11 +281,14 @@ internal class SolarRadiationPrior(val dni: Double, private val airMass: Double)
 /** A family has one vote; the denominator includes failed or missing families. */
 private fun familySunshineMedian(
     inputs: List<Pair<com.meteocompare.app.domain.model.WeatherModel, SunshineEstimate>>,
-    eligible: Collection<com.meteocompare.app.domain.model.WeatherModel>): SunshineEstimate? {
+    eligible: Collection<com.meteocompare.app.domain.model.WeatherModel>, includeFamilyHours: Boolean = true): SunshineEstimate? {
     val groups = inputs.groupBy { ForecastConsensus.groupFor(it.first) }
     val eligibleCount = (eligible + inputs.map { it.first }).map(ForecastConsensus::groupFor).distinct().size
     if (groups.isEmpty() || groups.size * 2 <= eligibleCount) return null
-    val familyValues = groups.values.map { group -> requireNotNull(medianAvailable(group.map { it.second.hours })) }
+    fun central(group: List<Pair<WeatherModel, SunshineEstimate>>): Double =
+        requireNotNull(medianAvailable(group.map { it.second.hours }))
+    val familyHours = if (includeFamilyHours) groups.mapValues { (_, group) -> central(group) } else emptyMap()
+    val familyValues = if (includeFamilyHours) familyHours.values else groups.values.map(::central)
     val median = medianAvailable(familyValues) ?: return null
     val coverage = groups.size.toDouble()/eligibleCount
     // Envelope of family medians reflects disagreement, not statistical confidence.
@@ -306,7 +297,8 @@ private fun familySunshineMedian(
     return SunshineEstimate(median, inputs.flatMap { it.second.sources }.toSet(),
         lowerHours = minOf(lower, median), upperHours = maxOf(upper, median), familyCoverage = coverage,
         familyMinHours = familyValues.takeIf { it.size >= 2 }?.minOrNull(),
-        familyMaxHours = familyValues.takeIf { it.size >= 2 }?.maxOrNull(), dispersionFamilyCount = familyValues.size)
+        familyMaxHours = familyValues.takeIf { it.size >= 2 }?.maxOrNull(), dispersionFamilyCount = familyValues.size,
+        familyHours = familyHours)
 }
 
 private fun needsSolarPrior(native: Double?, dni: Double?, low: Int?, mid: Int?, high: Int?): Boolean =
@@ -314,6 +306,10 @@ private fun needsSolarPrior(native: Double?, dni: Double?, low: Int?, mid: Int?,
         (dni?.let { it.isFinite() && it in 0.0..1500.0 } == true ||
             (low != null && low in 0..100 && mid != null && mid in 0..100 && high != null && high in 0..100))
 
+/** Forecast sunshine fraction, not observed sunshine. Prefer native duration,
+ * then direct-normal radiation, cloud-layer transmissivity and total cloud.
+ * Missing fields are not zero; radiation and cloud proxies do not uniquely
+ * determine measured minutes. */
 private fun sunshineFractionWithSource(
     totalCloud: Int?, lowCloud: Int?, midCloud: Int?, highCloud: Int?,
     sunshineSeconds: Double?, directNormalWm2: Double?, daylightFraction: Double = 1.0,
@@ -511,18 +507,24 @@ fun estimatedHourlySunshineFromModels(
 }
 
 fun estimatedHourlySunshineDetailsFromModels(forecast: CityForecast, instant: Instant,
-    solarWindow: ForecastSolarWindow, cloudCoverFallback: Int? = null): SunshineEstimate? {
+    solarWindow: ForecastSolarWindow, cloudCoverFallback: Int? = null,
+    includeCloudContext: Boolean = false): SunshineEstimate? {
     if (!solarWindow.isValid) return null
     if (instant >= solarWindow.sunset!! || instant.plusSeconds(3600) <= solarWindow.sunrise!!)
         return SunshineEstimate(0.0, emptySet())
     val geometry by lazy(LazyThreadSafetyMode.NONE) { SolarGeometry(forecast.city.latitude, forecast.city.longitude,
         instant.atZone(resolveZoneOrUtc(forecast.city.timezone)).toLocalDate()) }
-    val inputs = solarModelInputs(forecast, instant, solarWindow) { geometry }
+    val clouds = if (includeCloudContext && (cloudCoverFallback ?: -1) >= 85)
+        mutableMapOf<WeatherModel, SunshineCloudContext>() else null
+    val inputs = solarModelInputs(forecast, instant, solarWindow, clouds) { geometry }
     if (forecast.seriesByModel.isEmpty() && forecast.errors.isEmpty()) return hourlySunshineDetails(instant, cloudCoverFallback, solarWindow)
-    return familySunshineMedian(inputs, forecast.conditionModelScope.solarAt(instant))
+    val estimate = familySunshineMedian(inputs, forecast.conditionModelScope.solarAt(instant))
+    return if (estimate != null && !clouds.isNullOrEmpty() && estimate.isUncertain(true, cloudCoverFallback))
+        estimate.copy(modelCloudContext = clouds) else estimate
 }
 
 private fun solarModelInputs(forecast: CityForecast, instant: Instant, solarWindow: ForecastSolarWindow,
+    cloudContext: MutableMap<WeatherModel, SunshineCloudContext>? = null,
     geometry: () -> SolarGeometry): List<Pair<WeatherModel, SunshineEstimate>> = forecast.seriesByModel.mapNotNull { (model, series) ->
     val hourly = series.hourly
     val index = hourly.indexOfTimestamp(instant)
@@ -533,9 +535,13 @@ private fun solarModelInputs(forecast: CityForecast, instant: Instant, solarWind
     val low = hourly.cloudCoverLow.getOrNull(index)
     val mid = hourly.cloudCoverMid.getOrNull(index)
     val high = hourly.cloudCoverHigh.getOrNull(index)
-    hourlySunshineDetails(instant, hourly.cloudCover.getOrNull(index), solarWindow,
+    val total = hourly.cloudCover.getOrNull(index)
+    hourlySunshineDetails(instant, total, solarWindow,
         low, mid, high, native, dni,
-        if (needsSolarPrior(native, dni, low, mid, high)) geometry() else null)?.let { model to it }
+        if (needsSolarPrior(native, dni, low, mid, high)) geometry() else null)?.let {
+        cloudContext?.put(model, SunshineCloudContext(total, low, mid, high))
+        model to it
+    }
 }
 
 /** Export-only evidence. Native inputs remain authoritative; flags are diagnostic,
@@ -548,7 +554,7 @@ internal fun solarModelDiagnostics(forecast: CityForecast, instant: Instant,
     val inputs = solarModelInputs(forecast, instant, window) { geometry }
     val estimates = inputs.toMap()
     val eligible = forecast.conditionModelScope.solarAt(instant)
-    val central = familySunshineMedian(inputs, eligible)?.hours
+    val central = familySunshineMedian(inputs, eligible, includeFamilyHours = false)?.hours
     val familyHours = inputs.groupBy { ForecastConsensus.groupFor(it.first) }
         .mapValues { (_, rows) -> medianAvailable(rows.map { it.second.hours }) }
     val overlap = (minOf(instant.plusSeconds(3600), requireNotNull(window.sunset)).epochSecond -
@@ -629,7 +635,7 @@ fun localityHourInstant(date: LocalDate, hour: Int, zone: ZoneId): Instant? {
     return offsets.firstOrNull()?.let(time::toInstant)
 }
 
-private fun medianAvailable(values: List<Double>): Double? {
+private fun medianAvailable(values: Collection<Double>): Double? {
     val sorted = values.filter(Double::isFinite).sorted()
     if (sorted.isEmpty()) return null
     val i = sorted.size / 2

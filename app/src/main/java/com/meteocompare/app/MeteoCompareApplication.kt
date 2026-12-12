@@ -9,6 +9,7 @@ import android.util.Log
 import com.meteocompare.app.core.locale.initializePersistedLocaleCache
 import com.meteocompare.app.core.util.runSuspendCatching
 import com.meteocompare.app.data.worker.BiasRefreshScheduler
+import com.meteocompare.app.data.worker.StorageMaintenanceScheduler
 import com.meteocompare.app.notification.WeatherNotificationEntryPoint
 import com.meteocompare.app.notification.PersistentWeatherScheduler
 import com.meteocompare.app.notification.WeatherNotificationScheduler
@@ -110,6 +111,9 @@ class MeteoCompareApplication : Application() {
             }.onFailure { error ->
                 Log.w("MeteoCompare/BiasWorker", "Unable to schedule bias refresh", error)
             }
+
+            runCatching { StorageMaintenanceScheduler.schedule(this@MeteoCompareApplication) }
+                .onFailure { Log.w("MeteoCompare/Storage", "Unable to schedule storage maintenance", it) }
 
             // Notifications météo : garantit la présence des travaux attendus
             // (KEEP) sans décaler une planification valide. Rien n'est planifié

@@ -1,0 +1,24 @@
+name: Cache clean Android system image
+description: Cache SDK image files only, never AVD snapshots, app data or emulator processes
+inputs:
+  api-level:
+    required: true
+    description: Android API level
+runs:
+  using: composite
+  steps:
+    - id: paths
+      shell: bash
+      env:
+        API_LEVEL: ${{ inputs.api-level }}
+      run: |
+        set -euo pipefail
+        [[ "$API_LEVEL" == 35 || "$API_LEVEL" == 36 ]]
+        sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+        : "${sdk:?Android SDK location required}"
+        echo "path=$sdk/system-images/android-$API_LEVEL/google_apis/x86_64" >> "$GITHUB_OUTPUT"
+        echo "image=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@v5
+      with:
+        path: ${{ steps.paths.outputs.path }}
+        key: mc-system-image-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.paths.outputs.image }}-api${{ inputs.api-level }}-google_apis-x86_64

@@ -1,7 +1,5 @@
 package com.meteocompare.app.domain.radar
 
-import com.meteocompare.app.domain.model.City
-
 const val RADAR_ANALYSIS_SIZE = 512
 const val RADAR_ANALYSIS_ZOOM = 7
 const val RADAR_MIN_CELL_PIXELS = 180
@@ -195,10 +193,4 @@ data class RadarDisplayGeometry(
     val sourceSize: Double,
     val analysisZoom: Int,
     val mapZoom: Int
-)
-
-data class RadarScene(
-    val city: City,
-    val metadata: RadarMetadata,
-    val frames: List<RadarFrame>
 )

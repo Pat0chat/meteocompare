@@ -52,6 +52,20 @@ class AndroidStringAuditTests(unittest.TestCase):
                 self.assertEqual(definitions.keys() - refs, {("string", "dead")})
                 self.assertNotIn(("plurals", "items"), definitions.keys() - refs)
 
+    def test_test_only_resources_do_not_count_as_production_usage(self):
+        with tempfile.TemporaryDirectory() as temp:
+            app = Path(temp) / "app"
+            res = app / "src/main/res"
+            res.mkdir(parents=True)
+            for variant in ("main", "androidTest", "test", "testDebug", "androidTestDebug"):
+                folder = app / "src" / variant / "java"
+                folder.mkdir(parents=True)
+                (folder / "Sample.kt").write_text(f"val label = R.string.{variant}_label")
+            with patch.object(checker, "ANDROID_APP", app), patch.object(checker, "RESOURCES", res):
+                self.assertEqual(checker.resource_references(include_tests=False),
+                                 {("string", "main_label")})
+                self.assertEqual(len(checker.resource_references()), 5)
+
     def test_debug_and_benchmark_sources_are_scanned(self):
         with tempfile.TemporaryDirectory() as temp:
             app = Path(temp) / "app"

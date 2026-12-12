@@ -791,10 +791,6 @@
     <string name="historical_confidence_meta">Observed D+1 performance · %1$d families</string>
     <string name="home_scenario_family_support">%1$d%% support</string>
     <string name="metric_precip_probability_only">Rain risk %1$d%%</string>
-    <plurals name="summary_dispersion_models">
-        <item quantity="one">%d model</item>
-        <item quantity="other">%d models</item>
-    </plurals>
 
     <string name="settings_forecast_engine_title">Forecast engine</string>
     <string name="settings_forecast_engine_desc">Choose how MeteoCompare turns model outputs into a central forecast. The selected engine drives Home, widgets and City Details.</string>

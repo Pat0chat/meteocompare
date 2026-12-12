@@ -16,7 +16,7 @@ abstract class ForecastEvolutionDao {
         """
         SELECT EXISTS(
             SELECT 1 FROM forecast_evolution_samples
-            WHERE cityId = :cityId AND snapshotBucket = :snapshotBucket
+            WHERE cityId = :cityId AND snapshotBucket = :snapshotBucket AND modelKey NOT LIKE 'ENGINE:%'
             LIMIT 1
         )
         """
@@ -72,9 +72,22 @@ abstract class ForecastEvolutionDao {
         modelKeys: List<String>
     ): Long?
 
+    @Query("SELECT * FROM forecast_evolution_samples WHERE cityId = :cityId AND targetDateEpochDay = :date AND snapshotAtEpochMs < :before ORDER BY snapshotAtEpochMs")
+    abstract suspend fun verificationSnapshots(cityId: String, date: Long, before: Long): List<ForecastEvolutionEntity>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM forecast_evolution_samples WHERE cityId = :cityId AND snapshotBucket = :bucket AND modelKey LIKE 'ENGINE:%')")
+    abstract suspend fun engineBucketExists(cityId: String, bucket: Long): Boolean
+
+    @Transaction
+    open suspend fun insertEngineBucketIfAbsent(cityId: String, bucket: Long, rows: List<ForecastEvolutionEntity>) {
+        if (rows.isNotEmpty() && !engineBucketExists(cityId, bucket)) insertAll(rows)
+    }
+
     @Query("DELETE FROM forecast_evolution_samples WHERE snapshotAtEpochMs < :beforeEpochMs")
     abstract suspend fun purgeCapturedBefore(beforeEpochMs: Long)
 
     @Query("DELETE FROM forecast_evolution_samples WHERE cityId = :cityId")
     abstract suspend fun deleteForCity(cityId: String)
+    @Query("SELECT DISTINCT cityId FROM forecast_evolution_samples")
+    abstract suspend fun storedCityIds(): List<String>
 }

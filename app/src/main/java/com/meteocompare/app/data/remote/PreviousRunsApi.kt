@@ -43,8 +43,5 @@ interface PreviousRunsApi {
                 )
             }
             .joinToString(",")
-
-        /** Alias conservé pour les tests/consommateurs historiques. */
-        val DAY_ONE_HOURLY_VARS: String = ALL_LEAD_HOURLY_VARS
     }
 }

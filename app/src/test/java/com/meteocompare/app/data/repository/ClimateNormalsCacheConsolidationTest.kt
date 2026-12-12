@@ -31,6 +31,7 @@ class ClimateNormalsCacheConsolidationTest {
     private class Dao : ClimateNormalDao {
         val rows = mutableMapOf<String, List<ClimateNormalEntity>>()
         var replacements = 0
+        override suspend fun storedCityIds(): List<String> = rows.filterValues { it.isNotEmpty() }.keys.toList()
         override suspend fun getForCity(cityId: String) = rows[cityId].orEmpty()
         override suspend fun getOldestComputedAt(cityId: String) = rows[cityId]?.minOfOrNull { it.computedAt }
         override suspend fun replaceForCity(cityId: String, normals: List<ClimateNormalEntity>) {
@@ -44,6 +45,8 @@ class ClimateNormalsCacheConsolidationTest {
     }
 
     private class Api : ClimateArchiveApi {
+        override suspend fun recentHistory(latitude: Double, longitude: Double, startDate: String, endDate: String,
+            daily: String, timezone: String, models: String): ArchiveResponseDto = error("Not used for climate normals")
         var calls = 0
         var complete = false
         override suspend fun archive(latitude: Double, longitude: Double, startDate: String, endDate: String,
@@ -63,6 +66,17 @@ class ClimateNormalsCacheConsolidationTest {
     private fun repo(dao: Dao, api: Api, online: Boolean): ClimateNormalsRepositoryImpl {
         val network = mockk<NetworkMonitor> { every { isOnline() } returns online }
         return ClimateNormalsRepositoryImpl(api, dao, network, mockk<Context>(relaxed = true), clock, Dispatchers.Unconfined, Dispatchers.Unconfined)
+    }
+
+    @Test fun `stored city ids match distinct persisted rows after removal and empty replacement`() = runBlocking {
+        val dao = Dao()
+        dao.insertAll(listOf(row(), row(day = 2), row(id = city.id)))
+        assertEquals(setOf(cacheId, city.id), dao.storedCityIds().toSet())
+        assertEquals(2, dao.storedCityIds().size)
+        dao.replaceForCity(cacheId, emptyList())
+        assertEquals(listOf(city.id), dao.storedCityIds())
+        dao.deleteForCity(city.id)
+        assertTrue(dao.storedCityIds().isEmpty())
     }
 
     @Test fun `fresh valid partial cache stays usable without network call`() = runBlocking {

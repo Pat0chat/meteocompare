@@ -118,14 +118,19 @@ class ConsolidationCiTest(unittest.TestCase):
         workflows = ROOT / '.github/workflows'
         for name in ('quality-checks.yml', 'release-fdroid.yml'):
             data = (workflows / name).read_text(encoding='utf-8')
+            if name == 'release-fdroid.yml':
+                self.assertIn('uses: ./.github/workflows/quality-checks.yml', data)
+                self.assertIn('force_full: true', data)
+                data += (workflows / 'quality-checks.yml').read_text(encoding='utf-8')
             for required in ('generate_era5_reference_corpus.py --check', "METEOCOMPARE_REQUIRE_ERA5: '1'",
                              '--require-corpus both --require-era5', ':app:lintRelease',
                              'api-level: [35, 36]', 'api-level: ${{ matrix.api-level }}',
                              'gradle/actions/wrapper-validation@v6', '--require-execution'):
                 self.assertIn(required, data, name)
         release = (workflows / 'release-fdroid.yml').read_text(encoding='utf-8')
-        self.assertIn('needs: [era5-gate]', release)
-        self.assertIn('needs: [android-device-gate]', release)
+        self.assertIn('needs: [quality-proof-gate, fallback-quality]', release)
+        self.assertIn('needs: [test-report]', release)
+        self.assertIn("needs.test-report.result == 'success'", release)
         self.assertLess(release.index('--require-corpus both --require-era5'),
                         release.index('Create or update GitHub Release'))
         acquisition = (workflows / 'era5-reference-corpus.yml').read_text(encoding='utf-8')

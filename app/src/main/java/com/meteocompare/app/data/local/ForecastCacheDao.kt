@@ -69,4 +69,6 @@ abstract class ForecastCacheDao {
     /** Nettoyage périodique des entrées vraiment trop vieilles (> 7 jours). */
     @Query("DELETE FROM forecast_cache WHERE fetchedAtEpochMs < :cutoff")
     abstract suspend fun deleteOlderThan(cutoff: Long)
+    @Query("SELECT DISTINCT cityId FROM forecast_cache")
+    abstract suspend fun storedCityIds(): List<String>
 }

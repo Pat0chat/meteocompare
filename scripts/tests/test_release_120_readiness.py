@@ -39,9 +39,13 @@ class Release120ReadinessTests(unittest.TestCase):
 
     def test_release_ci_blocks_publication_until_emulator_suite_is_green(self):
         pipeline = (ROOT / '.github/workflows/release-fdroid.yml').read_text(encoding='utf-8')
-        self.assertRegex(pipeline, r'(?m)^  android-device-gate:\s*$')
-        self.assertRegex(pipeline, r'(?m)^  build-apk:\s*\n    needs: \[android-device-gate\]')
-        self.assertIn(':app:connectedDebugAndroidTest', pipeline)
+        self.assertIn('fallback-quality:', pipeline)
+        self.assertIn('uses: ./.github/workflows/quality-checks.yml', pipeline)
+        self.assertIn('force_full: true', pipeline)
+        self.assertIn('needs: [quality-proof-gate, fallback-quality]', pipeline)
+        self.assertIn('"$FALLBACK" == success', pipeline)
+        self.assertIn('needs: [test-report]', pipeline)
+        self.assertIn("needs.test-report.result == 'success'", pipeline)
         self.assertIn('GITHUB_REF_NAME', pipeline)
         self.assertIn('versionName', pipeline)
 

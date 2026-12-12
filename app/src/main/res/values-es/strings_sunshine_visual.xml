@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sunshine_visual_estimate">Duración prevista</string>
+    <string name="sunshine_visual_evidence">Rango según datos y supuestos</string>
+    <string name="sunshine_visual_range_note">No es un intervalo de confianza.</string>
+    <string name="sunshine_visual_coverage">Familias representadas</string>
+    <string name="sunshine_visual_cloud_contrast">Sol a pesar de las nubes</string>
+    <string name="sunshine_visual_families">Estimaciones por familia de modelos</string>
+    <string name="sunshine_visual_family_count">Familias completas: %1$d</string>
+    <string name="sunshine_visual_marker">Marca vertical: estimación mostrada</string>
+    <string name="sunshine_visual_methods">Métodos de cálculo</string>
+    <string name="sunshine_visual_expanded">Expandido</string>
+    <string name="sunshine_visual_collapsed">Contraído</string>
+</resources>

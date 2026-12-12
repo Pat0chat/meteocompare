@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sunshine_uncertain">Güneşlenme süresi belirsiz</string>
+    <string name="sunshine_cloud_contrast">Kapalı gökyüzü doğrudan güneş ışınımını geçirebilir. Bulutluluk aralığın başlangıcını, güneşlenme süresi ise tüm saati ifade eder. Bunlar ayrı tahminlerdir, gözlem değildir.</string>
+    <string name="sunshine_wide_dispersion">Model aileleri çok farklı güneşlenme süreleri öngörüyor. Medyan kesinlik anlamına gelmez.</string>
+    <string name="error_connection_unreachable">Sunucuya ulaşılamıyor</string>
+</resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sunshine_visual_estimate">Forecast duration</string>
+    <string name="sunshine_visual_evidence">Range from data and assumptions</string>
+    <string name="sunshine_visual_range_note">This is not a confidence interval.</string>
+    <string name="sunshine_visual_coverage">Families represented</string>
+    <string name="sunshine_visual_cloud_contrast">Sunshine despite clouds</string>
+    <string name="sunshine_visual_families">Estimates by model family</string>
+    <string name="sunshine_visual_family_count">Complete families: %1$d</string>
+    <string name="sunshine_visual_marker">Vertical marker: displayed estimate</string>
+    <string name="sunshine_visual_methods">Calculation methods</string>
+    <string name="sunshine_visual_expanded">Expanded</string>
+    <string name="sunshine_visual_collapsed">Collapsed</string>
+</resources>

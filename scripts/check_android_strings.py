@@ -4,7 +4,8 @@
 Usage: python3 scripts/check_android_strings.py
 
 Les références sont recherchées dans les sources Kotlin/Java et les ressources
-XML, y compris les tests. Les ressources conservées exclusivement par
+XML. Les tests sont également contrôlés, mais ne justifient pas à eux seuls
+une ressource de production. Les ressources conservées exclusivement par
 réflexion/désignation dynamique doivent être explicitement ajoutées à
 DYNAMICALLY_REFERENCED_RESOURCES, avec une justification.
 """
@@ -68,10 +69,12 @@ def resource_definitions() -> tuple[dict[tuple[str, str], Path], list[str]]:
     return default, errors
 
 
-def resource_references() -> set[tuple[str, str]]:
+def resource_references(*, include_tests: bool = True) -> set[tuple[str, str]]:
     referenced: set[tuple[str, str]] = set()
     for source_dir in sorted((ANDROID_APP / "src").iterdir()):
         if not source_dir.is_dir():
+            continue
+        if not include_tests and source_dir.name.lower().startswith(("test", "androidtest")):
             continue
         for path in source_dir.rglob("*"):
             if not path.is_file() or path.suffix not in SOURCE_EXTENSIONS:
@@ -103,10 +106,14 @@ def resource_references() -> set[tuple[str, str]]:
 def main() -> int:
     definitions, errors = resource_definitions()
     references = resource_references() | DYNAMICALLY_REFERENCED_RESOURCES
+    production_references = resource_references(include_tests=False) | DYNAMICALLY_REFERENCED_RESOURCES
     unused = sorted(definitions.keys() - references)
+    test_only = sorted((definitions.keys() & references) - production_references)
     missing = sorted(references - definitions.keys())
     for kind, name in unused:
         errors.append(f"Ressource inutilisée : {kind}/{name}")
+    for kind, name in test_only:
+        errors.append(f"Ressource référencée uniquement par les tests : {kind}/{name}")
     for kind, name in missing:
         errors.append(f"Référence sans définition locale : {kind}/{name}")
 

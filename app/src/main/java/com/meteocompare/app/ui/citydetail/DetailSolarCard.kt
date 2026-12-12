@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import com.meteocompare.app.R
 import com.meteocompare.app.core.units.weatherStringResource as stringResource
 import com.meteocompare.app.domain.model.CityForecast
+import com.meteocompare.app.domain.usecase.isUncertain
 import com.meteocompare.app.domain.util.forecastSolarWindow
 import java.time.Duration
 import java.time.Instant
@@ -265,7 +266,8 @@ private fun SunshineExplanation(expanded: Boolean, estimate: com.meteocompare.ap
                     "\n" + stringResource(R.string.sunshine_family_dispersion,
                         kotlin.math.round(estimate.familyMinHours * 60).toInt(),
                         kotlin.math.round(estimate.familyMaxHours * 60).toInt(), estimate.dispersionFamilyCount) else ""
-                stringResource(R.string.sunshine_actual_sources, methods) + dispersion + "\n" + range +
+                (if (estimate.isUncertain(false)) stringResource(R.string.sunshine_uncertain) + "\n" else "") +
+                    stringResource(R.string.sunshine_actual_sources, methods) + dispersion + "\n" + range +
                     if (estimate.extrapolated) "\n" + stringResource(R.string.sunshine_extrapolated) else ""
             },
             style = MaterialTheme.typography.labelSmall,

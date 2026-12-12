@@ -12,6 +12,16 @@ class SunshineDurationTest {
     private val english = SunshineDurationFormats("%1\$s min", "%1\$s hr", "%1\$s hr %2\$s min", "min")
     private val german = SunshineDurationFormats("%1\$s Min.", "%1\$s Std.", "%1\$s Std. %2\$s Min.", "Min.")
 
+    @Test fun informationMarkerIsOnlyAddedToAvailableUncertainReadings() {
+        assertEquals("57 min ⓘ", sunshineInfoLabel("57 min", true))
+        assertEquals("57 minⓘ", sunshineInfoLabel("57 min", true, compact = true))
+        assertEquals("6 h ⓘ", sunshineInfoLabel("6 h", true))
+        assertEquals("57 min", sunshineInfoLabel("57 min", false))
+        assertEquals("0 min", sunshineInfoLabel("0 min", false, compact = true))
+        assertEquals("—", sunshineInfoLabel("—", true))
+        assertEquals("", sunshineInfoLabel("", true))
+    }
+
     @Test fun hourlySlotsUseMinutesInsteadOfDecimalHours() {
         assertEquals("18 min", formatSunshineDuration(0.3, true, units, Locale.FRANCE, french))
         assertEquals("30 min", formatSunshineDuration(0.5, true, units, Locale.US, english))

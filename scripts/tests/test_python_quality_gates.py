@@ -165,6 +165,9 @@ fun HelperWithoutPreview() { UncoveredComposable() }
 
     def test_release_ci_executes_all_unittest_style_python_guards(self):
         workflow = (ROOT / '.github/workflows/release-fdroid.yml').read_text(encoding='utf-8')
+        self.assertIn('uses: ./.github/workflows/quality-checks.yml', workflow)
+        self.assertIn('force_full: true', workflow)
+        workflow += (ROOT / '.github/workflows/quality-checks.yml').read_text(encoding='utf-8')
         self.assertIn("python3 -m unittest discover -s scripts/tests -p 'test_*.py'", workflow)
         self.assertIn('python3 scripts/verify_atmospheric_localizations.py', workflow)
         # All test functions live inside unittest.TestCase classes; otherwise

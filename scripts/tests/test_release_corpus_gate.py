@@ -16,8 +16,10 @@ CORPUS_GENERATORS = (
 
 class ReleaseCorpusGateTest(unittest.TestCase):
     def test_local_and_both_ci_gates_check_all_five_corpora(self):
-        for path in ('scripts/verify.sh', '.github/workflows/quality-checks.yml',
-                     '.github/workflows/release-fdroid.yml'):
+        release = (ROOT / '.github/workflows/release-fdroid.yml').read_text(encoding='utf-8')
+        self.assertIn('uses: ./.github/workflows/quality-checks.yml', release)
+        self.assertIn('force_full: true', release)
+        for path in ('scripts/verify.sh', '.github/workflows/quality-checks.yml'):
             text = (ROOT / path).read_text(encoding='utf-8')
             for script in CORPUS_GENERATORS:
                 with self.subTest(path=path, script=script):

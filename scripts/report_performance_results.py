@@ -21,7 +21,7 @@ METHODS = ('startupAndHomeScroll_withBaselineProfile', 'startupAndHomeScroll_wit
 FIXTURE_CLASS = 'com.meteocompare.benchmark.FixtureMacrobenchmark'
 FIXTURE_METHODS = ('populatedHomeScroll', 'openCityDetail', 'switchHourlyDaily', 'navigateTenDays',
                    'heterogeneousHome25', 'heterogeneousHome50', 'switchHourlyDailyWithEvents',
-                   'navigateTenDaysWithEvents', 'switchChronoAndRanges', 'realDetailSwitchRange')
+                   'navigateTenDaysWithEvents', 'switchChronoAndRanges', 'realDetailSwitchRange', 'openHistoricalDay')
 ITERATIONS = 8
 DETAIL_METHOD = 'openCityDetail'
 DETAIL_DURATION = 'mcDetailOpenToDrawSumMs'
@@ -37,9 +37,10 @@ def cell(value):
     return str(value).replace('|', '\\|').replace('\n', ' ').replace('\r', ' ')
 
 
-def collect(results, outputs, snapshot=None):
+def collect(results, outputs, snapshot=None, methods=None):
     errors = []
-    cases = {method: [] for method in ALL_METHODS}
+    expected = ALL_METHODS if methods is None else {m: ALL_METHODS[m] for m in methods}
+    cases = {method: [] for method in expected}
     for path in sorted(results.rglob('*.xml')):
         try:
             root = ET.parse(path).getroot()
@@ -47,13 +48,15 @@ def collect(results, outputs, snapshot=None):
                 method = case.get('name')
                 if method in cases and case.get('classname') == ALL_METHODS[method]:
                     cases[method].append(not any(child.tag in ('failure', 'error', 'skipped') for child in case))
+                elif methods is not None:
+                    errors.append(f'Unexpected JUnit test {case.get("classname")}#{method}')
         except (OSError, ET.ParseError) as exc:
             errors.append(f'Invalid JUnit XML {path}: {exc}')
     for method, statuses in cases.items():
         if statuses != [True]:
             errors.append(f'{method}: expected exactly one successful JUnit test, got {statuses}')
 
-    records = {method: [] for method in ALL_METHODS}
+    records = {method: [] for method in expected}
     for path in sorted(outputs.rglob('*benchmarkData.json')):
         try:
             data = json.loads(path.read_text(encoding='utf-8'))
@@ -66,6 +69,8 @@ def collect(results, outputs, snapshot=None):
                 method = benchmark.get('name')
                 if method in records and benchmark.get('className') == ALL_METHODS[method]:
                     records[method].append(benchmark)
+                elif methods is not None:
+                    errors.append(f'Unexpected benchmark {benchmark.get("className")}#{method}')
         except (OSError, ValueError, KeyError, TypeError) as exc:
             errors.append(f'Invalid benchmark JSON {path}: {exc}')
 
@@ -126,12 +131,17 @@ def main(argv=None):
     parser.add_argument('--output', type=Path)
     parser.add_argument('--json-output', type=Path)
     parser.add_argument('--baseline', type=Path)
+    parser.add_argument('--shard-metadata', type=Path)
     parser.add_argument('--environment', type=Path, default=Path('performance-environment.log'))
     args = parser.parse_args(argv)
     snapshot = {}
     rows, errors = collect(args.results, args.outputs, snapshot)
     comparison = []
     snapshot["metadata"] = metadata(args.environment, args.outputs)
+    if args.shard_metadata:
+        snapshot['metadata'] = json.loads(args.shard_metadata.read_text(encoding='utf-8'))
+    if args.json_output:
+        args.json_output.unlink(missing_ok=True)
     if not errors and args.json_output:
         args.json_output.write_text(json.dumps(snapshot, indent=2, allow_nan=False) + '\n', encoding='utf-8')
     if not errors and args.baseline:

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="history_title">История</string>
+    <string name="history_past">Прошлое</string>
+    <string name="history_reference">Исторический эталон</string>
+    <string name="history_provisional">Предварительная оценка модели</string>
+    <string name="history_calibration">Эталон калибровки</string>
+    <string name="history_missing">Нет данных</string>
+    <string name="history_reference_explanation">Расчётный эталон, не измерение станции. Предварительные оценки исключены из расчёта ошибок.</string>
+    <string name="history_load">Загрузить / обновить</string>
+    <string name="history_verification">Проверка прогноза</string>
+    <string name="history_lead">Д+%1$d</string>
+    <string name="history_tmax">Макс. темп.</string>
+    <string name="history_rain">Осадки</string>
+    <string name="history_wind">Ветер</string>
+    <string name="history_fixed_lead">Ошибка = прогноз − эталон. Фиксированный шаг заблаговременности 24 ч на день (Previous Runs).</string>
+    <string name="history_no_pairs">Недостаточно пар прогноз/эталон.</string>
+    <string name="history_fetch_archived">Загрузить архив прогнозов</string>
+    <string name="history_local_evolution">Сохранённая динамика</string>
+    <string name="history_no_snapshots">Нет предыдущих снимков.</string>
+    <string name="history_engine_snapshots">Историческое сравнение четырёх движков</string>
+    <string name="history_no_engines">Нет общего снимка четырёх движков.</string>
+    <string name="history_statistics">Статистика точности</string>
+    <string name="history_days">%1$d дн.</string>
+    <string name="history_off">Выкл.</string>
+    <string name="history_bias">Смещение</string>
+    <string name="history_stats_explanation">MAE: средняя абсолютная ошибка (меньше = ближе). Смещение: средняя знаковая ошибка. Учитываются только сопоставимые дни.</string>
+    <string name="history_today">Сегодня</string>
+    <string name="history_predicted">Прогноз</string>
+    <string name="history_reference_short">Эталон</string>
+    <string name="history_fetch_window">Дополнить данные за %1$d дней</string>
+    <string name="history_tab_models">Модели</string>
+    <string name="history_tab_evolution">Динамика</string>
+    <string name="history_tab_statistics">Статистика</string>
+    <string name="history_lead_title">Заблаговременность прогноза</string>
+    <string name="history_mae">MAE</string>
+    <string name="history_coverage">%1$d / %2$d сопоставимых дней</string>
+    <string name="history_under">Занижение</string>
+    <string name="history_over">Завышение</string>
+    <string name="history_snapshot_count">Локальных снимков: %1$d</string>
+    <string name="history_gust_short">Порывы</string>
+    <string name="history_model_summary_hint">Сравнивайте полосы одной и той же величины. Нажмите на модель, чтобы увидеть значения и эталон.</string>
+    <string name="history_stats_summary_hint">Под каждой ошибкой: сопоставимые дни / период. Нажмите на модель, чтобы увидеть смещение.</string>
+    <string name="history_forecast">Прогноз</string>
+    <string name="history_review_short">Итоги</string>
+</resources>

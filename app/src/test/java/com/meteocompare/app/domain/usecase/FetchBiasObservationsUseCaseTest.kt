@@ -1,6 +1,8 @@
 package com.meteocompare.app.domain.usecase
 
 import com.meteocompare.app.data.remote.ClimateArchiveApi
+import com.meteocompare.app.data.repository.HistoricalWeatherRepository
+import dagger.Lazy
 import com.meteocompare.app.data.remote.dto.ArchiveDailyDto
 import com.meteocompare.app.data.remote.dto.ArchiveResponseDto
 import com.meteocompare.app.domain.model.BiasVariable
@@ -21,6 +23,7 @@ class FetchBiasObservationsUseCaseTest {
 
     private lateinit var api: ClimateArchiveApi
     private lateinit var repository: BiasSampleRepository
+    private lateinit var history: HistoricalWeatherRepository
     private lateinit var useCase: FetchBiasObservationsUseCase
 
     private val city = City(
@@ -37,6 +40,8 @@ class FetchBiasObservationsUseCaseTest {
     fun setUp() {
         api = mockk()
         repository = mockk(relaxed = true)
+        history = mockk()
+        coEvery { history.cachedCalibrationReferences(any(), any(), any()) } returns emptyList()
         coEvery { repository.recordObservations(any()) } coAnswers {
             firstArg<List<ObservationBiasRecord>>().forEach { record ->
                 repository.recordObservation(
@@ -47,11 +52,23 @@ class FetchBiasObservationsUseCaseTest {
         useCase = FetchBiasObservationsUseCase(
             archiveApi = api,
             biasRepository = repository,
-            io = Dispatchers.Unconfined
+            io = Dispatchers.Unconfined,
+            history = Lazy { history }
         )
         coEvery {
             repository.earliestMissingReferenceDate(any(), any())
         } returns today.minusDays(30)
+    }
+
+    @Test
+    fun `cached historical reference completes calibration without archive HTTP`() = runTest {
+        val date = today.minusDays(1)
+        coEvery { repository.earliestMissingReferenceDate(city.id, date) } returnsMany listOf(date, null)
+        val record = ObservationBiasRecord(city.id, BiasVariable.TEMPERATURE, date, 15.0, java.time.Instant.EPOCH)
+        coEvery { history.cachedCalibrationReferences(city, date, date) } returns listOf(record)
+        assertEquals(1, useCase(city, today))
+        coVerify(exactly = 1) { repository.recordObservations(listOf(record)) }
+        coVerify(exactly = 0) { api.archive(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 
     @Test

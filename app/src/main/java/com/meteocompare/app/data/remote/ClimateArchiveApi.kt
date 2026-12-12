@@ -33,7 +33,21 @@ interface ClimateArchiveApi {
         @Query("models") models: String? = null
     ): ArchiveResponseDto
 
+    /** Recent model estimates only, never a verification reference. */
+    @GET("https://api.open-meteo.com/v1/forecast")
+    suspend fun recentHistory(
+        @Query("latitude") latitude: Double,
+        @Query("longitude") longitude: Double,
+        @Query("start_date") startDate: String,
+        @Query("end_date") endDate: String,
+        @Query("daily") daily: String = HISTORY_DAILY_VARS,
+        @Query("timezone") timezone: String,
+        @Query("models") models: String = "ecmwf_ifs"
+    ): ArchiveResponseDto
+
     companion object {
+        const val HISTORY_DAILY_VARS = "temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max,wind_gusts_10m_max,sunshine_duration,weather_code"
+
         /** Repères calendaires : mêmes unités/semantiques que Tmin/Tmax daily du forecast. */
         const val NORMALS_DAILY_VARS = "temperature_2m_max,temperature_2m_min"
 

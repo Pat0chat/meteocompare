@@ -39,11 +39,11 @@ jobs:
           run_id="$(python3 scripts/require_successful_quality.py --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF" --sha "$GITHUB_SHA" --quality-run-id "$QUALITY_RUN_ID")"
           printf 'Quality run [%s](%s/%s/actions/runs/%s) validated commit `%s`.\n' "$run_id" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$run_id" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
 
-  macrobenchmark:
+  jvm:
     needs: quality-gate
-    name: Macrobenchmark (API 35, emulator)
+    name: Deterministic JVM benchmarks (no emulator)
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
@@ -55,13 +55,7 @@ jobs:
       - uses: gradle/actions/wrapper-validation@v6
       - uses: gradle/actions/setup-gradle@v6
       - name: Prepare Android SDK
-        shell: bash
-        run: |
-          set -euo pipefail
-          COMPILE_SDK="$(python3 -c 'import tomllib; print(tomllib.load(open("gradle/libs.versions.toml", "rb"))["versions"]["compileSdk"])')"
-          SDKMANAGER="${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
-          if [[ ! -x "$SDKMANAGER" ]]; then SDKMANAGER="$(command -v sdkmanager)"; fi
-          "$SDKMANAGER" "platform-tools" "platforms;android-${COMPILE_SDK}" "build-tools;36.0.0"
+        run: bash scripts/prepare_android_sdk.sh build
       - name: Run deterministic JVM benchmarks
         env:
           METEOCOMPARE_PERFORMANCE: '1'
@@ -70,6 +64,210 @@ jobs:
           chmod +x ./gradlew
           { echo "Commit: $GITHUB_SHA"; echo "Runner image: ${ImageOS:-unknown} ${ImageVersion:-unknown}"; java -version; lscpu; } > performance-environment.log 2>&1
           ./gradlew --no-daemon :app:testReleaseUnitTest --tests com.meteocompare.app.performance.WeatherPerformanceTest 2>&1 | tee performance-jvm.log
+      - name: Stage JVM evidence
+        if: always()
+        run: |
+          mkdir -p performance-ci/jvm
+          if [[ -d app/build/test-results/testReleaseUnitTest ]]; then
+            cp -a app/build/test-results/testReleaseUnitTest performance-ci/jvm/results
+          fi
+          for log in performance-*.log; do
+            if [[ -f "$log" ]]; then cp "$log" performance-ci/jvm/; fi
+          done
+      - name: Preserve JVM evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: perf-ci-${{ github.run_id }}-${{ github.run_attempt }}-jvm
+          path: performance-ci/jvm/
+          if-no-files-found: warn
+          retention-days: 30
+
+  profile:
+    needs: quality-gate
+    name: Generate Baseline Profile (isolated API 35)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Enable and verify KVM access
+        run: |
+          set -euo pipefail
+          mkdir -p "performance-ci/profile"
+          python3 -u scripts/ensure_kvm.py 2>&1 | tee "performance-ci/profile/kvm.log"
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/wrapper-validation@v6
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Prepare Android SDK
+        run: bash scripts/prepare_android_sdk.sh build
+      - name: Compile the profile APKs before boot (keep build memory outside emulator lifetime)
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          ./gradlew --no-daemon :app:packageNonMinifiedRelease :baselineprofile:packageNonMinifiedRelease 2>&1 | tee performance-profile-build.log
+          ./gradlew --stop
+      - uses: ./.github/actions/android-system-image
+        with:
+          api-level: 35
+      - name: Generate and verify profile on a disposable emulator
+        uses: ./.github/actions/performance-emulator
+        with:
+          group: profile
+      - name: Preserve profile build diagnostics
+        if: always()
+        run: |
+          mkdir -p performance-ci/profile
+          if [[ -f performance-profile-build.log ]]; then cp performance-profile-build.log performance-ci/profile/; fi
+      - name: Preserve profile and both attempts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: perf-ci-${{ github.run_id }}-${{ github.run_attempt }}-profile
+          path: performance-ci/profile/
+          if-no-files-found: warn
+          retention-days: 30
+
+  prepare-benchmark-apks:
+    needs: [quality-gate, profile]
+    name: Build common benchmark APKs once
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/wrapper-validation@v6
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Prepare Android SDK
+        run: bash scripts/prepare_android_sdk.sh build
+      - name: Download the validated profile from this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/performance_shards.py download profile-downloads --profile-only
+      - name: Install selected profile and build before starting the emulator
+        run: |
+          set -euo pipefail
+          python3 scripts/performance_shards.py organize profile-downloads profile-selected "$GITHUB_RUN_ID"
+          mv profile-selected/profile profile-evidence
+          python3 scripts/performance_shards.py select profile profile-evidence
+          attempt="$(python3 -c 'import json; print(json.load(open("profile-evidence/selected.json"))["attempt"])')"
+          mkdir -p app/src/benchmark/baselineProfiles
+          cp "profile-evidence/attempt-$attempt/profile/baseline-prof.txt" app/src/benchmark/baselineProfiles/ci-baseline-prof.txt
+          bash scripts/run_performance_checks.sh assemble
+          sha256sum app/src/benchmark/baselineProfiles/ci-baseline-prof.txt app/build/outputs/apk/benchmark/app-benchmark.apk benchmark/build/outputs/apk/benchmark/benchmark-benchmark.apk > performance-inputs.log
+          ./gradlew --stop
+      - name: Seal common signed APKs and profile
+        run: |
+          set -euo pipefail
+          mkdir -p benchmark-apks
+          cp app/build/outputs/apk/benchmark/app-benchmark.apk benchmark-apks/app.apk
+          cp benchmark/build/outputs/apk/benchmark/benchmark-benchmark.apk benchmark-apks/test.apk
+          cp app/src/benchmark/baselineProfiles/ci-baseline-prof.txt benchmark-apks/baseline-prof.txt
+          python3 scripts/ci_artifacts.py seal benchmark-apks benchmark-apks
+      - uses: actions/upload-artifact@v7
+        with:
+          name: benchmark-apks-${{ github.run_id }}-${{ github.run_attempt }}
+          path: benchmark-apks/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+      - name: Preserve shared build logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: benchmark-build-logs-${{ github.run_id }}-${{ github.run_attempt }}
+          path: performance-*.log
+          if-no-files-found: warn
+          retention-days: 14
+
+  macrobenchmark:
+    needs: [quality-gate, profile, prepare-benchmark-apks]
+    name: Macrobenchmark API 35 (${{ matrix.group }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 70
+    env:
+      MC_PERF_PREBUILT_REQUIRED: '1'
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        group: [startup, home25, home50, detail, events, history]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Enable and verify KVM access
+        run: |
+          set -euo pipefail
+          mkdir -p "performance-ci/${{ matrix.group }}"
+          python3 -u scripts/ensure_kvm.py 2>&1 | tee "performance-ci/${{ matrix.group }}/kvm.log"
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Download shared APKs
+        uses: actions/download-artifact@v7
+        with:
+          pattern: benchmark-apks-${{ github.run_id }}-*
+          path: apk-downloads
+      - name: Validate exact shared APKs before boot
+        run: |
+          set -euo pipefail
+          python3 scripts/ci_artifacts.py select benchmark-apks apk-downloads --dest benchmark-apks
+          sha256sum benchmark-apks/{baseline-prof.txt,app.apk,test.apk} > performance-inputs.log
+      - uses: ./.github/actions/android-system-image
+        with:
+          api-level: 35
+      - name: Run group on its own clean emulator
+        uses: ./.github/actions/performance-emulator
+        with:
+          group: ${{ matrix.group }}
+      - name: Preserve build logs and attempts
+        if: always()
+        env:
+          GROUP: ${{ matrix.group }}
+        run: |
+          mkdir -p "performance-ci/$GROUP"
+          for log in performance-{assemble,signatures,inputs}.log; do
+            if [[ -f "$log" ]]; then cp "$log" "performance-ci/$GROUP/"; fi
+          done
+      - name: Preserve group results and diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: perf-ci-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.group }}
+          path: performance-ci/${{ matrix.group }}/
+          if-no-files-found: warn
+          retention-days: 30
+
+  performance-report:
+    needs: [quality-gate, jvm, profile, prepare-benchmark-apks, macrobenchmark]
+    if: always() && !cancelled() && needs.quality-gate.result == 'success'
+    name: Require complete performance evidence and summarize
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Download latest evidence per group (including failed attempts)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/performance_shards.py download performance-downloads
+      - name: Organize raw evidence by group
+        if: always()
+        run: |
+          set -euo pipefail
+          python3 scripts/performance_shards.py organize performance-downloads performance-ci "$GITHUB_RUN_ID"
       - name: Download optional comparison baseline
         if: inputs.baseline_run_id != ''
         env:
@@ -79,47 +277,68 @@ jobs:
           set -euo pipefail
           [[ "$BASELINE_RUN_ID" =~ ^[0-9]+$ ]]
           gh run download "$BASELINE_RUN_ID" --pattern 'performance-api35-*' --dir baseline-performance
-          mapfile -t files < <(find baseline-performance -name weather-performance.json -type f)
-          [[ ${#files[@]} == 1 ]]
-          cp "${files[0]}" baseline-weather-performance.json
-          mapfile -t macro < <(find baseline-performance -name macro-performance.json -type f)
-          [[ ${#macro[@]} == 1 ]]
-          cp "${macro[0]}" baseline-macro-performance.json
-      - name: Verify JVM measurements and optional comparison
+          if [[ -f baseline-performance/weather-performance.json && -f baseline-performance/macro-performance.json ]]; then
+            previous=baseline-performance
+          else
+            previous="$(find baseline-performance -mindepth 1 -maxdepth 1 -type d -name "performance-api35-$BASELINE_RUN_ID-*" | sort -V | tail -n 1)"
+            test -n "$previous"
+          fi
+          cp "$previous/weather-performance.json" baseline-weather-performance.json
+          cp "$previous/macro-performance.json" baseline-macro-performance.json
+      - name: Verify all five JVM workloads
         if: always()
         env:
           BASELINE_RUN_ID: ${{ inputs.baseline_run_id }}
         run: |
           set -euo pipefail
-          args=()
-          if [[ -n "$BASELINE_RUN_ID" ]]; then args+=(--baseline baseline-weather-performance.json)
-          else args+=(--baseline scripts/performance-baselines/v1.25.0/weather-performance.json); fi
-          python3 scripts/report_weather_performance.py --summary "$GITHUB_STEP_SUMMARY" "${args[@]}"
-      - name: Enable KVM access
+          baseline=scripts/performance-baselines/v1.25.0/weather-performance.json
+          if [[ -n "$BASELINE_RUN_ID" ]]; then baseline=baseline-weather-performance.json; fi
+          python3 scripts/report_weather_performance.py --results performance-ci/jvm/results --environment performance-ci/jvm/performance-environment.log --summary "$GITHUB_STEP_SUMMARY" --baseline "$baseline"
+      - name: Validate selected attempts and merge only their evidence
+        id: aggregate
+        if: always()
         run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - name: Generate Baseline Profile and run Macrobenchmarks
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_5
-          disable-animations: true
-          script: bash scripts/run_performance_checks.sh
-      - name: Verify benchmark execution and summarize metrics
+          set -euo pipefail
+          python3 scripts/performance_shards.py aggregate performance-ci performance-selected --sha "$GITHUB_SHA"
+      - name: Verify all twelve journeys and summarize metrics
         if: always()
         env:
           BASELINE_RUN_ID: ${{ inputs.baseline_run_id }}
+          AGGREGATE: ${{ steps.aggregate.outcome }}
         run: |
           set -euo pipefail
-          args=()
-          if [[ -n "$BASELINE_RUN_ID" ]]; then args+=(--baseline baseline-macro-performance.json)
-          else args+=(--baseline scripts/performance-baselines/v1.25.0/macro-performance.json); fi
-          python3 scripts/report_performance_results.py --summary "$GITHUB_STEP_SUMMARY" --output performance-report.md --json-output macro-performance.json "${args[@]}"
-      - name: Preserve performance results and diagnostics
+          baseline=scripts/performance-baselines/v1.25.0/macro-performance.json
+          if [[ -n "$BASELINE_RUN_ID" ]]; then baseline=baseline-macro-performance.json; fi
+          rc=0
+          python3 scripts/report_performance_results.py --results performance-selected/results --outputs performance-selected/outputs --shard-metadata performance-selected/metadata.json --output performance-report.md --json-output macro-performance.json --baseline "$baseline" || rc=$?
+          if [[ -f performance-selected/shards-report.md ]]; then
+            cat performance-selected/shards-report.md >> performance-report.md
+          fi
+          if [[ "$AGGREGATE" != success ]]; then rm -f macro-performance.json; rc=1; fi
+          if [[ -f performance-report.md ]]; then cat performance-report.md >> "$GITHUB_STEP_SUMMARY"; fi
+          exit "$rc"
+      - name: Require successful producer jobs
+        if: always()
+        env:
+          JVM: ${{ needs.jvm.result }}
+          PROFILE: ${{ needs.profile.result }}
+          MACRO: ${{ needs.macrobenchmark.result }}
+          BUILD: ${{ needs.prepare-benchmark-apks.result }}
+        run: |
+          if [[ "$JVM" != success ]]; then rm -f weather-performance.json; fi
+          if [[ "$PROFILE" != success || "$BUILD" != success || "$MACRO" != success ]]; then rm -f macro-performance.json; fi
+          [[ "$JVM" == success && "$PROFILE" == success && "$BUILD" == success && "$MACRO" == success ]]
+      - name: Record raw group artifact references
+        if: always()
+        run: |
+          python3 scripts/ci_usage.py artifact-index performance-ci > performance-artifact-index.json
+      - name: Summarize observed runner minutes
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci_usage.py minutes --summary "$GITHUB_STEP_SUMMARY" --output performance-usage.json
+      - name: Preserve consolidated report (raw attempts remain in group artifacts)
         if: always()
         uses: actions/upload-artifact@v7
         with:
@@ -128,13 +347,8 @@ jobs:
             performance-report.md
             weather-performance.json
             macro-performance.json
-            app/build/test-results/testReleaseUnitTest/
-            performance-*.log
-            benchmark/build/outputs/
-            benchmark/build/reports/
-            baselineprofile/build/outputs/
-            baselineprofile/build/reports/
-            app/src/release/generated/baselineProfiles/
-            app/src/benchmark/baselineProfiles/
+            performance-selected/
+            performance-artifact-index.json
+            performance-usage.json
           if-no-files-found: warn
-          retention-days: 30
+          retention-days: 90

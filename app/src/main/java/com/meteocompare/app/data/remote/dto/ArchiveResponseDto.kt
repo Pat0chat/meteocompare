@@ -44,5 +44,8 @@ data class ArchiveDailyDto(
     val precipSum: List<Double?>? = null,
     /** Vitesse maximale quotidienne du vent moyen à 10 m, en km/h. */
     @SerialName("wind_speed_10m_max")
-    val windSpeedMax: List<Double?>? = null
+    val windSpeedMax: List<Double?>? = null,
+    @SerialName("wind_gusts_10m_max") val gustMax: List<Double?>? = null,
+    @SerialName("sunshine_duration") val sunshineDuration: List<Double?>? = null,
+    @SerialName("weather_code") val weatherCode: List<Int?>? = null
 )

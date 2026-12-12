@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sunshine_uncertain">Insolación incierta</string>
+    <string name="sunshine_cloud_contrast">Un cielo cubierto puede dejar pasar radiación solar directa. La nubosidad corresponde al inicio del intervalo y la insolación a toda la hora. Son pronósticos distintos, no observaciones.</string>
+    <string name="sunshine_wide_dispersion">Las familias de modelos prevén duraciones de insolación muy distintas. La mediana no es una certeza.</string>
+    <string name="error_connection_unreachable">No se puede conectar con el servidor</string>
+</resources>

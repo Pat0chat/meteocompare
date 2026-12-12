@@ -36,6 +36,13 @@ class WeatherPerformanceTest {
     private val archive = ArchiveResponseDto(0.0, 0.0, "UTC", ArchiveDailyDto(
         history.map(LocalDate::toString), List(history.size) { 25.0 }, List(history.size) { 15.0 }))
 
+    private val verificationPairs = (1..30).flatMap { day -> models.flatMap { model ->
+        listOf("TEMPERATURE", "PRECIPITATION", "WIND_SPEED").map { variable ->
+            HistoricalPair(model.name, variable, date.minusDays(day.toLong()).toString(), 1,
+                12.0, 10.0, day.toLong(), model.apiKey, HistoricalSource.ARCHIVE_REFERENCE)
+        }
+    } }
+
     @Volatile private var sink: Any? = null
 
     @Test fun deterministicWorkloads() {
@@ -54,8 +61,12 @@ class WeatherPerformanceTest {
         val hourly = { forecast.convectiveHours(start, start.plusSeconds(86400)).also {
             check(it.size == 24 && it.all { hour -> hour.capeMedian == 1200.0 })
         } }
+        val verification = { historicalAccuracy(verificationPairs, date, 30, 1).also {
+            check(it.size == models.size * 3 && it.all { row -> row.count == 30 && row.meanAbsoluteError == 2.0 && row.bias == 2.0 })
+        } }
         val workloads = listOf(Triple("cape_24h", 20, hourly), Triple("convection_10d", 5, convection),
-            Triple("thermal_10d", 100, anomaly), Triple("era5_10y", 5, aggregation), Triple("timeline_10d", 3, timeline))
+            Triple("thermal_10d", 100, anomaly), Triple("era5_10y", 5, aggregation), Triple("timeline_10d", 3, timeline),
+            Triple("history_accuracy_30d", 20, verification))
         for ((name, batch, operation) in workloads) {
             sink = operation() // Always validate results, even in normal CI.
             if (measure) sample(name, batch, operation)

@@ -29,6 +29,7 @@ class ForecastEvolutionRecorderTest {
     @Test
     fun `records exactly the daily values fetched by the fresh forecast`() = runTest {
         val dao = mockk<ForecastEvolutionDao>()
+        coEvery { dao.snapshotBucketExists(any(), any()) } returns false
         val inserted = slot<List<ForecastEvolutionEntity>>()
         coEvery { dao.insertSnapshotBucketIfAbsent(any(), any(), capture(inserted)) } returns true
         coEvery { dao.purgeCapturedBefore(any()) } returns Unit
@@ -61,6 +62,7 @@ class ForecastEvolutionRecorderTest {
     @Test
     fun `invalid or negative daily values are never persisted as valid evolution data`() = runTest {
         val dao = mockk<ForecastEvolutionDao>()
+        coEvery { dao.snapshotBucketExists(any(), any()) } returns false
         val inserted = slot<List<ForecastEvolutionEntity>>()
         coEvery { dao.insertSnapshotBucketIfAbsent(any(), any(), capture(inserted)) } returns true
         coEvery { dao.purgeCapturedBefore(any()) } returns Unit
@@ -88,6 +90,7 @@ class ForecastEvolutionRecorderTest {
     @Test
     fun `daily physical outliers and inconsistent temperature pairs are not recorded`() = runTest {
         val dao = mockk<ForecastEvolutionDao>()
+        coEvery { dao.snapshotBucketExists(any(), any()) } returns false
         val inserted = slot<List<ForecastEvolutionEntity>>()
         coEvery { dao.insertSnapshotBucketIfAbsent(any(), any(), capture(inserted)) } returns true
         coEvery { dao.purgeCapturedBefore(any()) } returns Unit
@@ -109,6 +112,7 @@ class ForecastEvolutionRecorderTest {
     @Test
     fun `partial last horizon day is not recorded as a comparable daily value`() = runTest {
         val dao = mockk<ForecastEvolutionDao>()
+        coEvery { dao.snapshotBucketExists(any(), any()) } returns false
         val inserted = slot<List<ForecastEvolutionEntity>>()
         coEvery { dao.insertSnapshotBucketIfAbsent(any(), any(), capture(inserted)) } returns true
         coEvery { dao.purgeCapturedBefore(any()) } returns Unit
@@ -135,6 +139,7 @@ class ForecastEvolutionRecorderTest {
     @Test
     fun `rain at next midnight is required while rain at beginning midnight belongs to prior day`() = runTest {
         val dao = mockk<ForecastEvolutionDao>()
+        coEvery { dao.snapshotBucketExists(any(), any()) } returns false
         val inserted = slot<List<ForecastEvolutionEntity>>()
         coEvery { dao.insertSnapshotBucketIfAbsent(any(), any(), capture(inserted)) } returns true
         coEvery { dao.purgeCapturedBefore(any()) } returns Unit
@@ -164,12 +169,22 @@ class ForecastEvolutionRecorderTest {
     @Test
     fun `same three hour bucket does not trigger retention work again`() = runTest {
         val dao = mockk<ForecastEvolutionDao>()
+        coEvery { dao.snapshotBucketExists(any(), any()) } returns false
         coEvery { dao.insertSnapshotBucketIfAbsent(any(), any(), any()) } returns false
         val recorder = ForecastEvolutionRecorder(dao, Dispatchers.Unconfined)
 
         recorder.record(forecast())
 
         coVerify(exactly = 1) { dao.insertSnapshotBucketIfAbsent(any(), any(), any()) }
+        coVerify(exactly = 0) { dao.purgeCapturedBefore(any()) }
+    }
+
+    @Test
+    fun `already captured bucket skips constructing another batch`() = runTest {
+        val dao = mockk<ForecastEvolutionDao>()
+        coEvery { dao.snapshotBucketExists(any(), any()) } returns true
+        ForecastEvolutionRecorder(dao, Dispatchers.Unconfined).record(forecast())
+        coVerify(exactly = 0) { dao.insertSnapshotBucketIfAbsent(any(), any(), any()) }
         coVerify(exactly = 0) { dao.purgeCapturedBefore(any()) }
     }
 

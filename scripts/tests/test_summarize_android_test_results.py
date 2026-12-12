@@ -93,6 +93,10 @@ class AndroidTestSummaryTests(unittest.TestCase):
         for workflow in ('quality-checks.yml', 'release-fdroid.yml'):
             with self.subTest(workflow=workflow):
                 text = (ROOT / '.github/workflows' / workflow).read_text(encoding='utf-8')
+                if workflow == 'release-fdroid.yml':
+                    self.assertIn('uses: ./.github/workflows/quality-checks.yml', text)
+                    self.assertIn('force_full: true', text)
+                    text += (ROOT / '.github/workflows/quality-checks.yml').read_text(encoding='utf-8')
                 self.assertIn('scripts/summarize_android_test_results.py', text)
                 self.assertIn('--require-v1251', text)
                 self.assertIn('--summary "$GITHUB_STEP_SUMMARY"', text)

@@ -28,3 +28,17 @@ keystore.properties
 __pycache__/
 *.py[cod]
 .pytest_cache/
+
+# Performance CI local evidence (uploaded as artifacts, never committed)
+/performance-ci/
+/performance-selected/
+/performance-downloads/
+/profile-evidence/
+/profile-downloads/
+/profile-selected/
+/baseline-performance/
+/performance-*.log
+/performance-report.md
+/macro-performance.json
+/weather-performance.json
+/baseline-*-performance.json

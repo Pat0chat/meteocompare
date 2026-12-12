@@ -989,6 +989,7 @@ internal fun CityCard(
                                         next24hConditions = forecast.next24hConditions,
                                         next24hConditionDiagnostics = forecast.next24hConditionDiagnostics,
                                         next24hSunshineHours = forecast.next24hSunshineHours,
+                                        next24hSunshineUncertain = forecast.next24hSunshineUncertain,
                                         next12hScenarios = forecast.next12hScenarios,
                                         hourlyStartTime = forecast.hourlyStartTime,
                                         hourlyStartInstant = forecast.hourlyStartInstant,
@@ -1478,7 +1479,8 @@ private fun CityCardLoaded(
     windDirectionDeg: Int? = null,
     locationUpdatedAt: Long? = null,
     onLocationRefresh: () -> Unit = {},
-    isLocating: Boolean = false
+    isLocating: Boolean = false,
+    next24hSunshineUncertain: List<Boolean> = emptyList()
 ) {
     val zone = remember(cityTimezone) {
         try { java.time.ZoneId.of(cityTimezone ?: "UTC") } catch (_: Exception) { java.time.ZoneOffset.UTC }
@@ -1540,7 +1542,8 @@ private fun CityCardLoaded(
                 startInstant = hourlyStartInstant,
                 timezone = zone,
                 nightFlags = miniNightFlags,
-                hourlySunshineHours = next24hSunshineHours
+                hourlySunshineHours = next24hSunshineHours,
+                hourlySunshineUncertain = next24hSunshineUncertain
             )
         }
 

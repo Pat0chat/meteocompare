@@ -115,6 +115,10 @@ class UnitConversionCorpusTest(unittest.TestCase):
                 self.assertIn(f'"{filename}" to {actual[filename]:_}', kotlin)
         for workflow in ('quality-checks.yml', 'release-fdroid.yml'):
             data = (ROOT / '.github/workflows' / workflow).read_text(encoding='utf-8')
+            if workflow == 'release-fdroid.yml':
+                self.assertIn('uses: ./.github/workflows/quality-checks.yml', data)
+                self.assertIn('force_full: true', data)
+                data += (ROOT / '.github/workflows/quality-checks.yml').read_text(encoding='utf-8')
             self.assertIn('generate_unit_conversion_corpus.py --check', data)
             self.assertIn('--require-corpus both', data)
         self.assertIn('generate_unit_conversion_corpus.py --check', (ROOT / 'scripts/verify.sh').read_text(encoding='utf-8'))

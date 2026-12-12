@@ -50,3 +50,8 @@ internal fun formatSunshineDuration(
         units.number(remainder.toDouble(), 0, locale)
     )
 }
+
+/** A monochrome information glyph, also supported by text-only Glance widgets. */
+internal fun sunshineInfoLabel(value: String, uncertain: Boolean, compact: Boolean = false): String =
+    if (!uncertain || value == "—" || value.isBlank()) value
+    else if (compact) "${value}ⓘ" else "$value ⓘ"

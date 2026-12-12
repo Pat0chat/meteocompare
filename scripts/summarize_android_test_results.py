@@ -98,8 +98,8 @@ def format_summary(directory, result, limit=30, api_level=None):
         lines += [f'- `{_sanitize(warning, 350)}`' for warning in warnings[:10]]
         lines.append('')
     lines += [
-        'Rapports HTML et XML complets : artefact du workflow '
-        '**`androidTest-reports-apiXX`** (ou **`release-androidTest-reports-apiXX`**).',
+        'Rapports XML et journal brut (HTML si Gradle les produit) : artefact du workflow '
+        '**`androidTest-reports-apiXX`** (y compris lors du fallback de release).',
         '',
     ]
     return '\n'.join(lines)

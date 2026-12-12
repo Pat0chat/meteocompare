@@ -706,12 +706,6 @@
     <string name="historical_confidence_meta">Точность D+1 по наблюдениям · семейств: %1$d</string>
     <string name="home_scenario_family_support">Поддержка %1$d%%</string>
     <string name="metric_precip_probability_only">Риск дождя %1$d%%</string>
-    <plurals name="summary_dispersion_models">
-        <item quantity="one">%d модель</item>
-        <item quantity="few">%d модели</item>
-        <item quantity="many">%d моделей</item>
-        <item quantity="other">%d модели</item>
-    </plurals>
     <string name="settings_forecast_engine_title">Алгоритм прогноза</string>
     <string name="settings_forecast_engine_desc">Выберите, как MeteoCompare преобразует результаты моделей в центральный прогноз. Алгоритм применяется на главной странице, в виджетах и деталях города.</string>
     <string name="forecast_engine_multi_consensus">Мультиконсенсус</string>

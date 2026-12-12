@@ -14,7 +14,9 @@ import com.meteocompare.app.core.locale.WeatherTimeFormat
 
 import com.meteocompare.app.domain.model.UvForecast
 import com.meteocompare.app.domain.usecase.estimatedSunshineDetails
+import com.meteocompare.app.domain.usecase.isUncertain
 import com.meteocompare.app.ui.components.formatSunshineDuration
+import com.meteocompare.app.ui.components.sunshineInfoLabel
 import com.meteocompare.app.ui.components.localizedSunshineDurationFormats
 import com.meteocompare.app.ui.components.UvIndexGauge
 
@@ -85,6 +87,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -303,6 +306,7 @@ private fun CityDetailLoadedStateBridge(
         onDetailContentTabChange = viewModel::setDetailContentTab,
         onRefreshMarine = viewModel::refreshMarine,
         onRequestBiasHistory = viewModel::requestBiasHistory,
+        historicalNavigation = true,
         onConfidenceClick = onConfidenceClick
     )
 }
@@ -672,7 +676,8 @@ private fun LoadedView(
     onDetailContentTabChange: (CityDetailContentTab) -> Unit,
     onRefreshMarine: () -> Unit,
     onConfidenceClick: (isoDate: String) -> Unit = {},
-    onRequestBiasHistory: () -> Unit = {}
+    onRequestBiasHistory: () -> Unit = {},
+    historicalNavigation: Boolean = false
 ) {
     val displayMode = detailViewMode.toDisplayMode()
     val reliabilityExpanded = CityDetailSection.CONFIDENCE !in collapsedSections
@@ -693,7 +698,8 @@ private fun LoadedView(
             mode = DisplayMode.HOURLY,
             now = presentationNow,
             engineContext = engineContext,
-            hourlyHorizonHours = ForecastDisplayHorizon.HOURLY_HOURS
+            hourlyHorizonHours = ForecastDisplayHorizon.HOURLY_HOURS,
+            includeSolarCloudContext = true
         )
     }
     val baseDailyTimeline = remember(forecast, presentationNow, engineCacheSignature) {
@@ -896,6 +902,7 @@ private fun LoadedView(
                     currentCondition = currentCondition,
                     currentConditionDecision = currentConditionDecision,
                     currentCloudCover = currentCloudCover,
+                    sunshineTimelinePoint = baseDailyTimeline.firstOrNull { it.date == today.date },
                     uvIndex = uvForecast?.at(presentationNow),
                     fetchedAt = fetchedAt,
                     isOnline = isOnline,
@@ -950,8 +957,25 @@ private fun LoadedView(
 
         if (timelineDisplayPoints.isNotEmpty()) {
             item("simplified_timeline_overview") {
+                val historyVm = if (historicalNavigation && timelineExpanded && timelineMode == DisplayMode.DAILY &&
+                    !com.meteocompare.app.data.repository.HistoricalWeatherRepository.historyLocationExcluded(forecast.city.id))
+                    hiltViewModel<HistoricalWeatherViewModel>() else null
+                val history = if (historyVm != null) {
+                    val past by historyVm.state.collectAsStateWithLifecycle()
+                    val today = presentationNow.atZone(com.meteocompare.app.core.util.resolveZoneOrUtc(forecast.city.timezone)).toLocalDate()
+                    LaunchedEffect(historyVm, forecast.city, today) { historyVm.bind(forecast.city, today) }
+                    DisposableEffect(historyVm) { onDispose { historyVm.pause() } }
+                    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { historyVm.onStop() }
+                    LifecycleEventEffect(Lifecycle.Event.ON_START) { historyVm.onStart() }
+                    if (past.selected != null) HistoricalVerificationDialog(past, historyVm::dismiss,
+                        { historyVm.load(explicit = true) }, historyVm::setLead, historyVm::fetchArchived, forecast.city.timezone)
+                    val pastDates = remember(today, past.count) { com.meteocompare.app.domain.model.historicalDates(today, past.count) }
+                    TimelineHistory(pastDates, past.days,
+                        past.count, historyVm::setCount, historyVm::visible, historyVm::select, historyVm::hidden)
+                } else null
                 SimplifiedTimelineCard(
                     points = timelineDisplayPoints,
+                    history = history,
                     thermalAnomalies = timelineThermalAnomalies,
                     thermalRanges = timelineThermalRanges,
                     events = timelineEvents,
@@ -1763,18 +1787,18 @@ internal fun TodaySummaryCard(
     forecast: CityForecast? = null,
     units: WeatherUnits = LocalWeatherUnits.current,
     now: Instant = Instant.now(),
-    normals: Map<Int, DayNormals>? = null
+    normals: Map<Int, DayNormals>? = null,
+    sunshineTimelinePoint: SimplifiedTimelinePoint? = null
 ) {
     val solarWindow = remember(forecast, today.date) {
         forecast?.let { detailSolarWindow(it, today.date) }
     }
-    val sunshineEstimate = remember(forecast, today.date) {
-        forecast?.let { estimatedSunshineDetails(it, today.date) }
-    }
+    val sunshineEstimate = if (sunshineTimelinePoint != null) sunshineTimelinePoint.sunshineEstimate else
+        remember(forecast, today.date) { forecast?.let { estimatedSunshineDetails(it, today.date) } }
     val sunshineHours = sunshineEstimate?.hours
     val sunshineText = formatSunshineDuration(
         sunshineHours, hourly = false, units, LocalConfiguration.current.locales[0], localizedSunshineDurationFormats()
-    )
+    ).let { sunshineInfoLabel(it, sunshineEstimate?.isUncertain(false) == true) }
     // La méthode de calcul reste disponible sur demande, sans occuper
     // d'espace vertical tant que l'utilisateur n'ouvre pas cette sous-carte.
     var sunshineExplanationExpanded by rememberSaveable(today.date) { mutableStateOf(false) }
