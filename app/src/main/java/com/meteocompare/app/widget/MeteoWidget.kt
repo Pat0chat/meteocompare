@@ -50,6 +50,8 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.width
 import androidx.glance.state.PreferencesGlanceStateDefinition
+import androidx.glance.semantics.semantics
+import androidx.glance.semantics.contentDescription
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
@@ -60,6 +62,7 @@ import com.meteocompare.app.core.locale.forecastConditionLabelRes
 import com.meteocompare.app.core.locale.weatherConditionLabelRes
 import com.meteocompare.app.domain.model.WeatherCondition
 import com.meteocompare.app.domain.util.ConditionDecision
+import com.meteocompare.app.ui.components.sunshineInfoLabel
 import kotlin.math.roundToInt
 
 // One weather widget update must not ship 44 independent bitmap-backed
@@ -2166,7 +2169,7 @@ private fun ForecastTimelineItem(
                             ctx.resources.configuration.locales[0], "%.1f", minutes / 60.0
                         )
                         ctx.getString(R.string.widget_sun_hours_short, displayHours)
-                    }
+                    }.let { sunshineInfoLabel(it, item.sunshineUncertain, compact = true) }
                     color = onContainerMuted
                 }
                 WidgetForecastMetric.CONVERGENCE -> {
@@ -2179,8 +2182,10 @@ private fun ForecastTimelineItem(
                 }
             }
             Row(
-                modifier = if (metricLayout.columns == 2) GlanceModifier.defaultWeight()
-                    else GlanceModifier,
+                modifier = (if (metricLayout.columns == 2) GlanceModifier.defaultWeight()
+                    else GlanceModifier).then(if (metric == WidgetForecastMetric.SUNSHINE && item.sunshineUncertain)
+                        GlanceModifier.semantics { contentDescription = ctx.getString(R.string.sunshine_uncertain) + ": " + value }
+                    else GlanceModifier),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {

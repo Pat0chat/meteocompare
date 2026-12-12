@@ -49,7 +49,7 @@ class PerformanceChecksTest(unittest.TestCase):
         self.assertFalse(errors)
         self.assertEqual(2 * len(report.ALL_METHODS), len(rows))
         self.assertIn('P95: 14.500', str(rows))
-        self.assertEqual(12, len(report.ALL_METHODS))
+        self.assertEqual(13, len(report.ALL_METHODS))
         self.assertEqual(0, report.main(['--results', str(self.results), '--outputs', str(self.outputs),
                                          '--output', str(self.root / 'report.md')]))
         self.assertTrue((self.root / 'report.md').is_file())
@@ -280,9 +280,17 @@ printf '%s\\n' "$*" >> signatures.log
         data = (workflows / 'performance-checks.yml').read_text(encoding='utf-8')
         script = (ROOT / 'scripts/run_performance_checks.sh').read_text(encoding='utf-8')
         for required in ('workflow_dispatch:', 'contents: read', 'wrapper-validation@v6',
-                         'api-level: 35', 'run_performance_checks.sh', 'report_performance_results.py',
-                         'if: always()', 'benchmark/build/outputs/', 'retention-days: 30'):
+                         'run_performance_checks.sh assemble', 'report_performance_results.py',
+                         'if: always()', 'retention-days: 30', 'fail-fast: false',
+                         'needs: [quality-gate, profile]', 'performance_shards.py aggregate'):
             self.assertIn(required, data)
+        action = (ROOT / '.github/actions/performance-emulator/action.yml').read_text(encoding='utf-8')
+        attempt = (ROOT / 'scripts/run_performance_attempt.sh').read_text(encoding='utf-8')
+        self.assertEqual(2, action.count('api-level: 35'))
+        self.assertIn('steps.classify.outputs.retry', action)
+        self.assertIn('run_prebuilt_android_tests.sh benchmark benchmark-apks', attempt)
+        self.assertIn('run_performance_checks.sh macro', attempt)
+        self.assertIn('android.testInstrumentationRunnerArguments.class=$filter', attempt)
         self.assertLess(script.index(':app:generateReleaseBaselineProfile'),
                         script.index(':benchmark:connectedBenchmarkAndroidTest'))
         self.assertIn('suppressErrors=EMULATOR', script)

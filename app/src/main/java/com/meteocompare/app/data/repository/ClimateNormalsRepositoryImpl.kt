@@ -15,6 +15,7 @@ import com.meteocompare.app.data.remote.dto.ArchiveResponseDto
 import com.meteocompare.app.di.DefaultDispatcher
 import com.meteocompare.app.di.IoDispatcher
 import com.meteocompare.app.domain.model.City
+import com.meteocompare.app.domain.model.storageWrites
 import com.meteocompare.app.domain.model.DayNormals
 import com.meteocompare.app.domain.model.ForecastPhysicalLimits
 import com.meteocompare.app.domain.repository.ClimateNormalsRepository
@@ -91,6 +92,7 @@ class ClimateNormalsRepositoryImpl @Inject constructor(
 
     private suspend fun getNormalsForCityInternal(city: City): ApiResult<List<DayNormals>> =
         withContext(io) {
+            val storageTicket = storageWrites.ticket(city.id)
             // 1. Vérifie d'abord le cache ERA5 versionné. Les lignes des
             // versions précédentes utilisaient directement `city.id` et sont
             // volontairement exclues du calcul de fraîcheur : leur source
@@ -174,10 +176,12 @@ class ClimateNormalsRepositoryImpl @Inject constructor(
                     val now = clock.millis()
                     val entities = normals.map { it.toEntity(cacheId, now) }
                     if (!movingZone) runSuspendCatching {
-                        dao.replaceForCity(cacheId, entities)
-                        // Une fois la source ERA5 matérialisée, l'ancien cache sans
-                        // provenance n'a plus de rôle de fallback et peut être purgé.
-                        if (legacyCached.isNotEmpty()) dao.deleteForCity(city.id)
+                        storageWrites.persist(storageTicket) {
+                            dao.replaceForCity(cacheId, entities)
+                            // Une fois la source ERA5 matérialisée, l'ancien cache sans
+                            // provenance n'a plus de rôle de fallback et peut être purgé.
+                            if (legacyCached.isNotEmpty()) dao.deleteForCity(city.id)
+                        }
                     }.onFailure { error ->
                         // La donnée calculée reste affichable même si Room est
                         // momentanément indisponible ; la persistance sera

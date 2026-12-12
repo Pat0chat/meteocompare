@@ -151,7 +151,8 @@ sealed interface ForecastState {
         val windDirectionDeg: Int? = null,
         /** Consensus for the presentation hour; absent in legacy caches. */
         val currentDewPointC: Double? = null,
-        val exportSnapshot: HomeForecastExportSnapshot? = null
+        val exportSnapshot: HomeForecastExportSnapshot? = null,
+        val next24hSunshineUncertain: List<Boolean> = emptyList()
     ) : ForecastState
     data class Error(
         val message: String? = null,

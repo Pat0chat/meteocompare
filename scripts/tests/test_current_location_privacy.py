@@ -1,4 +1,5 @@
 """Static privacy regressions complement JVM/instrumented tests (no Android SDK required)."""
+import re
 import unittest
 from pathlib import Path
 from xml.etree import ElementTree
@@ -69,7 +70,15 @@ class CurrentLocationPrivacyContracts(unittest.TestCase):
         assert "CurrentLocationStore.isCurrentCity" in (JAVA / "data/repository/ForecastEvolutionRecorder.kt").read_text(encoding="utf-8")
         assert "filterNot { CurrentLocationStore.isCurrentCity(it.id) }" in (JAVA / "data/worker/BiasRefreshWorker.kt").read_text(encoding="utf-8")
         assert "if (!movingZone) runSuspendCatching" in (JAVA / "data/repository/ClimateNormalsRepositoryImpl.kt").read_text(encoding="utf-8")
-        assert "if (!currentZone) prefs.edit" in (JAVA / "data/repository/UvIndexRepositoryImpl.kt").read_text(encoding="utf-8")
+        uv = (JAVA / "data/repository/UvIndexRepositoryImpl.kt").read_text(encoding="utf-8")
+        # Cache failures are caught inside the non-mobile guard. Verify the
+        # write is nested within that guard, not an outdated single-line form.
+        guard = re.search(r"(?m)^( +)if \(!currentZone\) \{\n([\s\S]*?)^\1\}", uv)
+        self.assertIsNotNone(guard)
+        self.assertIn("storageWrites.persist(storageTicket)", guard.group(2))
+        self.assertIn("prefs.edit", guard.group(2))
+        self.assertEqual(uv.count("storageWrites.persist(storageTicket)"), 1)
+        self.assertEqual(uv.count("prefs.edit"), 1)
 
 
     def test_strings_localized_in_five_languages(self):

@@ -789,10 +789,6 @@
     <string name="historical_confidence_meta">Gözlenen G+1 performansı · %1$d aile</string>
     <string name="home_scenario_family_support">%1$d%% destek</string>
     <string name="metric_precip_probability_only">Yağış riski %1$d%%</string>
-    <plurals name="summary_dispersion_models">
-        <item quantity="one">%d model</item>
-        <item quantity="other">%d model</item>
-    </plurals>
 
     <string name="settings_forecast_engine_title">Tahmin motoru</string>
     <string name="settings_forecast_engine_desc">MeteoCompare\'nin model çıktılarını merkezi bir tahmine nasıl dönüştüreceğini seçin. Seçilen motor Ana ekranı, widget\'ları ve Şehir Ayrıntısı\'nı yönetir.</string>

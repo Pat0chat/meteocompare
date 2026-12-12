@@ -140,7 +140,7 @@ class CityDetailViewModel @Inject constructor(
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
 
-    private val _isOnline = MutableStateFlow(networkMonitor.isOnline())
+    private val _isOnline = MutableStateFlow(true) // Wait for the shared, stabilized connectivity observer.
     val isOnline: StateFlow<Boolean> = _isOnline.asStateFlow()
 
     private val _evolutionState = MutableStateFlow<ForecastEvolutionState>(ForecastEvolutionState.Idle)

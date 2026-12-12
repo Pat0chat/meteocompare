@@ -28,6 +28,9 @@ class ReleaseReadinessTests(unittest.TestCase):
 
     def test_release_workflow_compiles_android_instrumentation(self):
         workflow = (ROOT / '.github/workflows/release-fdroid.yml').read_text(encoding='utf-8')
+        self.assertIn('uses: ./.github/workflows/quality-checks.yml', workflow)
+        self.assertIn('force_full: true', workflow)
+        workflow += (ROOT / '.github/workflows/quality-checks.yml').read_text(encoding='utf-8')
         self.assertIn(':app:assembleDebugAndroidTest', workflow)
         self.assertIn(':app:testDebugUnitTest', workflow)
         self.assertIn(':app:testReleaseUnitTest', workflow)

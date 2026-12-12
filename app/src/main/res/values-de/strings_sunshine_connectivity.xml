@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sunshine_uncertain">Unsichere Sonnenscheindauer</string>
+    <string name="sunshine_cloud_contrast">Auch eine bedeckte Wolkendecke kann direkte Sonnenstrahlung durchlassen. Die Bewölkung gilt für den Beginn des Zeitabschnitts, die Sonnenscheindauer für die ganze Stunde. Dies sind getrennte Vorhersagen, keine Beobachtungen.</string>
+    <string name="sunshine_wide_dispersion">Die Modellfamilien erwarten sehr unterschiedliche Sonnenscheindauern. Der Median ist keine Gewissheit.</string>
+    <string name="error_connection_unreachable">Server nicht erreichbar</string>
+</resources>

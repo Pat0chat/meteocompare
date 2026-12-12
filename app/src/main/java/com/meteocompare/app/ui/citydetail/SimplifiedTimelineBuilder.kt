@@ -1,7 +1,8 @@
 package com.meteocompare.app.ui.citydetail
 
-import com.meteocompare.app.domain.usecase.estimatedHourlySunshineFromModels
-import com.meteocompare.app.domain.usecase.estimatedSunshineHours
+import com.meteocompare.app.domain.usecase.estimatedHourlySunshineDetailsFromModels
+import com.meteocompare.app.domain.usecase.SunshineEstimate
+import com.meteocompare.app.domain.usecase.estimatedSunshineDetails
 import com.meteocompare.app.domain.util.forecastSolarWindow
 import com.meteocompare.app.domain.util.nightAt
 import com.meteocompare.app.domain.util.dailyAtmosphericMetrics
@@ -207,7 +208,8 @@ internal data class SimplifiedTimelinePoint(
     val divergenceReasons: Set<DivergenceReason> = emptySet(),
     // Presentation-only diagnostics. Never inputs to the consensus/insight engine.
     val precipitationPeak: DailyPrecipitationPeak? = null,
-    val convectivePotential: DailyConvectivePotential? = null
+    val convectivePotential: DailyConvectivePotential? = null,
+    val sunshineEstimate: SunshineEstimate? = null
 ) {
     /** Dérivés de la source unique [divergenceReasons], donc jamais incohérents. */
     val isRainDivergent: Boolean
@@ -243,14 +245,16 @@ internal fun buildSimplifiedTimeline(
     engineContext: ForecastEngineContext = ForecastEngineContext.DEFAULT,
     hourlyHorizonHours: Int = DEFAULT_HOURLY_TIMELINE_HOURS,
     dailyHorizonDays: Int = DEFAULT_DAILY_TIMELINE_DAYS,
-    captureConditionVotes: Boolean = false
+    captureConditionVotes: Boolean = false,
+    includeSolarCloudContext: Boolean = false
 ): List<SimplifiedTimelinePoint> = when (mode) {
     DisplayMode.HOURLY -> buildHourlyTimeline(
         forecast = forecast,
         now = now,
         engineContext = engineContext,
         horizonHours = hourlyHorizonHours,
-        captureConditionVotes = captureConditionVotes
+        captureConditionVotes = captureConditionVotes,
+        includeSolarCloudContext = includeSolarCloudContext
     )
     DisplayMode.DAILY -> buildDailyTimeline(
         forecast = forecast,
@@ -266,7 +270,8 @@ private fun buildHourlyTimeline(
     now: Instant,
     engineContext: ForecastEngineContext,
     horizonHours: Int,
-    captureConditionVotes: Boolean
+    captureConditionVotes: Boolean,
+    includeSolarCloudContext: Boolean
 ): List<SimplifiedTimelinePoint> {
     val zone = resolveCityZone(forecast.city.timezone)
     val startHour = HourlySampling.anchor(forecast, now)
@@ -299,13 +304,13 @@ private fun buildHourlyTimeline(
             captureConditionVotes = captureConditionVotes
         ) ?: return@mapNotNull null
         val solarWindow = requireNotNull(solarWindows[timestamp.atZone(zone).toLocalDate()])
+        val sunshine = estimatedHourlySunshineDetailsFromModels(forecast, timestamp, solarWindow, point.cloudCoverPercent, includeCloudContext = includeSolarCloudContext)
         point.copy(
             conditionDiagnostic = point.conditionDiagnostic?.inZone(zone),
             isNight = nightAt(solarWindow, timestamp),
             solarSlotPhase = com.meteocompare.app.domain.util.solarSlotPhase(solarWindow, timestamp),
-            estimatedSunHours = estimatedHourlySunshineFromModels(
-                forecast, timestamp, solarWindow, point.cloudCoverPercent
-            )
+            estimatedSunHours = sunshine?.hours,
+            sunshineEstimate = sunshine
         )
     }
 }
@@ -387,8 +392,10 @@ private fun buildDailyTimeline(
             dayCondition != null || nightCondition != null ||
             dayDecision.status != ConditionStatus.UNAVAILABLE ||
             nightDecision.status != ConditionStatus.UNAVAILABLE) {
+            val sunshine = estimatedSunshineDetails(forecast, date)
             (base ?: SimplifiedTimelinePoint(date = date)).copy(
-                estimatedSunHours = estimatedSunshineHours(forecast, date),
+                estimatedSunHours = sunshine?.hours,
+                sunshineEstimate = sunshine,
                 condition = fullDayDecision.condition,
                 conditionDiagnostic = ForecastConditionResolver.withPeriodSky(fullDayDecision, dayDecision, nightDecision).copy(centralPrecipitationMm = base?.precipitationMm,
                     significantEpisodes = forecast.precipitationEpisodes(date, zone),

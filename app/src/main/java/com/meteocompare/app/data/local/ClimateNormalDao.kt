@@ -31,4 +31,6 @@ interface ClimateNormalDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(items: List<ClimateNormalEntity>)
+    @Query("SELECT DISTINCT cityId FROM climate_normals")
+    suspend fun storedCityIds(): List<String>
 }

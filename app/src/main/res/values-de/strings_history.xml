@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="history_title">Verlauf</string>
+    <string name="history_past">Vergangen</string>
+    <string name="history_reference">Historische Referenz</string>
+    <string name="history_provisional">Vorläufige Modellschätzung</string>
+    <string name="history_calibration">Kalibrierungsreferenz</string>
+    <string name="history_missing">Daten nicht verfügbar</string>
+    <string name="history_reference_explanation">Geschätzte Referenz, keine Stationsmessung. Vorläufige Schätzungen werden nicht zur Fehlerberechnung verwendet.</string>
+    <string name="history_load">Laden / aktualisieren</string>
+    <string name="history_verification">Vorhersageprüfung</string>
+    <string name="history_lead">T+%1$d</string>
+    <string name="history_tmax">Max. Temp.</string>
+    <string name="history_rain">Regen</string>
+    <string name="history_wind">Wind</string>
+    <string name="history_fixed_lead">Fehler = Vorhersage − Referenz. Fester Vorlauf von 24 Stunden je Tag (Previous Runs).</string>
+    <string name="history_no_pairs">Zu wenige Vorhersage-Referenz-Paare.</string>
+    <string name="history_fetch_archived">Archivierte Vorhersagen laden</string>
+    <string name="history_local_evolution">Lokal gespeicherter Verlauf</string>
+    <string name="history_no_snapshots">Keine frühere Momentaufnahme verfügbar.</string>
+    <string name="history_engine_snapshots">Historischer Vergleich der vier Engines</string>
+    <string name="history_no_engines">Keine gemeinsame Aufnahme aller vier Engines.</string>
+    <string name="history_statistics">Genauigkeitsstatistik</string>
+    <string name="history_days">%1$d T</string>
+    <string name="history_off">Aus</string>
+    <string name="history_bias">Bias</string>
+    <string name="history_stats_explanation">MAE: mittlerer absoluter Fehler (kleiner = näher). Bias: mittlerer vorzeichenbehafteter Fehler. Nur vergleichbare Tage zählen.</string>
+    <string name="history_today">Heute</string>
+    <string name="history_predicted">Prognose</string>
+    <string name="history_reference_short">Ref.</string>
+    <string name="history_fetch_window">Daten für %1$d Tage ergänzen</string>
+    <string name="history_tab_models">Modelle</string>
+    <string name="history_tab_evolution">Verlauf</string>
+    <string name="history_tab_statistics">Statistik</string>
+    <string name="history_lead_title">Vorhersagevorlauf</string>
+    <string name="history_mae">MAE</string>
+    <string name="history_coverage">%1$d / %2$d vergleichbare Tage</string>
+    <string name="history_under">Unterschätzt</string>
+    <string name="history_over">Überschätzt</string>
+    <string name="history_snapshot_count">%1$d lokale Momentaufnahmen</string>
+    <string name="history_gust_short">Böen</string>
+    <string name="history_model_summary_hint">Balken derselben Messgröße sind vergleichbar. Tippen Sie auf ein Modell, um Werte und Referenz zu sehen.</string>
+    <string name="history_stats_summary_hint">Unter jedem Fehler: vergleichbare Tage / Zeitraum. Tippen Sie auf ein Modell, um dessen Bias zu sehen.</string>
+    <string name="history_forecast">Prognose</string>
+    <string name="history_review_short">Bilanz</string>
+</resources>

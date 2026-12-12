@@ -16,6 +16,9 @@ import com.meteocompare.app.data.remote.MeteoCompareApi
 import com.meteocompare.app.data.remote.dto.VigilanceCacheRecord
 import com.meteocompare.app.di.IoDispatcher
 import com.meteocompare.app.domain.model.City
+import com.meteocompare.app.domain.model.storageWrites
+import com.meteocompare.app.data.storage.StorageRetention
+import com.meteocompare.app.data.storage.pruneCache
 import com.meteocompare.app.domain.model.VigilanceForecast
 import com.meteocompare.app.domain.repository.CityRepository
 import com.meteocompare.app.domain.repository.VigilanceRepository
@@ -32,10 +35,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 
-private val Context.vigilanceDataStore by preferencesDataStore(name = "vigilance_cache")
+internal val Context.vigilanceDataStore by preferencesDataStore(name = "vigilance_cache")
 
 @Singleton
 class VigilanceRepositoryImpl @Inject constructor(
@@ -73,6 +75,7 @@ class VigilanceRepositoryImpl @Inject constructor(
         includeCoast: Boolean,
         @Suppress("UNUSED_PARAMETER") forceRefresh: Boolean
     ): ApiResult<VigilanceForecast?> = withContext(ioDispatcher) {
+        val storageTicket = storageWrites.ticket(city.id)
         // Garde réseau absolu : aucune résolution de département et aucun appel au Worker
         // pour une ville non française. Les favoris legacy FR sont reconnus par City.
         if (!city.isFrenchLocation) return@withContext ApiResult.Success(null)
@@ -118,11 +121,15 @@ class VigilanceRepositoryImpl @Inject constructor(
                     // écriture locale défaillante ne doit pas masquer une réponse
                     // réseau valide. L'annulation structurée reste propagée.
                     runSuspendCatching {
-                        context.vigilanceDataStore.edit { prefs ->
-                            prefs[key] = json.encodeToString(
-                                VigilanceCacheRecord.serializer(),
-                                VigilanceCacheRecord(now.toEpochMilli(), response)
-                            )
+                        storageWrites.persist(storageTicket) {
+                            context.vigilanceDataStore.edit { prefs ->
+                                prefs[key] = json.encodeToString(
+                                    VigilanceCacheRecord.serializer(),
+                                    VigilanceCacheRecord(now.toEpochMilli(), response)
+                                )
+                                prefs.pruneCache("vigilance_", json, "fetchedAtEpochMs", clock.millis(), StorageRetention.VIGILANCE_DAYS,
+                                    StorageRetention.VIGILANCE_CACHE_COUNT, maintenance = false)
+                            }
                         }
                     }.onFailure { error ->
                         android.util.Log.w(
@@ -153,32 +160,18 @@ class VigilanceRepositoryImpl @Inject constructor(
         // favori FR dont le département n'est pas encore résolu, on conserve le
         // cache par prudence : on ne peut pas prouver qu'il appartient à un autre
         // département.
-        val remainingFavorites = cityRepository.observeFavorites().first()
-        if (isVigilanceDepartmentStillUsed(normalized, remainingFavorites)) {
-            return@withContext
-        }
-
-        // Une demande commencée avant la suppression ne doit pas réécrire
-        // le cache après notre purge. Les demandes postérieures restent
-        // possibles (autre écran), mais seront réévaluées normalement.
-        val safeToPurge = withTimeoutOrNull(30_000L) {
-            sharedRequests.awaitInFlight(listOf("$normalized|false", "$normalized|true"))
-            true
-        } ?: false
-        if (!safeToPurge) {
-            // Ne pas effacer puis laisser une requête lente recréer le cache.
-            // Un prochain nettoyage reprendra après le timeout réseau.
-            android.util.Log.w("MeteoCompare/Vigilance", "Cache purge deferred: request still in flight")
-            return@withContext
-        }
         try {
-            context.vigilanceDataStore.edit { prefs ->
-                prefs.remove(cacheKey(normalized, includeCoast = false))
-                prefs.remove(cacheKey(normalized, includeCoast = true))
+            storageWrites.exclusive {
+                val remainingFavorites = readStorageCities(context, json)
+                if (!isVigilanceDepartmentStillUsed(normalized, remainingFavorites)) {
+                    context.vigilanceDataStore.edit { prefs ->
+                        prefs.remove(cacheKey(normalized, includeCoast = false))
+                        prefs.remove(cacheKey(normalized, includeCoast = true))
+                    }
+                }
             }
         } catch (_: IOException) {
-            // Nettoyage best-effort : la suppression de la ville ne doit jamais échouer
-            // à cause d'une erreur ponctuelle d'écriture du cache Vigilance.
+            // Retry via offline maintenance; a failed roster read never deletes shared data.
         }
     }
 

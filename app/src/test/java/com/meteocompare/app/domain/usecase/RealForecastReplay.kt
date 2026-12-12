@@ -10,8 +10,8 @@ import org.junit.Assert.*
 
 /** Shared reader for frozen real exports. No reference is generated from the candidate engine. */
 internal object RealForecastReplay {
-    fun rows(fixture: String, file: String): List<Map<String, String>> {
-        val lines = checkNotNull(RealForecastReplay::class.java.getResourceAsStream("/weather_regression/real/$fixture/$file.tsv"))
+    fun rows(fixture: String, file: String, corpus: String = "real"): List<Map<String, String>> {
+        val lines = checkNotNull(RealForecastReplay::class.java.getResourceAsStream("/weather_regression/$corpus/$fixture/$file.tsv"))
             .bufferedReader(Charsets.UTF_8).use { it.readLines() }
         val header = lines.first().split('\t')
         return lines.drop(1).map { line ->
@@ -21,9 +21,9 @@ internal object RealForecastReplay {
         }
     }
 
-    fun forecast(fixture: String, city: City, fetchedAt: Instant, modelOrder: List<WeatherModel>? = null): CityForecast {
-        val hourly = rows(fixture, "hourly").groupBy { WeatherModel.valueOf(it.getValue("model")) }
-        val daily = rows(fixture, "daily").groupBy { WeatherModel.valueOf(it.getValue("model")) }
+    fun forecast(fixture: String, city: City, fetchedAt: Instant, modelOrder: List<WeatherModel>? = null, corpus: String = "real"): CityForecast {
+        val hourly = rows(fixture, "hourly", corpus).groupBy { WeatherModel.valueOf(it.getValue("model")) }
+        val daily = rows(fixture, "daily", corpus).groupBy { WeatherModel.valueOf(it.getValue("model")) }
         // Original Home source order; export rawModels is sorted for serialization.
         val order = modelOrder ?: hourly.keys.toList()
         check(order.size == hourly.size && order.toSet() == hourly.keys && hourly.keys == daily.keys) { "Inconsistent model inventory: $fixture" }

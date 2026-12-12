@@ -7,6 +7,7 @@ import com.meteocompare.app.data.remote.OpenMeteoApi
 import com.meteocompare.app.data.remote.dto.UvDailyDto
 import com.meteocompare.app.data.remote.dto.UvForecastDto
 import com.meteocompare.app.data.remote.dto.UvHourlyDto
+import com.meteocompare.app.data.storage.StorageRetention
 import com.meteocompare.app.domain.model.City
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -50,14 +51,27 @@ class UvIndexRepositoryTest {
         override fun instant(): Instant = Instant.ofEpochMilli(clockMs)
     }
     private val stored = mutableMapOf<String, String>()
-    private val editor = mockk<SharedPreferences.Editor>(relaxed = true) {
-        every { putString(any(), any()) } answers {
-            stored[firstArg()] = secondArg()
-            mockk(relaxed = true)
+    private val pending = mutableMapOf<String, String?>()
+    private val editor = mockk<SharedPreferences.Editor>().also { editor ->
+        every { editor.putString(any(), any()) } answers {
+            pending[firstArg()] = secondArg()
+            editor
+        }
+        every { editor.remove(any()) } answers {
+            pending[firstArg()] = null
+            editor
+        }
+        every { editor.apply() } answers {
+            pending.forEach { (key, value) ->
+                if (value == null) stored.remove(key) else stored[key] = value
+            }
+            pending.clear()
         }
     }
     private val prefs = mockk<SharedPreferences> {
         every { getString(any(), any()) } answers { stored[firstArg()] }
+        // Retention inspects a snapshot of all persisted records before writing.
+        every { all } answers { stored.toMap() }
         every { edit() } returns editor
     }
     private val context = mockk<Context> {
@@ -99,7 +113,7 @@ class UvIndexRepositoryTest {
         gate.complete(Unit)
         assertEquals(5.4, detail.await()?.hourly?.values?.first())
         assertEquals(6.7, home.await()?.dailyMaximum?.values?.first())
-        repository.get(city)
+        assertEquals(5.4, repository.get(city)?.hourly?.values?.first())
         coVerify(exactly = 1) { api.getUvForecast(any(), any(), any(), any(), any(), any()) }
     }
 
@@ -108,13 +122,43 @@ class UvIndexRepositoryTest {
         val repository = repository()
         assertEquals(5.4, repository.get(city)?.hourly?.values?.first())
         clockMs += UV_CACHE_TTL_MS - 1
-        repository.get(city)
+        assertEquals(5.4, repository.get(city)?.hourly?.values?.first())
         coVerify(exactly = 1) { api.getUvForecast(any(), any(), any(), any(), any(), any()) }
         clockMs += 2
-        repository.get(city)
+        assertEquals(5.4, repository.get(city)?.hourly?.values?.first())
         coVerify(exactly = 2) { api.getUvForecast(any(), any(), any(), any(), any(), any()) }
         isOnline = false
         clockMs += UV_CACHE_TTL_MS
+        assertEquals(5.4, this@UvIndexRepositoryTest.repository().get(city)?.hourly?.values?.first())
+        coVerify(exactly = 2) { api.getUvForecast(any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test fun retention_evicts_old_entries_without_discarding_the_fetched_uv() = runTest {
+        coEvery { api.getUvForecast(any(), any(), any(), any(), any(), any()) } returns response
+        val repository = repository()
+        assertEquals(5.4, repository.get(city)?.hourly?.values?.first())
+        val key = locationKey(city)
+        val oldRecord = stored.getValue(key)
+        stored.clear()
+        repeat(StorageRetention.LOCATION_CACHE_COUNT) { index ->
+            stored["old-$index"] = oldRecord
+        }
+        clockMs += (StorageRetention.UV_DAYS + 1) * StorageRetention.DAY_MS
+        assertEquals(5.4, repository.get(city)?.hourly?.values?.first())
+        assertEquals(setOf(key), stored.keys)
+        isOnline = false
+        assertEquals(5.4, this@UvIndexRepositoryTest.repository().get(city)?.hourly?.values?.first())
+        coVerify(exactly = 2) { api.getUvForecast(any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test fun local_cache_write_failure_keeps_valid_response_and_does_not_back_off_http() = runTest {
+        coEvery { api.getUvForecast(any(), any(), any(), any(), any(), any()) } returns response
+        every { prefs.all } throws IllegalStateException("cache unavailable")
+        val repository = repository()
+        assertEquals(5.4, repository.get(city)?.hourly?.values?.first())
+        assertTrue(stored.isEmpty())
+        every { prefs.all } answers { stored.toMap() }
+        assertEquals(5.4, repository.get(city)?.hourly?.values?.first())
         assertEquals(5.4, repository.get(city)?.hourly?.values?.first())
         coVerify(exactly = 2) { api.getUvForecast(any(), any(), any(), any(), any(), any()) }
     }

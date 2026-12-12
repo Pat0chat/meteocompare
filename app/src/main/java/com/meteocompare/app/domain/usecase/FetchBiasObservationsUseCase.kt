@@ -3,6 +3,11 @@ package com.meteocompare.app.domain.usecase
 import com.meteocompare.app.core.util.apiTimezoneOrAuto
 import com.meteocompare.app.core.util.localDateIn
 import com.meteocompare.app.data.remote.ClimateArchiveApi
+import com.meteocompare.app.data.repository.HistoricalWeatherRepository
+import com.meteocompare.app.domain.model.HistoricalRequestGate
+import com.meteocompare.app.domain.model.StorageWriteGate
+import com.meteocompare.app.domain.model.storageWrites
+import dagger.Lazy
 import com.meteocompare.app.di.IoDispatcher
 import com.meteocompare.app.domain.model.BiasVariable
 import com.meteocompare.app.domain.model.City
@@ -65,6 +70,7 @@ class FetchBiasObservationsUseCase @Inject constructor(
     private val archiveApi: ClimateArchiveApi,
     private val biasRepository: BiasSampleRepository,
     @param:IoDispatcher private val io: CoroutineDispatcher,
+    private val history: Lazy<HistoricalWeatherRepository>,
     private val clock: Clock = Clock.systemUTC()
 ) {
 
@@ -77,19 +83,34 @@ class FetchBiasObservationsUseCase @Inject constructor(
         city: City,
         today: LocalDate = clock.instant().localDateIn(city.timezone)
     ): Int = withContext(io) {
+        val storageTicket = storageWrites.ticket(city.id)
+        HistoricalRequestGate.archive(city.id) { fetchLocked(city, today, storageTicket) }
+    }
+
+    private suspend fun fetchLocked(city: City, today: LocalDate, storageTicket: StorageWriteGate.Ticket): Int {
         val end = today.minusDays(1)
-        val earliestMissing = biasRepository.earliestMissingReferenceDate(
+        var earliestMissing = biasRepository.earliestMissingReferenceDate(
             cityId = city.id,
             upToDate = end
-        ) ?: return@withContext 0
+        ) ?: return 0
 
+        // Reuse the full historical archive already downloaded by the popup. This
+        // is the calibration writer, not a browsing side effect. Do not copy rows
+        // that are already valid in Room or touch provisional model estimates.
+        val local = history.get().cachedCalibrationReferences(city,
+            maxOf(earliestMissing, end.minusDays((MAX_BOOTSTRAP_DAYS - 1).toLong())), end)
+        val covered = local.map { it.targetDate }.toMutableSet()
+        if (local.isNotEmpty()) {
+            if (!storageWrites.persist(storageTicket) { biasRepository.recordObservations(local) }) return 0
+            earliestMissing = biasRepository.earliestMissingReferenceDate(city.id, end) ?: return covered.size
+        }
         // Jamais plus de 30 jours en une passe, même après une longue absence.
         val cappedStart = maxOf(
             earliestMissing,
             end.minusDays((MAX_BOOTSTRAP_DAYS - 1).toLong())
         )
 
-        if (cappedStart > end) return@withContext 0
+        if (cappedStart > end) return covered.size
 
         val response = archiveApi.archive(
             latitude = city.latitude,
@@ -109,7 +130,6 @@ class FetchBiasObservationsUseCase @Inject constructor(
         // persistées en une transaction Room pour éviter 30 × 3 transactions.
         val fetchedAt = clock.instant()
         val records = ArrayList<ObservationBiasRecord>(timeStrs.size * 3)
-        var recordedDays = 0
         for (i in timeStrs.indices) {
             val date = runCatching { LocalDate.parse(timeStrs[i], ISO_DATE) }.getOrNull()
                 ?: continue
@@ -136,10 +156,10 @@ class FetchBiasObservationsUseCase @Inject constructor(
                 )
                 recordedForDate = true
             }
-            if (recordedForDate) recordedDays++
+            if (recordedForDate) covered.add(date)
         }
-        biasRepository.recordObservations(records)
-        recordedDays
+        if (!storageWrites.persist(storageTicket) { biasRepository.recordObservations(records) }) return 0
+        return covered.size
     }
 
     companion object {

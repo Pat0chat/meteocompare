@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sunshine_uncertain">Неопределённая продолжительность солнечного сияния</string>
+    <string name="sunshine_cloud_contrast">Даже сплошная облачность может пропускать прямое солнечное излучение. Облачность указана на начало интервала, а продолжительность сияния — за весь час. Это разные прогнозы, а не наблюдения.</string>
+    <string name="sunshine_wide_dispersion">Семейства моделей прогнозируют сильно различающуюся продолжительность сияния. Медиана не гарантирует точность.</string>
+    <string name="error_connection_unreachable">Не удалось связаться с сервером</string>
+</resources>

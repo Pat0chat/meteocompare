@@ -417,10 +417,6 @@ enum class WeatherModel(
     /** Toutes les clés reconnues pour relire une réponse/cache existant. */
     val compatibleApiKeys: Set<String> get() = apiKeyAliases + apiKey
 
-    /** Toutes les clés reconnues uniquement pour préserver un choix utilisateur. */
-    val compatiblePreferenceApiKeys: Set<String>
-        get() = compatibleApiKeys + preferenceApiKeyAliases
-
     companion object {
         /** Ancienne source IFS 0,25° conservée comme identité historique uniquement. */
         const val ECMWF_IFS025_API_KEY = "ecmwf_ifs025"

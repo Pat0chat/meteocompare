@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="history_title">Geçmiş</string>
+    <string name="history_past">Geçmiş gün</string>
+    <string name="history_reference">Tarihsel referans</string>
+    <string name="history_provisional">Geçici model tahmini</string>
+    <string name="history_calibration">Kalibrasyon referansı</string>
+    <string name="history_missing">Veri yok</string>
+    <string name="history_reference_explanation">Tahmini referans, istasyon ölçümü değil. Geçici tahminler hata hesabına katılmaz.</string>
+    <string name="history_load">Yükle / yenile</string>
+    <string name="history_verification">Tahmin doğrulaması</string>
+    <string name="history_lead">G+%1$d</string>
+    <string name="history_tmax">Maks. sıcaklık</string>
+    <string name="history_rain">Yağış</string>
+    <string name="history_wind">Rüzgâr</string>
+    <string name="history_fixed_lead">Hata = tahmin − referans. Her gün için sabit 24 saatlik vade (Previous Runs).</string>
+    <string name="history_no_pairs">Yeterli tahmin/referans çifti yok.</string>
+    <string name="history_fetch_archived">Arşiv tahminlerini yükle</string>
+    <string name="history_local_evolution">Kaydedilen yerel değişim</string>
+    <string name="history_no_snapshots">Önceki kayıt yok.</string>
+    <string name="history_engine_snapshots">Dört motorun geçmiş karşılaştırması</string>
+    <string name="history_no_engines">Dört motorun ortak kaydı yok.</string>
+    <string name="history_statistics">Doğruluk istatistikleri</string>
+    <string name="history_days">%1$d g</string>
+    <string name="history_off">Kapalı</string>
+    <string name="history_bias">Sapma</string>
+    <string name="history_stats_explanation">MAE: ortalama mutlak hata (küçük = daha yakın). Sapma: işaretli ortalama hata. Yalnızca karşılaştırılabilir günler sayılır.</string>
+    <string name="history_today">Bugün</string>
+    <string name="history_predicted">Tahmin</string>
+    <string name="history_reference_short">Ref.</string>
+    <string name="history_fetch_window">%1$d günlük verileri tamamla</string>
+    <string name="history_tab_models">Modeller</string>
+    <string name="history_tab_evolution">Değişim</string>
+    <string name="history_tab_statistics">İstatistikler</string>
+    <string name="history_lead_title">Tahmin vadesi</string>
+    <string name="history_mae">MAE</string>
+    <string name="history_coverage">%1$d / %2$d karşılaştırılabilir gün</string>
+    <string name="history_under">Düşük tahmin</string>
+    <string name="history_over">Yüksek tahmin</string>
+    <string name="history_snapshot_count">%1$d yerel anlık görüntü</string>
+    <string name="history_gust_short">Hamleler</string>
+    <string name="history_model_summary_hint">Aynı değişkene ait çubukları karşılaştırın. Değerleri ve referansı görmek için modele dokunun.</string>
+    <string name="history_stats_summary_hint">Her hatanın altında: karşılaştırılabilir günler / dönem. Sapmayı görmek için modele dokunun.</string>
+    <string name="history_forecast">Tahmin</string>
+    <string name="history_review_short">Özet</string>
+</resources>

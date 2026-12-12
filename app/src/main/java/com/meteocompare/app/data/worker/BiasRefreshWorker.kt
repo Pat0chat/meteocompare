@@ -37,8 +37,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  *      d'ouverture de l'application.
  *   2. **Références historiques** — l'archive Open-Meteo complète les jours
  *      vérifiables manquants pour les trois variables.
- *   3. **Housekeeping** — purge des samples au-delà de 35 jours et du cache
- *      forecast au-delà de 7 jours.
+ *   3. La maintenance locale indépendante est assurée par StorageMaintenanceWorker.
  *
  * Une fois par jour, avec réseau disponible et batterie non faible. Les
  * opérations sont idempotentes et bornées par des timeouts.
@@ -238,24 +237,6 @@ object BiasRefreshScheduler {
      * reprend le cycle avec backoff sans laisser un job monopoliser le process.
      */
     internal const val WORK_BUDGET_MS: Long = 8 * 60_000L
-
-    internal const val RETENTION_DAYS: Long = 35
-
-    /**
-     * Purge budget du cache forecast : 7 jours.
-     *
-     * Rationale du chiffre : au-delà de 7 jours d'absence d'ouverture d'app,
-     * l'utilisateur qui revient attend une prévision fraîche, pas la
-     * "dernière connue". Le cache ne sert plus qu'à masquer la latence du
-     * fetch en cours OU à couvrir un cas offline immédiat (~24h max en
-     * pratique). 7 jours est le plafond où l'utilité de garder chaque
-     * ligne devient franchement négative — plus longtemps ne rend PAS
-     * l'app plus utile, mais grossit la DB.
-     *
-     * Aligné sur la doc historique du DAO
-     * ([com.meteocompare.app.data.local.ForecastCacheDao.deleteOlderThan]).
-     */
-    internal const val FORECAST_CACHE_RETENTION_DAYS: Long = 7
 }
 
 /**
@@ -291,7 +272,7 @@ internal class BiasRefreshWorker(
 
         // Une action explicite de l'utilisateur ne doit jamais être bloquée par
         // le timestamp d'un cycle automatique : le cycle précédent a pu ne faire
-        // que du housekeeping, alors que le bouton doit initialiser l'historique
+        // terminer sans collecte, alors que le bouton doit initialiser l'historique
         // J+1…J+7 via Previous Runs. ExistingWorkPolicy.KEEP déduplique déjà les taps
         // tant que le travail manuel est en attente ou actif.
         if (!isManual) {
@@ -320,10 +301,8 @@ internal class BiasRefreshWorker(
         val entry = EntryPointAccessors.fromApplication(ctx, BiasRefreshEntryPoint::class.java)
 
         val cityRepo = entry.cityRepository()
-        val biasRepo = entry.biasSampleRepository()
         val fetchObs = entry.fetchBiasObservationsUseCase()
         val bootstrapHistory = entry.bootstrapBiasHistoryUseCase()
-        val clock = entry.clock()
 
         // Snapshot one-shot des favorites + modèles activés — pas besoin
         // d'écouter les Flow (le worker ne vit que le temps d'un cycle).
@@ -332,13 +311,12 @@ internal class BiasRefreshWorker(
             .getOrElse { return@withLock Result.retry() }
             .filterNot { CurrentLocationStore.isCurrentCity(it.id) }
 
-        // Un cycle vide peut tout de même exécuter le housekeeping, mais il ne
-        // sera pas marqué comme cycle de collecte réussi. Sinon un kickoff lancé
+        // Un cycle vide ne sera pas marqué comme cycle de collecte réussi. Sinon un kickoff lancé
         // avant l'ajout de la première ville bloquerait les prochains kickoffs
         // pendant 20 h alors qu'aucune donnée de biais n'a été collectée.
         if (favorites.isEmpty()) {
             if (BuildConfig.DEBUG) {
-                Log.d(LOG_TAG, "Bias refresh has no favorite city; housekeeping only")
+                Log.d(LOG_TAG, "Bias refresh has no favorite city")
             }
             if (isManual) return@withLock Result.failure()
         }
@@ -442,30 +420,6 @@ internal class BiasRefreshWorker(
         if (favorites.isNotEmpty() && citySuccesses == 0) {
             return@withLock Result.retry()
         }
-
-        // Housekeeping bias : purge les samples > RETENTION_DAYS.
-        runSuspendCatching {
-            biasRepo.purgeOlderThan(
-                clock.instant().atZone(java.time.ZoneOffset.UTC).toLocalDate()
-                    .minusDays(BiasRefreshScheduler.RETENTION_DAYS)
-            )
-        }.onFailure { Log.w(LOG_TAG, "Bias sample cleanup failed", it) }
-
-        // Housekeeping forecast cache : purge les entrées > FORECAST_CACHE_RETENTION_DAYS.
-        // Protégé séparément pour rester indépendant de la purge du biais :
-        // un échec de l'un ne doit pas empêcher l'autre. Le DAO utilise un
-        // cutoff en epoch millis alors que biasRepo utilise LocalDate, d'où
-        // la conversion inline (Instant.now().minus(N days).toEpochMilli()).
-        //
-        // Coût : une seule requête DELETE sur une table naturellement bornée
-        // à une ligne par couple (ville, modèle). Le volume reste faible ; un
-        // index supplémentaire ne justifierait pas une migration destructive.
-        runSuspendCatching {
-            val cutoffMs = clock.instant()
-                .minus(BiasRefreshScheduler.FORECAST_CACHE_RETENTION_DAYS, java.time.temporal.ChronoUnit.DAYS)
-                .toEpochMilli()
-            entry.forecastCacheDao().deleteOlderThan(cutoffMs)
-        }.onFailure { Log.w(LOG_TAG, "Forecast cache cleanup failed", it) }
 
         if (favorites.isNotEmpty()) {
             BiasRefreshRunGate.markSuccess(ctx)
