@@ -96,14 +96,24 @@ class UvIndexRepositoryImpl @Inject constructor(
                     val response = api.getUvForecast(city.latitude, city.longitude)
                     val parsed = response.toDomainOrNull()
                     if (parsed != null) {
-                        if (!currentZone) storageWrites.persist(storageTicket) {
-                            val encoded = json.encodeToString(UvCacheRecord.serializer(), UvCacheRecord(clock.millis(), response))
-                            val values = prefs.all.mapNotNull { (k, v) -> (v as? String)?.let { k to it } }.toMap() + (key to encoded)
-                            val evict = cacheEvictions(values, json, "fetchedAtMs", clock.millis(), StorageRetention.UV_DAYS,
-                                StorageRetention.LOCATION_CACHE_COUNT, maintenance = false)
-                            prefs.edit {
-                                if (key !in evict) putString(key, encoded)
-                                evict.forEach { remove(it) }
+                        if (!currentZone) {
+                            try {
+                                storageWrites.persist(storageTicket) {
+                                    val encoded = json.encodeToString(UvCacheRecord.serializer(), UvCacheRecord(clock.millis(), response))
+                                    val values = prefs.all.mapNotNull { (k, v) -> (v as? String)?.let { k to it } }.toMap() + (key to encoded)
+                                    val evict = cacheEvictions(values, json, "fetchedAtMs", clock.millis(), StorageRetention.UV_DAYS,
+                                        StorageRetention.LOCATION_CACHE_COUNT, maintenance = false)
+                                    prefs.edit {
+                                        if (key !in evict) putString(key, encoded)
+                                        evict.forEach { remove(it) }
+                                    }
+                                }
+                            } catch (cancel: CancellationException) {
+                                throw cancel
+                            } catch (error: Exception) {
+                                // A local cache failure must not discard a valid HTTP response
+                                // or trigger the endpoint's failure backoff.
+                                Log.w("MeteoCompare/UV", "UV cache write failed; using fetched data", error)
                             }
                         }
                         lastFailure.remove(key)

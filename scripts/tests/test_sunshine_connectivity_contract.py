@@ -43,6 +43,14 @@ class SunshineConnectivityContractTest(unittest.TestCase):
         self.assertIn('estimate.modelCloudContext', popup)
         self.assertNotIn('Repository', popup)
 
+    def test_widget_sunshine_uses_explicit_hourly_and_daily_thresholds(self):
+        builder = code('widget/WidgetData.kt').split('internal fun buildForecasts(', 1)[1]
+        hourly = builder.split('ForecastMode.HOURLY -> {', 1)[1].split('ForecastMode.DAILY -> {', 1)[0]
+        daily = builder.split('ForecastMode.DAILY -> {', 1)[1].split('ForecastMode.CONFIDENCE_ALL', 1)[0]
+        self.assertIn('isUncertain(\n                            hourly = true,', hourly)
+        self.assertIn('isUncertain(\n                            hourly = false,', daily)
+        self.assertNotIn('isUncertain(point.instant != null', hourly + daily)
+
     def test_new_strings_are_localized_in_all_seven_languages(self):
         expected = {'sunshine_uncertain', 'sunshine_cloud_contrast', 'sunshine_wide_dispersion', 'error_connection_unreachable'}
         files = sorted(RES.glob('values*/strings_sunshine_connectivity.xml'))

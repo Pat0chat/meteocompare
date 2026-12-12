@@ -393,6 +393,7 @@ Fait :
 - ✅ v1.25.0 — Couverture des modèles et vigilances clarifiées, anomalies thermiques locales, CAPE et pics horaires de précipitations (#60), scénarios Home détaillés (#67), traduction russe et tests renforcés.
 - ✅ v1.25.1 — Optimisation de la chronologie, des calculs d'ensoleillement et des historiques climatiques ERA5. Réduction des allocations temporaires et amélioration du rendu des cartes météo. Tests de non-régression renforcés sur les quatre moteurs de prévision. Écarts thermiques locaux min/max dans les deux chronologies journalières.
 - ✅ v1.26.0 — Prévisions et scénarios réconciliés, horizons effectifs, ensoleillement cohérent, popups pédagogiques, événements secondaires, export diagnostique v7, thème des widgets et 23 corpus réels.
+- ✅ v1.27.0 — Historique journalier des 3/5 derniers jours (#73), bilan de précision et évolution des prévisions, chronologie modernisée, incertitude solaire expliquée, connectivité stabilisée, réutilisation des données et maintenance locale du stockage. CI/CD optimisé et tests renforcés.
 
 ## Licence
 

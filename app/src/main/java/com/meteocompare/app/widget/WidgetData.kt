@@ -626,8 +626,11 @@ internal fun buildForecasts(
                         temp = point.temperatureC,
                         cloudCoverPct = point.cloudCoverPercent,
                         estimatedSunHours = point.estimatedSunHours,
-                        sunshineUncertain = point.sunshineEstimate?.isUncertain(point.instant != null,
-                            point.cloudCoverPercent, point.conditionDiagnostic?.skyCondition ?: point.condition) == true,
+                        sunshineUncertain = point.sunshineEstimate?.isUncertain(
+                            hourly = true,
+                            cloudPercent = point.cloudCoverPercent,
+                            sky = point.conditionDiagnostic?.skyCondition ?: point.condition
+                        ) == true,
                         precipProbabilityPct = point.precipitationPercent,
                         forecastConfidencePct = point.consensusPercent
                             ?: forecastConfidence.hourlyByTimestamp[ts],
@@ -652,8 +655,11 @@ internal fun buildForecasts(
                         temp = point.tempMaxC,
                         cloudCoverPct = point.cloudCoverPercent,
                         estimatedSunHours = point.estimatedSunHours,
-                        sunshineUncertain = point.sunshineEstimate?.isUncertain(point.instant != null,
-                            point.cloudCoverPercent, point.conditionDiagnostic?.skyCondition ?: point.condition) == true,
+                        sunshineUncertain = point.sunshineEstimate?.isUncertain(
+                            hourly = false,
+                            cloudPercent = point.cloudCoverPercent,
+                            sky = point.conditionDiagnostic?.skyCondition ?: point.condition
+                        ) == true,
                         precipProbabilityPct = point.precipitationPercent,
                         forecastConfidencePct = point.consensusPercent
                             ?: forecastConfidence.dailyByDate[date],
