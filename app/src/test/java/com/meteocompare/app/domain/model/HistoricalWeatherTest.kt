@@ -36,15 +36,54 @@ class HistoricalWeatherTest {
         assertNull(pair(1, 10.0, 12.0, source = HistoricalSource.RECENT_MODEL_ESTIMATE).error)
     }
 
-    @Test fun `cache uses bounded TTL and date window`() {
+    @Test fun `per day coverage survives expanding the window and midnight`() {
         val dates = historicalDates(today, 3)
-        val rows = dates.map { HistoricalDay(it.toString(), HistoricalSource.ARCHIVE_REFERENCE, tempMax = 10.0) }
-        val last = dates.last().toString()
-        assertTrue(historicalCacheFresh(last, 3, 0, 23 * 3600000L, dates, rows))
-        assertFalse(historicalCacheFresh(last, 3, 0, 24 * 3600000L, dates, rows))
-        assertFalse(historicalCacheFresh(last, 3, 0, 6 * 3600000L, dates, rows.dropLast(1)))
-        assertFalse(historicalCacheFresh(last, 3, 0, 1, historicalDates(today.plusDays(1), 3), rows))
-        assertFalse(historicalCacheFresh(last, 3, 100, 99, dates, rows))
-        assertFalse(historicalCacheFresh(last, 3, 0, 1, historicalDates(today, 5), rows))
+        val attempts = dates.associate { it.toString() to HistoricalAttempt(0, HISTORY_COMPLETE_TTL) }
+        assertEquals(historicalDates(today, 5).take(2), missingHistoryDates(historicalDates(today, 5), attempts, 1))
+        assertEquals(listOf(today), missingHistoryDates(historicalDates(today.plusDays(1), 3), attempts, 1))
+        assertTrue(missingHistoryDates(dates, attempts, 23 * 3600000L).isEmpty())
+        assertEquals(dates, missingHistoryDates(dates, attempts, 24 * 3600000L))
+        assertEquals(dates, missingHistoryDates(dates, attempts, -1))
+        assertFalse(HistoricalAttempt(0, HISTORY_PARTIAL_TTL).fresh(6 * 3600000L))
+        assertFalse(HistoricalAttempt(0, HISTORY_FAILURE_TTL).fresh(120000))
+    }
+
+    @Test fun `missing ranges never request already covered days`() {
+        val days = historicalDates(today, 5)
+        assertEquals(listOf(days.take(2), days.takeLast(1)), historyRanges(listOf(days[4], days[0], days[1], days[0])))
+    }
+
+    @Test fun `archive merge retains full fields and never mixes provisional values`() {
+        val date = today.minusDays(1).toString()
+        val full = HistoricalDay(date, HistoricalSource.ARCHIVE_REFERENCE, tempMax = 12.0, tempMin = 5.0,
+            precipitation = 0.0, wind = 15.0, gust = 30.0, sunshineSeconds = 1200.0, weatherCode = 3, fetchedAtEpochMs = 1)
+        val partial = HistoricalDay(date, HistoricalSource.ARCHIVE_REFERENCE, tempMax = 13.0, fetchedAtEpochMs = 2)
+        val provisional = HistoricalDay(date, HistoricalSource.RECENT_MODEL_ESTIMATE, tempMax = 42.0, fetchedAtEpochMs = 3)
+        val merged = mergeHistoricalDays(listOf(full, provisional), listOf(partial))
+        assertEquals(2, merged.size)
+        val archive = merged.first { it.source == HistoricalSource.ARCHIVE_REFERENCE }
+        assertTrue(archive.completeDaily())
+        assertEquals(13.0, archive.tempMax)
+        assertEquals(5.0, archive.tempMin)
+        assertEquals(0.0, archive.precipitation)
+        assertEquals(42.0, merged.first { it.source == HistoricalSource.RECENT_MODEL_ESTIMATE }.tempMax)
+    }
+
+    @Test fun `previous runs plan uses exact model date variable and lead coverage`() {
+        val dates = historicalDates(today, 3)
+        val model = WeatherModel.GFS
+        val complete = dates.flatMap { date -> (1..7).flatMap { lead -> BiasVariable.entries.map { variable -> HistoricalForecastCell(model, date, variable, lead) } } }.toSet()
+        assertTrue(missingPreviousRuns(listOf(model), dates, complete).isEmpty())
+        val missing = HistoricalForecastCell(model, dates[1], BiasVariable.PRECIPITATION, 3)
+        assertEquals(mapOf(model to listOf(dates[1]), WeatherModel.ECMWF to dates), missingPreviousRuns(listOf(model, WeatherModel.ECMWF), dates, complete - missing))
+    }
+
+    @Test fun `combined statistics match individual windows`() {
+        val rows = (1L..30L).map { pair(it, 12.0 + it % 4, 12.0) }
+        val (week, month) = historicalAccuracies(rows, today, 1)
+        assertEquals(historicalAccuracy(rows, today, 7, 1), week)
+        assertEquals(historicalAccuracy(rows, today, 30, 1), month)
+        assertEquals(7, week.single().count)
+        assertEquals(30, month.single().count)
     }
 }

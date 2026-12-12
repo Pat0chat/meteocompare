@@ -60,7 +60,8 @@ internal data class TimelineHistory(
     val count: Int,
     val onCount: (Int) -> Unit,
     val onVisible: () -> Unit,
-    val onDay: (LocalDate) -> Unit
+    val onDay: (LocalDate) -> Unit,
+    val onHidden: () -> Unit = {}
 )
 
 @Composable

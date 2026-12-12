@@ -10,6 +10,8 @@ import com.meteocompare.app.data.remote.dto.ArchiveResponseDto
 import com.meteocompare.app.di.IoDispatcher
 import com.meteocompare.app.domain.model.*
 import com.meteocompare.app.domain.usecase.BootstrapBiasHistoryUseCase
+import com.meteocompare.app.domain.repository.ObservationBiasRecord
+import java.time.Instant
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.security.MessageDigest
@@ -19,8 +21,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.ensureActive
+import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -28,7 +30,15 @@ import kotlinx.serialization.json.Json
 @Serializable
 private data class HistoricalCache(val through: String, val requestedDays: Int, val fetchedAt: Long, val days: List<HistoricalDay>, val schemaVersion: Int = 1)
 
-/** Explicit daily-history consumer only. No worker, GPS or operational forecast cache access. */
+@Serializable
+private data class HistoryStore(
+    val days: List<HistoricalDay> = emptyList(),
+    val archiveAttempts: Map<String, HistoricalAttempt> = emptyMap(),
+    val recentAttempts: Map<String, HistoricalAttempt> = emptyMap(),
+    val verificationAttempts: Map<String, HistoricalAttempt> = emptyMap()
+)
+
+/** Historical cache shared with calibration reference reads; never used by operational forecasts. */
 @Singleton
 class HistoricalWeatherRepository @Inject constructor(
     @param:ApplicationContext private val context: Context,
@@ -41,150 +51,252 @@ class HistoricalWeatherRepository @Inject constructor(
     private val json: Json,
     @param:IoDispatcher private val io: CoroutineDispatcher
 ) {
-    private val mutex = Mutex()
-    private val lastArchiveRequests = object : LinkedHashMap<String, Long>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Long>?) = size > 32
-    }
     private val directory get() = File(context.cacheDir, "weather-history-v1")
-    private fun file(city: City, verification: Boolean = false): AtomicFile {
+    private fun file(city: City, suffix: String = "-store"): AtomicFile {
         val key = "${city.id}|${city.latitude}|${city.longitude}|${city.timezone}"
-        return AtomicFile(File(directory, "${digest(city.id)}-${digest(key)}${if (verification) "-verification" else ""}.json"))
+        return AtomicFile(File(directory, "${digest(city.id)}-${digest(key)}$suffix.json"))
     }
     private fun today(city: City) = clock.instant().atZone(resolveZoneOrUtc(city.timezone)).toLocalDate()
-    private fun read(city: City, verification: Boolean = false): HistoricalCache? = runCatching { json.decodeFromString(HistoricalCache.serializer(), file(city, verification).readFully().decodeToString()) }.getOrNull()
-    private fun write(city: City, cache: HistoricalCache, verification: Boolean = false) {
+    private fun read(city: City): HistoryStore = synchronized(cacheLock) {
+        runCatching { json.decodeFromString(HistoryStore.serializer(), file(city).readFully().decodeToString()) }.getOrNull()
+            ?: run {
+                // Read old display and verification files once; remove them only after a successful new write.
+                val display = runCatching { json.decodeFromString(HistoricalCache.serializer(), file(city, "").readFully().decodeToString()) }.getOrNull()
+                val verification = runCatching { json.decodeFromString(HistoricalCache.serializer(), file(city, "-verification").readFully().decodeToString()) }.getOrNull()
+                val oldDays = mergeHistoricalDays(display?.days.orEmpty(), verification?.days.orEmpty())
+                HistoryStore(days = oldDays.filter { it.source != HistoricalSource.CALIBRATION_REFERENCE },
+                    archiveAttempts = oldDays.filter { it.source == HistoricalSource.ARCHIVE_REFERENCE && it.completeDaily() }
+                        .mapNotNull { day -> day.fetchedAtEpochMs?.let { day.date to HistoricalAttempt(it, HISTORY_COMPLETE_TTL) } }.toMap(),
+                    recentAttempts = oldDays.filter { it.source == HistoricalSource.RECENT_MODEL_ESTIMATE }
+                        .mapNotNull { day -> day.fetchedAtEpochMs?.let { day.date to HistoricalAttempt(it, HISTORY_PARTIAL_TTL) } }.toMap())
+            }
+    }
+    private fun write(city: City, store: HistoryStore) = synchronized(cacheLock) {
         directory.mkdirs()
-        val target = file(city, verification)
+        val first = today(city).minusDays(30).toString()
+        val end = today(city).toString()
+        fun within(date: String) = date >= first && date < end
+        val archiveDates = store.days.filter { it.source == HistoricalSource.ARCHIVE_REFERENCE }.map { it.date }.toSet()
+        val bounded = store.copy(days = store.days.filter { within(it.date) &&
+            (it.source != HistoricalSource.RECENT_MODEL_ESTIMATE || it.date !in archiveDates) },
+            archiveAttempts = store.archiveAttempts.filterKeys(::within),
+            recentAttempts = store.recentAttempts.filterKeys(::within),
+            verificationAttempts = store.verificationAttempts.filterKeys(::within))
+        val target = file(city)
         val stream = target.startWrite()
         try {
-            stream.write(json.encodeToString(HistoricalCache.serializer(), cache).encodeToByteArray())
+            stream.write(json.encodeToString(HistoryStore.serializer(), bounded).encodeToByteArray())
             target.finishWrite(stream)
         } catch (error: Exception) {
             target.failWrite(stream)
             throw error
         }
-        // Bound disposable cache without keeping a trajectory for current location.
+        file(city, "").delete()
+        file(city, "-verification").delete()
         directory.listFiles()?.filter { it.extension == "json" }?.sortedByDescending { it.lastModified() }
-            ?.drop(64)?.forEach { it.delete() }
+            ?.drop(64)?.forEach { AtomicFile(it).delete() }
+    }
+
+    private fun calibrationDays(rows: List<com.meteocompare.app.data.local.ObservationSampleEntity>): List<HistoricalDay> =
+        rows.groupBy { LocalDate.ofEpochDay(it.targetDateEpochDay).toString() }.mapNotNull { (date, values) ->
+            val byVariable = values.associate { it.variable to it.value }
+            HistoricalDay(date, HistoricalSource.CALIBRATION_REFERENCE,
+                tempMax = ForecastPhysicalLimits.temperature(byVariable["TEMPERATURE"]),
+                precipitation = ForecastPhysicalLimits.precipitation(byVariable["PRECIPITATION"]),
+                wind = ForecastPhysicalLimits.wind(byVariable["WIND_SPEED"])).takeIf { it.hasData }
+        }
+
+    private fun displayDays(store: HistoryStore, dates: List<LocalDate>, calibration: List<HistoricalDay>): List<HistoricalDay> {
+        val cached = store.days.groupBy { it.date }
+        val refs = calibration.associateBy { it.date }
+        return dates.mapNotNull { date ->
+            val key = date.toString()
+            val rows = cached[key].orEmpty()
+            rows.firstOrNull { it.source == HistoricalSource.ARCHIVE_REFERENCE && it.completeDaily() }
+                ?: rows.firstOrNull { it.source == HistoricalSource.ARCHIVE_REFERENCE && it.hasData }
+                ?: rows.firstOrNull { it.source == HistoricalSource.RECENT_MODEL_ESTIMATE && it.hasData }
+                ?: refs[key]
+        }
+    }
+
+    // Called by the calibration worker while it owns the same archive gate.
+    // Browsing never writes to the calibration tables; only the existing worker does.
+    internal suspend fun cachedCalibrationReferences(city: City, start: LocalDate, end: LocalDate): List<ObservationBiasRecord> = withContext(io) {
+        if (historyLocationExcluded(city.id) || !directory.isDirectory) return@withContext emptyList()
+        val archived = read(city).days.filter { it.source == HistoricalSource.ARCHIVE_REFERENCE && it.date >= start.toString() && it.date <= end.toString() }
+        if (archived.isEmpty()) return@withContext emptyList()
+        val stored = biasDao.historyReferences(city.id, start.toEpochDay(), end.toEpochDay())
+            .filter { validateHistoryValue(it.variable, it.value) != null }.map { it.targetDateEpochDay to it.variable }.toSet()
+        archived.flatMap { day ->
+            val date = LocalDate.parse(day.date)
+            val fetchedAt = day.fetchedAtEpochMs?.let(Instant::ofEpochMilli) ?: return@flatMap emptyList()
+            BiasVariable.entries.mapNotNull { variable ->
+                val value = validateHistoryValue(variable.name, day.reference(variable.name))
+                if (value == null || (date.toEpochDay() to variable.name) in stored) null
+                else ObservationBiasRecord(city.id, variable, date, value, fetchedAt)
+            }
+        }
+    }
+
+    private suspend fun displayWithCalibration(city: City, store: HistoryStore, dates: List<LocalDate>): List<HistoricalDay> {
+        val display = displayDays(store, dates, emptyList())
+        val present = display.map { it.date }.toSet()
+        val missing = dates.filter { it.toString() !in present }
+        if (missing.isEmpty()) return display
+        val refs = calibrationDays(biasDao.historyReferences(city.id, missing.first().toEpochDay(), missing.last().toEpochDay()))
+        return displayDays(store, dates, refs)
     }
 
     suspend fun days(city: City, count: Int, allowNetwork: Boolean): List<HistoricalDay> = withContext(io) {
         if (historyLocationExcluded(city.id)) return@withContext emptyList()
-        mutex.withLock {
-            val dates = historicalDates(today(city), count)
-            if (dates.isEmpty()) return@withLock emptyList()
-            val cached = read(city)
-            val local = cached?.days.orEmpty().filter { it.date in dates.map(LocalDate::toString) }
-            val byDate = local.associateBy { it.date }.toMutableMap()
-            val references = biasDao.historyReferences(city.id, dates.first().toEpochDay(), dates.last().toEpochDay())
-            references.groupBy { LocalDate.ofEpochDay(it.targetDateEpochDay).toString() }.forEach { (date, rows) ->
-                val values = rows.associate { it.variable to it.value }
-                if (byDate[date]?.source != HistoricalSource.ARCHIVE_REFERENCE) {
-                    val ref = HistoricalDay(date, HistoricalSource.CALIBRATION_REFERENCE,
-                        tempMax = ForecastPhysicalLimits.temperature(values["TEMPERATURE"]),
-                        precipitation = ForecastPhysicalLimits.precipitation(values["PRECIPITATION"]),
-                        wind = ForecastPhysicalLimits.wind(values["WIND_SPEED"]))
-                    if (byDate[date]?.hasData != true && ref.hasData) byDate[date] = ref
-                }
-            }
-            val now = clock.millis()
-            val fresh = cached != null && historicalCacheFresh(cached.through, cached.requestedDays, cached.fetchedAt, now, dates, local)
-            if (!allowNetwork || fresh || !networkMonitor.isOnline()) return@withLock byDate.values.sortedBy { it.date }
+        val dates = historicalDates(today(city), count)
+        if (dates.isEmpty()) return@withContext emptyList()
+        // Offline/manual reads never wait behind another screen's network transaction.
+        if (!allowNetwork || !networkMonitor.isOnline()) return@withContext displayWithCalibration(city, read(city), dates)
+        HistoricalRequestGate.archive(city.id) {
+            var store = read(city)
+            if (!networkMonitor.isOnline()) return@archive displayWithCalibration(city, store, dates)
             val zone = resolveZoneOrUtc(city.timezone).id
-            val start = dates.first().toString(); val end = dates.last().toString()
-            val archive = safeRequest { api.archive(city.latitude, city.longitude, start, end,
-                ClimateArchiveApi.HISTORY_DAILY_VARS, timezone = zone) }?.takeIf { validResponseZone(city, it) }
-            val archived = archive?.let { parseHistory(it, dates, HistoricalSource.ARCHIVE_REFERENCE).map { day -> day.copy(fetchedAtEpochMs = now) } }.orEmpty()
-            archived.forEach { byDate[it.date] = it }
-            // Keep the new reference cache independent of the calibration writer.
-            // Browsing history must not change the calibration of future forecasts.
-            if (dates.any { byDate[it.toString()]?.source != HistoricalSource.ARCHIVE_REFERENCE }) {
-                val recent = safeRequest { api.recentHistory(city.latitude, city.longitude, start, end, timezone = zone) }?.takeIf { validResponseZone(city, it) }
-                recent?.let { parseHistory(it, dates, HistoricalSource.RECENT_MODEL_ESTIMATE) }?.forEach { day ->
-                    if (byDate[day.date]?.source != HistoricalSource.ARCHIVE_REFERENCE) byDate[day.date] = day.copy(fetchedAtEpochMs = now)
-                }
+            // Cache positive and negative coverage per civil day, not per requested window.
+            // Save each completed range before the next request, so cancellation does not discard it.
+            for (range in historyRanges(missingHistoryDates(dates, store.archiveAttempts, clock.millis()))) {
+                val now = clock.millis()
+                val response = safeRequest { api.archive(city.latitude, city.longitude, range.first().toString(), range.last().toString(),
+                    ClimateArchiveApi.HISTORY_DAILY_VARS, timezone = zone) }?.takeIf { validResponseZone(city, it) }
+                val rows = response?.let { parseHistory(it, range, HistoricalSource.ARCHIVE_REFERENCE) }.orEmpty().map { it.copy(fetchedAtEpochMs = now) }
+                val byDate = rows.associateBy { it.date }
+                store = store.copy(days = mergeHistoricalDays(store.days, rows), archiveAttempts = store.archiveAttempts + range.associate { date ->
+                    val key = date.toString()
+                    key to HistoricalAttempt(now, when {
+                        response == null -> HISTORY_FAILURE_TTL
+                        byDate[key]?.completeDaily() == true -> HISTORY_COMPLETE_TTL
+                        else -> HISTORY_PARTIAL_TTL
+                    })
+                })
+                coroutineContext.ensureActive()
+                safeRequest { write(city, store) }
             }
-            val result = byDate.values.sortedBy { it.date }
-            safeRequest { write(city, HistoricalCache(end, count, now, result)) }
-            result
+            val archived = store.days.filter { it.source == HistoricalSource.ARCHIVE_REFERENCE }.map { it.date }.toSet()
+            val missing = missingHistoryDates(dates.filter { it.toString() !in archived }, store.recentAttempts, clock.millis())
+            for (range in historyRanges(missing)) {
+                val now = clock.millis()
+                val response = safeRequest { api.recentHistory(city.latitude, city.longitude, range.first().toString(), range.last().toString(), timezone = zone) }
+                    ?.takeIf { validResponseZone(city, it) }
+                val rows = response?.let { parseHistory(it, range, HistoricalSource.RECENT_MODEL_ESTIMATE) }.orEmpty().map { it.copy(fetchedAtEpochMs = now) }
+                store = store.copy(days = mergeHistoricalDays(store.days, rows), recentAttempts = store.recentAttempts + range.associate {
+                    it.toString() to HistoricalAttempt(now, if (response == null) HISTORY_FAILURE_TTL else HISTORY_PARTIAL_TTL)
+                })
+                coroutineContext.ensureActive()
+                safeRequest { write(city, store) }
+            }
+            displayWithCalibration(city, store, dates)
         }
     }
 
-    /** Explicit action only. Reuses the existing fixed-lead ingestion and its DST/coverage guards. */
+    /** Explicit action only. Check durable Previous Runs coverage under the worker's gate. */
     suspend fun fetchArchived(city: City, models: List<WeatherModel>, days: Int) = withContext(io) {
-        if (!historyLocationExcluded(city.id) && models.isNotEmpty() && networkMonitor.isOnline()) mutex.withLock {
-            val count = days.coerceIn(1, 30)
-            val key = "${city.id}|${city.latitude}|${city.longitude}|${today(city)}|$count|${models.map { it.apiKey }.sorted()}"
-            val now = clock.millis()
-            if (lastArchiveRequests[key]?.let { now - it in 0 until 6 * 3_600_000L } != true) {
-                val result = bootstrap(city, models, today(city), count)
-                if (result.forecastRecords > 0) lastArchiveRequests[key] = now
-            }
-            // Explicit wider verification window. Reuse local calibration references;
-            // request one archive range only if some reference days are missing.
-            val end = today(city).minusDays(1)
-            val dates = (count - 1 downTo 0).map { end.minusDays(it.toLong()) }
-            val saved = read(city, verification = true)
-            val local = (saved?.days.orEmpty() + read(city)?.days.orEmpty())
-                .filter { it.source == HistoricalSource.ARCHIVE_REFERENCE }.associateBy { it.date }.toMutableMap()
-            val calibration = biasDao.historyReferences(city.id, dates.first().toEpochDay(), end.toEpochDay())
-                .groupBy { LocalDate.ofEpochDay(it.targetDateEpochDay).toString() }
+        if (historyLocationExcluded(city.id) || models.isEmpty() || !networkMonitor.isOnline()) return@withContext
+        val current = today(city)
+        val count = days.coerceIn(1, 30)
+        val dates = (count downTo 1).map { current.minusDays(it.toLong()) }
+        val forecastCells = bootstrap.fillMissing(city, models, current, dates) {
+            val zone = resolveZoneOrUtc(city.timezone)
+            biasDao.historyForecastsAllLeads(city.id, dates.first().toEpochDay(), dates.last().toEpochDay())
+                .mapNotNull { row ->
+                    val model = WeatherModel.entries.firstOrNull { it.name == row.modelKey } ?: return@mapNotNull null
+                    val variable = BiasVariable.entries.firstOrNull { it.name == row.variable } ?: return@mapNotNull null
+                    val date = LocalDate.ofEpochDay(row.targetDateEpochDay)
+                    val issued = java.time.Instant.ofEpochMilli(row.issuedAtEpochMs).atZone(zone).toLocalDate()
+                    if (row.leadDay !in 1..7 || issued != date.minusDays(row.leadDay.toLong()) || (row.sourceApiKey != null && !model.matchesApiKey(row.sourceApiKey)) ||
+                        validateHistoryValue(row.variable, row.value) == null) return@mapNotNull null
+                    HistoricalForecastCell(model, date, variable, row.leadDay)
+                }.toSet()
+        }
+        if (forecastCells.isEmpty()) return@withContext
+        val variablesByDate = forecastCells.groupBy { it.date }.mapValues { (_, rows) -> rows.map { it.variable }.toSet() }
+        HistoricalRequestGate.archive(city.id) {
+            if (!networkMonitor.isOnline()) return@archive
+            var store = read(city)
+            val references = calibrationDays(biasDao.historyReferences(city.id, dates.first().toEpochDay(), dates.last().toEpochDay())).associateBy { it.date }
+            val archive = store.days.filter { it.source == HistoricalSource.ARCHIVE_REFERENCE }.associateBy { it.date }
             val missing = dates.filter { date ->
-                val day = local[date.toString()]
-                val vars = calibration[date.toString()].orEmpty().associate { it.variable to it.value }
-                listOf("TEMPERATURE", "PRECIPITATION", "WIND_SPEED").any { day?.reference(it) == null && vars[it] == null }
+                val key = date.toString()
+                val row = archive[key]
+                val ref = references[key]
+                variablesByDate[date].orEmpty().any { row?.reference(it.name) == null && ref?.reference(it.name) == null } &&
+                    store.archiveAttempts[key]?.fresh(clock.millis()) != true && store.verificationAttempts[key]?.fresh(clock.millis()) != true
             }
-            val fresh = saved != null && saved.through == end.toString() && saved.requestedDays >= count &&
-                now - saved.fetchedAt in 0 until 6 * 3_600_000L
-            if (missing.isNotEmpty() && !fresh) {
-                val response = safeRequest { api.archive(city.latitude, city.longitude, missing.first().toString(),
-                    missing.last().toString(), ClimateArchiveApi.BIAS_DAILY_VARS,
-                    timezone = resolveZoneOrUtc(city.timezone).id) }?.takeIf { validResponseZone(city, it) }
-                response?.let { parseHistory(it, dates, HistoricalSource.ARCHIVE_REFERENCE).map { day -> day.copy(fetchedAtEpochMs = now) } }?.forEach { day ->
-                    val previous = local[day.date]
-                    local[day.date] = previous?.copy(tempMax = day.tempMax ?: previous.tempMax,
-                        precipitation = day.precipitation ?: previous.precipitation,
-                        wind = day.wind ?: previous.wind, fetchedAtEpochMs = now) ?: day
-                }
-                safeRequest { write(city, HistoricalCache(end.toString(), count, now,
-                    local.values.filter { it.date >= end.minusDays(29).toString() && it.date <= end.toString() }), verification = true) }
+            for (range in historyRanges(missing)) {
+                val now = clock.millis()
+                val response = safeRequest { api.archive(city.latitude, city.longitude, range.first().toString(), range.last().toString(),
+                    ClimateArchiveApi.BIAS_DAILY_VARS, timezone = resolveZoneOrUtc(city.timezone).id) }?.takeIf { validResponseZone(city, it) }
+                val rows = response?.let { parseHistory(it, range, HistoricalSource.ARCHIVE_REFERENCE) }.orEmpty().map { it.copy(fetchedAtEpochMs = now) }
+                store = store.copy(days = mergeHistoricalDays(store.days, rows), verificationAttempts = store.verificationAttempts + range.associate {
+                    it.toString() to HistoricalAttempt(now, if (response == null) HISTORY_FAILURE_TTL else HISTORY_PARTIAL_TTL)
+                })
+                coroutineContext.ensureActive()
+                safeRequest { write(city, store) }
             }
         }
-        Unit
     }
 
-    suspend fun report(city: City, date: LocalDate, lead: Int, reference: HistoricalDay?): HistoricalDayReport = withContext(io) {
+    private fun validateHistoryValue(variable: String, value: Double?): Double? = when (variable) {
+        "TEMPERATURE" -> ForecastPhysicalLimits.temperature(value)
+        "PRECIPITATION" -> ForecastPhysicalLimits.precipitation(value)
+        "WIND_SPEED" -> ForecastPhysicalLimits.wind(value)
+        else -> null
+    }
+
+    internal data class ReferenceValue(val value: Double, val source: HistoricalSource, val fetchedAt: Long?)
+    internal data class ReportContext(val city: City, val date: LocalDate, val current: LocalDate,
+        val reference: HistoricalDay?, val references: Map<Pair<Long, String>, ReferenceValue>,
+        val snapshots: List<HistoricalSnapshot>, val zone: java.time.ZoneId)
+
+    /** Local common input for the lifetime of a popup; lead changes do not reload snapshots or references. */
+    internal suspend fun prepareReport(city: City, date: LocalDate, reference: HistoricalDay?): ReportContext = withContext(io) {
         val current = today(city)
-        if (historyLocationExcluded(city.id) || date >= current) return@withContext HistoricalDayReport(date.toString(), null, emptyList(), emptyList(), emptyList(), emptyList(), lead)
-        val first = current.minusDays(30).toEpochDay(); val last = current.minusDays(1).toEpochDay()
-        val refs = biasDao.historyReferences(city.id, first, last).associateBy { it.targetDateEpochDay to it.variable }
         val zone = resolveZoneOrUtc(city.timezone)
-        val archiveDays = (read(city, verification = true)?.days.orEmpty() + read(city)?.days.orEmpty() + listOfNotNull(reference))
-            .filter { it.source == HistoricalSource.ARCHIVE_REFERENCE }.groupBy { it.date }
-        val pairs = biasDao.historyForecasts(city.id, first, last, lead.coerceIn(1, 7)).mapNotNull { row ->
-            val target = LocalDate.ofEpochDay(row.targetDateEpochDay)
-            val issued = java.time.Instant.ofEpochMilli(row.issuedAtEpochMs).atZone(zone).toLocalDate()
-            val model = WeatherModel.entries.firstOrNull { it.name == row.modelKey } ?: return@mapNotNull null
-            if (issued != target.minusDays(row.leadDay.toLong()) || (row.sourceApiKey != null && row.sourceApiKey != model.apiKey)) return@mapNotNull null
-            val validate: (Double?) -> Double? = when (row.variable) {
-                "TEMPERATURE" -> ForecastPhysicalLimits::temperature
-                "PRECIPITATION" -> ForecastPhysicalLimits::precipitation
-                "WIND_SPEED" -> ForecastPhysicalLimits::wind
-                else -> return@mapNotNull null
+        if (historyLocationExcluded(city.id) || date >= current) return@withContext ReportContext(city, date, current, null, emptyMap(), emptyList(), zone)
+        val first = current.minusDays(30).toEpochDay(); val last = current.minusDays(1).toEpochDay()
+        val refs = mutableMapOf<Pair<Long, String>, ReferenceValue>()
+        for (row in biasDao.historyReferences(city.id, first, last)) {
+            validateHistoryValue(row.variable, row.value)?.let { refs[row.targetDateEpochDay to row.variable] = ReferenceValue(it, HistoricalSource.CALIBRATION_REFERENCE, row.fetchedAtEpochMs) }
+        }
+        // Match the existing precedence: historical archive over calibration, never a provisional estimate.
+        for (day in mergeHistoricalDays(read(city).days, listOfNotNull(reference)).filter { it.source == HistoricalSource.ARCHIVE_REFERENCE }) {
+            val target = LocalDate.parse(day.date).toEpochDay()
+            if (target !in first..last) continue
+            for (variable in BiasVariable.entries) {
+                val value = validateHistoryValue(variable.name, day.reference(variable.name)) ?: continue
+                refs[target to variable.name] = ReferenceValue(value, day.source, day.fetchedAtEpochMs)
             }
-            val predicted = validate(row.value) ?: return@mapNotNull null
-            val archiveDay = archiveDays[target.toString()].orEmpty().filter { it.reference(row.variable) != null }.maxByOrNull { it.fetchedAtEpochMs ?: 0L }
-            val archiveValue = archiveDay?.reference(row.variable)
-            val stored = refs[row.targetDateEpochDay to row.variable]
-            val ref = validate(archiveValue ?: stored?.value)
-            val source = if (ref == null) null else if (archiveValue != null) HistoricalSource.ARCHIVE_REFERENCE else HistoricalSource.CALIBRATION_REFERENCE
-            HistoricalPair(model.name, row.variable, target.toString(), row.leadDay, predicted, ref,
-                row.issuedAtEpochMs, row.sourceApiKey, source, if (source == HistoricalSource.ARCHIVE_REFERENCE) archiveDay?.fetchedAtEpochMs else stored?.fetchedAtEpochMs?.takeIf { source == HistoricalSource.CALIBRATION_REFERENCE })
-        }.groupBy { Triple(it.model, it.variable, it.date) }.values.map { rows -> rows.maxBy { it.issuedAtEpochMs } }
+        }
         val snapshots = evolutionDao.verificationSnapshots(city.id, date.toEpochDay(), date.atStartOfDay(zone).toInstant().toEpochMilli())
             .filter { it.value.isFinite() }.map { HistoricalSnapshot(it.modelKey, it.variable, date.toString(), it.snapshotAtEpochMs, it.value, it.sourceApiKey) }
-        HistoricalDayReport(date.toString(), reference, pairs.filter { it.date == date.toString() }, snapshots,
-            historicalAccuracy(pairs, current, 7, lead), historicalAccuracy(pairs, current, 30, lead), lead, timezone = zone.id, locality = city.name)
+        ReportContext(city, date, current, reference, refs, snapshots, zone)
+    }
+
+    internal suspend fun report(context: ReportContext, lead: Int): HistoricalDayReport = withContext(io) {
+        val (city, date, current, reference, refs, snapshots, zone) = context
+        if (historyLocationExcluded(city.id) || date >= current) return@withContext HistoricalDayReport(date.toString(), null, emptyList(), emptyList(), emptyList(), emptyList(), lead)
+        val first = current.minusDays(30).toEpochDay(); val last = current.minusDays(1).toEpochDay()
+        val pairs = linkedMapOf<Triple<String, String, String>, HistoricalPair>()
+        for (row in biasDao.historyForecasts(city.id, first, last, lead.coerceIn(1, 7))) {
+            val target = LocalDate.ofEpochDay(row.targetDateEpochDay)
+            val issued = Instant.ofEpochMilli(row.issuedAtEpochMs).atZone(zone).toLocalDate()
+            val model = WeatherModel.entries.firstOrNull { it.name == row.modelKey } ?: continue
+            if (issued != target.minusDays(row.leadDay.toLong()) || (row.sourceApiKey != null && !model.matchesApiKey(row.sourceApiKey))) continue
+            val predicted = validateHistoryValue(row.variable, row.value) ?: continue
+            val key = Triple(model.name, row.variable, target.toString())
+            if (pairs[key]?.let { it.issuedAtEpochMs >= row.issuedAtEpochMs } == true) continue
+            val ref = refs[row.targetDateEpochDay to row.variable]
+            pairs[key] = HistoricalPair(model.name, row.variable, target.toString(), row.leadDay, predicted, ref?.value,
+                row.issuedAtEpochMs, row.sourceApiKey, ref?.source, ref?.fetchedAt)
+        }
+        val rows = pairs.values.toList()
+        val (week, month) = historicalAccuracies(rows, current, lead, unique = true)
+        HistoricalDayReport(date.toString(), reference, rows.filter { it.date == date.toString() }, snapshots,
+            week, month, lead, timezone = zone.id, locality = city.name)
     }
 
     private fun validResponseZone(city: City, response: ArchiveResponseDto): Boolean {
@@ -196,11 +308,12 @@ class HistoricalWeatherRepository @Inject constructor(
     /** Local export only, no read-through network and no current-location storage. */
     suspend fun cachedExport(city: City): kotlinx.serialization.json.JsonElement? = withContext(io) {
         if (historyLocationExcluded(city.id)) return@withContext null
-        val cached = read(city) ?: return@withContext null
-        val allowed = historicalDates(today(city), 5).map(LocalDate::toString).toSet()
-        val days = cached.days.filter { it.date in allowed }
+        val store = read(city)
+        val dates = historicalDates(today(city), 5)
+        val days = displayDays(store, dates, emptyList())
+        val cached = HistoricalCache(dates.last().toString(), dates.size, days.maxOfOrNull { it.fetchedAtEpochMs ?: 0L } ?: 0L, days)
         if (days.isEmpty()) return@withContext null
-        exportJson.encodeToJsonElement(HistoricalCache.serializer(), cached.copy(days = days))
+        exportJson.encodeToJsonElement(HistoricalCache.serializer(), cached)
     }
 
     private suspend fun <T> safeRequest(block: suspend () -> T): T? = try { block() } catch (cancelled: CancellationException) { throw cancelled } catch (error: Exception) {
@@ -210,13 +323,16 @@ class HistoricalWeatherRepository @Inject constructor(
 
     companion object {
         // Preserve the export format without allocating a new Json instance per export.
+        private val cacheLock = Any()
         private val exportJson by lazy { Json { encodeDefaults = true } }
 
         private fun digest(value: String): String = MessageDigest.getInstance("SHA-256").digest(value.encodeToByteArray()).joinToString("") { "%02x".format(it) }
         internal fun historyLocationExcluded(cityId: String) = CurrentLocationStore.isCurrentCity(cityId) || cityId == CurrentLocationStore.WIDGET_CITY_ID
-        internal fun clearCityCache(context: Context, cityId: String) {
-            val prefix = digest(cityId) + "-"
-            File(context.cacheDir, "weather-history-v1").listFiles()?.filter { it.name.startsWith(prefix) }?.forEach { it.delete() }
+        internal suspend fun clearCityCache(context: Context, cityId: String) = HistoricalRequestGate.archive(cityId) {
+            synchronized(cacheLock) {
+                val prefix = digest(cityId) + "-"
+                File(context.cacheDir, "weather-history-v1").listFiles()?.filter { it.name.startsWith(prefix) }?.forEach { it.delete() }
+            }
         }
     }
 }

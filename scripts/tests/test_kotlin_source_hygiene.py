@@ -51,12 +51,12 @@ class KotlinSourceHygieneTest(unittest.TestCase):
     def test_history_export_reuses_json_with_original_defaults(self):
         source = (ROOT / "app/src/main/java/com/meteocompare/app/data/repository/HistoricalWeatherRepository.kt").read_text(encoding="utf-8")
         export = source.split("suspend fun cachedExport(", 1)[1].split("private suspend fun", 1)[0]
-        self.assertIn("exportJson.encodeToJsonElement(HistoricalCache.serializer(), cached.copy(days = days))", export)
+        self.assertIn("exportJson.encodeToJsonElement(HistoricalCache.serializer(), cached)", export)
         self.assertNotIn("Json {", export)
         companion = source.split("companion object {", 1)[1]
         self.assertIn("private val exportJson by lazy { Json { encodeDefaults = true } }", companion)
         self.assertIn("json.decodeFromString(HistoricalCache.serializer()", source)
-        self.assertIn("json.encodeToString(HistoricalCache.serializer()", source)
+        self.assertIn("json.encodeToString(HistoryStore.serializer()", source)
 
     def test_history_viewmodel_retains_application_context_qualifier(self):
         source = (ROOT / "app/src/main/java/com/meteocompare/app/ui/citydetail/HistoricalWeatherViewModel.kt").read_text(encoding="utf-8")

@@ -129,6 +129,9 @@ interface BiasSampleDao {
     @Query("SELECT * FROM forecast_samples WHERE cityId = :cityId AND targetDateEpochDay BETWEEN :start AND :end AND leadDay = :lead")
     suspend fun historyForecasts(cityId: String, start: Long, end: Long, lead: Int): List<ForecastSampleEntity>
 
+    @Query("SELECT * FROM forecast_samples WHERE cityId = :cityId AND targetDateEpochDay BETWEEN :start AND :end")
+    suspend fun historyForecastsAllLeads(cityId: String, start: Long, end: Long): List<ForecastSampleEntity>
+
     // ─── Housekeeping ─────────────────────────────────────────────────────
 
     /**

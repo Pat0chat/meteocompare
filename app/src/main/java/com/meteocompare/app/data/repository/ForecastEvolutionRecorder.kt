@@ -32,6 +32,9 @@ class ForecastEvolutionRecorder @Inject constructor(
         val capturedAt = forecast.fetchedAt ?: return@withContext
         val capturedMs = capturedAt.toEpochMilli()
         val bucket = capturedMs / SNAPSHOT_BUCKET_MS
+        // Avoid all hourly coverage scans when a snapshot already exists. The transaction
+        // below remains the final race-safe guard.
+        if (dao.snapshotBucketExists(forecast.city.id, bucket)) return@withContext
         val zone = resolveZoneOrUtc(forecast.city.timezone)
         val entities = buildList {
             forecast.seriesByModel.forEach { (model, series) ->

@@ -173,7 +173,7 @@ internal fun SimplifiedTimelineCard(
     LaunchedEffect(listState, pastDates, expanded, layout) {
         if (!expanded || pastDates.isEmpty() || layout != TimelineLayout.COLUMNS) return@LaunchedEffect
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.any { it.index < pastDates.size } }
-            .distinctUntilChanged().collect { visible -> if (visible) history?.onVisible?.invoke() }
+            .distinctUntilChanged().collect { visible -> if (visible) history?.onVisible?.invoke() else history?.onHidden?.invoke() }
     }
     val snapFlingBehavior = rememberSnapFlingBehavior(listState)
     val density = LocalDensity.current
@@ -194,7 +194,7 @@ internal fun SimplifiedTimelineCard(
     LaunchedEffect(chronoScrollState, chronoPastOffset, expanded, layout) {
         if (!expanded || chronoPastOffset == 0 || layout != TimelineLayout.CHRONO) return@LaunchedEffect
         snapshotFlow { chronoScrollState.maxValue != Int.MAX_VALUE && chronoScrollState.value < chronoPastOffset }
-            .distinctUntilChanged().collect { visible -> if (visible) history?.onVisible?.invoke() }
+            .distinctUntilChanged().collect { visible -> if (visible) history?.onVisible?.invoke() else history?.onHidden?.invoke() }
     }
     var highlightedKey by remember { mutableStateOf<String?>(null) }
     var showConvergenceInfo by remember { mutableStateOf(false) }

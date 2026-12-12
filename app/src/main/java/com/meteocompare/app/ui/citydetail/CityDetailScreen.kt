@@ -85,6 +85,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -952,17 +953,21 @@ private fun LoadedView(
 
         if (timelineDisplayPoints.isNotEmpty()) {
             item("simplified_timeline_overview") {
-                val historyVm = if (historicalNavigation && timelineMode == DisplayMode.DAILY &&
+                val historyVm = if (historicalNavigation && timelineExpanded && timelineMode == DisplayMode.DAILY &&
                     !com.meteocompare.app.data.repository.HistoricalWeatherRepository.historyLocationExcluded(forecast.city.id))
                     hiltViewModel<HistoricalWeatherViewModel>() else null
                 val history = if (historyVm != null) {
                     val past by historyVm.state.collectAsStateWithLifecycle()
                     val today = presentationNow.atZone(com.meteocompare.app.core.util.resolveZoneOrUtc(forecast.city.timezone)).toLocalDate()
                     LaunchedEffect(historyVm, forecast.city, today) { historyVm.bind(forecast.city, today) }
+                    DisposableEffect(historyVm) { onDispose { historyVm.pause() } }
+                    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { historyVm.onStop() }
+                    LifecycleEventEffect(Lifecycle.Event.ON_START) { historyVm.onStart() }
                     if (past.selected != null) HistoricalVerificationDialog(past, historyVm::dismiss,
                         { historyVm.load(explicit = true) }, historyVm::setLead, historyVm::fetchArchived, forecast.city.timezone)
-                    TimelineHistory(com.meteocompare.app.domain.model.historicalDates(today, past.count), past.days,
-                        past.count, historyVm::setCount, { historyVm.load() }, historyVm::select)
+                    val pastDates = remember(today, past.count) { com.meteocompare.app.domain.model.historicalDates(today, past.count) }
+                    TimelineHistory(pastDates, past.days,
+                        past.count, historyVm::setCount, historyVm::visible, historyVm::select, historyVm::hidden)
                 } else null
                 SimplifiedTimelineCard(
                     points = timelineDisplayPoints,

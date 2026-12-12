@@ -379,7 +379,7 @@ class ForecastRepositoryImpl @Inject constructor(
     override suspend fun clearCacheForCity(cityId: String) = withContext(ioDispatcher) {
         cacheDao.deleteForCity(cityId)
         evolutionRecorder.clearCity(cityId)
-        runCatching { HistoricalWeatherRepository.clearCityCache(context, cityId) }
+        runSuspendCatching { HistoricalWeatherRepository.clearCityCache(context, cityId) }
         Unit
     }
 

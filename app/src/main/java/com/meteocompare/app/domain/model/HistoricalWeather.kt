@@ -21,7 +21,8 @@ data class HistoricalDay(
     val weatherCode: Int? = null,
     val fetchedAtEpochMs: Long? = null
 ) {
-    val hasData: Boolean get() = listOf(tempMax, tempMin, precipitation, wind, gust, sunshineSeconds, weatherCode).any { it != null }
+    val hasData: Boolean get() = tempMax != null || tempMin != null || precipitation != null ||
+        wind != null || gust != null || sunshineSeconds != null || weatherCode != null
     fun reference(variable: String): Double? = if (source == HistoricalSource.RECENT_MODEL_ESTIMATE) null else when (variable) {
         "TEMPERATURE" -> tempMax
         "PRECIPITATION" -> precipitation
@@ -83,25 +84,49 @@ data class HistoricalDayReport(
 /** A fixed lead and one value per date; no missing value is interpreted as zero. */
 fun historicalAccuracy(pairs: List<HistoricalPair>, endExclusive: LocalDate, days: Int, leadDay: Int): List<HistoricalAccuracy> {
     require(days == 7 || days == 30)
-    val start = endExclusive.minusDays(days.toLong()).toString()
+    return accuracyWindows(pairs, endExclusive, leadDay, days == 7, days == 30).let { if (days == 7) it.first else it.second }
+}
+
+/** Compute the two overlapping windows in one pass over the unique valid errors. */
+internal fun historicalAccuracies(pairs: List<HistoricalPair>, endExclusive: LocalDate, leadDay: Int, unique: Boolean = false) =
+    accuracyWindows(pairs, endExclusive, leadDay, week = true, month = true, unique = unique)
+
+private fun accuracyWindows(pairs: List<HistoricalPair>, endExclusive: LocalDate, leadDay: Int,
+                            week: Boolean, month: Boolean, unique: Boolean = false): Pair<List<HistoricalAccuracy>, List<HistoricalAccuracy>> {
+    val start7 = endExclusive.minusDays(7).toString()
+    val start30 = endExclusive.minusDays(30).toString()
+    val start = if (month) start30 else start7
     val end = endExclusive.toString()
-    return pairs.asSequence().filter { it.leadDay == leadDay && it.date >= start && it.date < end &&
-        it.forecast.isFinite() && it.error?.isFinite() == true }.groupBy { it.model to it.variable }.map { (key, rows) ->
-        val distinct = rows.groupBy { it.date }.values.map { sameDay -> sameDay.maxBy { it.issuedAtEpochMs } }
-        HistoricalAccuracy(key.first, key.second, distinct.size, distinct.map { abs(requireNotNull(it.error)) }.average(), distinct.map { requireNotNull(it.error) }.average())
-    }.sortedWith(compareBy({ it.variable }, { it.model }))
+    val candidates = pairs.asSequence().filter { row ->
+        row.leadDay == leadDay && row.date >= start && row.date < end && row.forecast.isFinite() && row.error?.isFinite() == true
+    }
+    val distinct = if (unique) candidates else {
+        val byDate = linkedMapOf<Triple<String, String, String>, HistoricalPair>()
+        for (row in candidates) {
+            val key = Triple(row.model, row.variable, row.date)
+            if (byDate[key]?.let { it.issuedAtEpochMs >= row.issuedAtEpochMs } != true) byDate[key] = row
+        }
+        byDate.values.asSequence()
+    }
+    class Accumulator {
+        var count = 0
+        var sum = 0.0
+        var absolute = 0.0
+        fun add(error: Double) { count++; sum += error; absolute += abs(error) }
+        fun result(key: Pair<String, String>) = HistoricalAccuracy(key.first, key.second, count, absolute / count, sum / count)
+    }
+    val weekly = mutableMapOf<Pair<String, String>, Accumulator>()
+    val monthly = mutableMapOf<Pair<String, String>, Accumulator>()
+    for (row in distinct) {
+        val error = requireNotNull(row.error)
+        val key = row.model to row.variable
+        if (week && row.date >= start7) weekly.getOrPut(key, ::Accumulator).add(error)
+        if (month) monthly.getOrPut(key, ::Accumulator).add(error)
+    }
+    fun finish(rows: Map<Pair<String, String>, Accumulator>) = rows.map { (key, acc) -> acc.result(key) }
+        .sortedWith(compareBy({ it.variable }, { it.model }))
+    return finish(weekly) to finish(monthly)
 }
 
 fun historicalDates(today: LocalDate, days: Int): List<LocalDate> =
     (days.coerceIn(0, 5) downTo 1).map { today.minusDays(it.toLong()) }
-
-/** Missing and provisional days get a shorter retry horizon; never renew on a clock rollback. */
-fun historicalCacheFresh(through: String, requestedDays: Int, fetchedAtMs: Long,
-                         nowMs: Long, dates: List<LocalDate>, days: List<HistoricalDay>): Boolean {
-    if (dates.isEmpty() || through != dates.last().toString() || requestedDays < dates.size) return false
-    val requested = dates.map(LocalDate::toString).toSet()
-    val complete = days.filter { it.date in requested }.let { covered ->
-        covered.map { it.date }.toSet() == requested && covered.all { it.source == HistoricalSource.ARCHIVE_REFERENCE && it.hasData }
-    }
-    return nowMs - fetchedAtMs in 0 until (if (complete) 24L else 6L) * 3_600_000L
-}

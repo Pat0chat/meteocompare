@@ -3,6 +3,7 @@ package com.meteocompare.app.domain.usecase
 import com.meteocompare.app.data.remote.PreviousRunsApi
 import com.meteocompare.app.data.remote.dto.PreviousRunsResponseDto
 import com.meteocompare.app.domain.model.BiasVariable
+import com.meteocompare.app.domain.model.HistoricalForecastCell
 import com.meteocompare.app.domain.model.City
 import com.meteocompare.app.domain.model.WeatherModel
 import com.meteocompare.app.domain.repository.BiasSampleRepository
@@ -227,7 +228,7 @@ class BootstrapBiasHistoryUseCaseTest {
 
         assertEquals(0, result.coveredDays)
         assertEquals(0, result.forecastRecords)
-        coVerify(exactly = 1) { repository.recordForecasts(emptyList()) }
+        coVerify(exactly = 0) { repository.recordForecasts(any()) }
     }
 
     @Test
@@ -266,7 +267,7 @@ class BootstrapBiasHistoryUseCaseTest {
 
         assertEquals(0, result.coveredDays)
         assertEquals(0, result.forecastRecords)
-        coVerify(exactly = 1) { repository.recordForecasts(emptyList()) }
+        coVerify(exactly = 0) { repository.recordForecasts(any()) }
     }
 
     @Test
@@ -328,6 +329,31 @@ class BootstrapBiasHistoryUseCaseTest {
         assertEquals(0, result.sampleCount(model, BiasVariable.PRECIPITATION))
         assertEquals(setOf(BiasVariable.TEMPERATURE, BiasVariable.WIND_SPEED),
             records.captured.map { it.variable }.toSet())
+    }
+
+    @Test
+    fun `complete durable previous runs coverage needs no HTTP request`() = runTest {
+        val date = today.minusDays(1)
+        val model = WeatherModel.GFS
+        val cells = (1..7).flatMap { lead -> BiasVariable.entries.map { HistoricalForecastCell(model, date, it, lead) } }.toSet()
+        useCase.fillMissing(city, listOf(model), today, listOf(date)) { cells }
+        coVerify(exactly = 0) { api.getPreviousDayOne(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `fill only missing variable and reuse recent result in worker`() = runTest {
+        val date = today.minusDays(1)
+        val model = WeatherModel.GFS
+        val missing = HistoricalForecastCell(model, date, BiasVariable.PRECIPITATION, 1)
+        val cells = (1..7).flatMap { lead -> BiasVariable.entries.map { HistoricalForecastCell(model, date, it, lead) } }.toSet() - missing
+        coEvery { api.getPreviousDayOne(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns
+            response(model, 1, { _, _ -> 12.0 }, { _, _ -> 0.5 }, { _, _ -> 10.0 })
+        useCase.fillMissing(city, listOf(model), today, listOf(date)) { cells }
+        useCase.fillMissing(city, listOf(model), today, listOf(date)) { cells }
+        val result = useCase(city, listOf(model), today, 1)
+        coVerify(exactly = 1) { api.getPreviousDayOne(any(), any(), any(), "precipitation_previous_day1", any(), any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 1) { repository.recordForecasts(match { it.size == 1 && it.single().variable == BiasVariable.PRECIPITATION }) }
+        assertEquals(21, result.forecastRecords)
     }
 
     private fun response(
