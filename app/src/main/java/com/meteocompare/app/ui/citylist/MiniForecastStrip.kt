@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.meteocompare.app.ui.components.formatSunshineDuration
+import com.meteocompare.app.ui.components.sunshineInfoLabel
 import com.meteocompare.app.ui.components.localizedSunshineDurationFormats
 import com.meteocompare.app.R
 import com.meteocompare.app.domain.model.WeatherCondition
@@ -330,7 +331,7 @@ private fun MiniForecastHour(
                             tint = MaterialTheme.colorScheme.tertiary
                         )
                         Text(
-                            text = if (sunshineUncertain) "$minutes?" else minutes,
+                            text = sunshineInfoLabel(minutes, sunshineUncertain, compact = true),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontSize = 9.sp,

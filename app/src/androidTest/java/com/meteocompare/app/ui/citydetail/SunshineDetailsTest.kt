@@ -30,7 +30,7 @@ class SunshineDetailsTest {
                 SunshineDetailsTrigger(point, "57 min") { modifier, text, _ -> Text(text, modifier) }
             }
         }
-        composeRule.onNodeWithText("57 min ?").assertExists()
+        composeRule.onNodeWithText("57 min ⓘ").assertExists()
         composeRule.onNodeWithTag("sunshine_details_dialog").assertDoesNotExist()
         composeRule.onNodeWithTag("timeline_sunshine_details").performClick()
         composeRule.onNodeWithTag("sunshine_details_dialog").assertExists()

@@ -264,7 +264,7 @@ class TodaySummaryCardTest {
             .assertExists()
         composeRule.onNodeWithText(
             "${context.getString(R.string.compare_sunshine)} · " +
-                context.getString(R.string.sunshine_duration_hours, "6") + " ?",
+                context.getString(R.string.sunshine_duration_hours, "6") + " ⓘ",
             useUnmergedTree = true
         ).assertExists()
     }
@@ -346,7 +346,7 @@ class TodaySummaryCardTest {
         sunshine.assertExists()
         composeRule.onNodeWithText(
             "${context.getString(R.string.compare_sunshine)} · " +
-                context.getString(R.string.sunshine_duration_hours, "6") + " ?",
+                context.getString(R.string.sunshine_duration_hours, "6") + " ⓘ",
             useUnmergedTree = true
         ).assertExists()
     }

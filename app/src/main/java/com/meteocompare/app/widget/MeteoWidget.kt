@@ -62,6 +62,7 @@ import com.meteocompare.app.core.locale.forecastConditionLabelRes
 import com.meteocompare.app.core.locale.weatherConditionLabelRes
 import com.meteocompare.app.domain.model.WeatherCondition
 import com.meteocompare.app.domain.util.ConditionDecision
+import com.meteocompare.app.ui.components.sunshineInfoLabel
 import kotlin.math.roundToInt
 
 // One weather widget update must not ship 44 independent bitmap-backed
@@ -2168,7 +2169,7 @@ private fun ForecastTimelineItem(
                             ctx.resources.configuration.locales[0], "%.1f", minutes / 60.0
                         )
                         ctx.getString(R.string.widget_sun_hours_short, displayHours)
-                    }.let { if (item.sunshineUncertain) "$it?" else it }
+                    }.let { sunshineInfoLabel(it, item.sunshineUncertain, compact = true) }
                     color = onContainerMuted
                 }
                 WidgetForecastMetric.CONVERGENCE -> {

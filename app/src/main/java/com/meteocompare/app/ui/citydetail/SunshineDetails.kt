@@ -37,6 +37,7 @@ import com.meteocompare.app.domain.usecase.hasCloudSunContrast
 import com.meteocompare.app.domain.usecase.hasWideDispersion
 import com.meteocompare.app.domain.usecase.isUncertain
 import com.meteocompare.app.ui.components.formatSunshineDuration
+import com.meteocompare.app.ui.components.sunshineInfoLabel
 import com.meteocompare.app.ui.components.localizedSunshineDurationFormats
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -62,7 +63,7 @@ internal fun SunshineDetailsTrigger(
     var expanded by remember(point.instant, point.date, estimate) { mutableStateOf(false) }
     content(
         Modifier.clickable { expanded = true }.testTag("timeline_sunshine_details"),
-        if (uncertain) "$value ?" else value,
+        sunshineInfoLabel(value, uncertain),
         if (uncertain) "$label, ${stringResource(R.string.sunshine_uncertain)}" else label
     )
     if (expanded) SunshineDetailsDialog(estimate, hourly, point.cloudCoverPercent, sky) { expanded = false }

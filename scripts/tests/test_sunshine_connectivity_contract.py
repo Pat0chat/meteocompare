@@ -43,6 +43,14 @@ class SunshineConnectivityContractTest(unittest.TestCase):
         self.assertIn('estimate.modelCloudContext', popup)
         self.assertNotIn('Repository', popup)
 
+    def test_sunshine_information_marker_is_shared_across_surfaces(self):
+        helper = code('ui/components/SunshineDuration.kt')
+        self.assertIn('ⓘ', helper)
+        for path in ('ui/citydetail/SunshineDetails.kt', 'ui/citydetail/CityDetailScreen.kt',
+                     'ui/citylist/MiniForecastStrip.kt', 'widget/MeteoWidget.kt'):
+            self.assertIn('sunshineInfoLabel(', code(path), path)
+        self.assertIn('Modifier.clickable { expanded = true }', code('ui/citydetail/SunshineDetails.kt'))
+
     def test_widget_sunshine_uses_explicit_hourly_and_daily_thresholds(self):
         builder = code('widget/WidgetData.kt').split('internal fun buildForecasts(', 1)[1]
         hourly = builder.split('ForecastMode.HOURLY -> {', 1)[1].split('ForecastMode.DAILY -> {', 1)[0]

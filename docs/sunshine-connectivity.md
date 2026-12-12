@@ -1,6 +1,6 @@
 # Sunshine and connectivity — 1.27.0
 
-The sunshine central value, physical daylight cap, family balance and native/DNI/cloud fallback priority are unchanged. Display-only uncertainty is signalled with `?` for:
+The sunshine central value, physical daylight cap, family balance and native/DNI/cloud fallback priority are unchanged. Display-only uncertainty is signalled with a circled information glyph `ⓘ` for:
 
 - family spread or evidence envelope of at least 30 minutes per hourly slot or two hours per day;
 - an hourly central value of at least 45 minutes with overcast or at least 85% cloud cover (not a coherent veiled-sky condition);

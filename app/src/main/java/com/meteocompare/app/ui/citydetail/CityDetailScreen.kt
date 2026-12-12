@@ -16,6 +16,7 @@ import com.meteocompare.app.domain.model.UvForecast
 import com.meteocompare.app.domain.usecase.estimatedSunshineDetails
 import com.meteocompare.app.domain.usecase.isUncertain
 import com.meteocompare.app.ui.components.formatSunshineDuration
+import com.meteocompare.app.ui.components.sunshineInfoLabel
 import com.meteocompare.app.ui.components.localizedSunshineDurationFormats
 import com.meteocompare.app.ui.components.UvIndexGauge
 
@@ -1797,7 +1798,7 @@ internal fun TodaySummaryCard(
     val sunshineHours = sunshineEstimate?.hours
     val sunshineText = formatSunshineDuration(
         sunshineHours, hourly = false, units, LocalConfiguration.current.locales[0], localizedSunshineDurationFormats()
-    ).let { if (sunshineEstimate?.isUncertain(false) == true) "$it ?" else it }
+    ).let { sunshineInfoLabel(it, sunshineEstimate?.isUncertain(false) == true) }
     // La méthode de calcul reste disponible sur demande, sans occuper
     // d'espace vertical tant que l'utilisateur n'ouvre pas cette sous-carte.
     var sunshineExplanationExpanded by rememberSaveable(today.date) { mutableStateOf(false) }
