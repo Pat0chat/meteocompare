@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sunshine_visual_estimate">Tahmini süre</string>
+    <string name="sunshine_visual_evidence">Veri ve varsayımlara dayalı aralık</string>
+    <string name="sunshine_visual_range_note">Bu bir güven aralığı değildir.</string>
+    <string name="sunshine_visual_coverage">Temsil edilen aileler</string>
+    <string name="sunshine_visual_cloud_contrast">Bulutlara rağmen güneş</string>
+    <string name="sunshine_visual_families">Model ailelerine göre tahminler</string>
+    <string name="sunshine_visual_family_count">Tam aile sayısı: %1$d</string>
+    <string name="sunshine_visual_marker">Dikey işaret: gösterilen tahmin</string>
+    <string name="sunshine_visual_methods">Hesaplama yöntemleri</string>
+    <string name="sunshine_visual_expanded">Genişletildi</string>
+    <string name="sunshine_visual_collapsed">Daraltıldı</string>
+</resources>
