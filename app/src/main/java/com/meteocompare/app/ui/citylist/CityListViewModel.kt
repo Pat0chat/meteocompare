@@ -26,7 +26,8 @@ import com.meteocompare.app.domain.repository.MarineRepository
 import com.meteocompare.app.domain.repository.UserPreferencesRepository
 import com.meteocompare.app.domain.repository.VigilanceRepository
 import com.meteocompare.app.domain.repository.UvIndexRepository
-import com.meteocompare.app.domain.usecase.estimatedHourlySunshineFromModels
+import com.meteocompare.app.domain.usecase.estimatedHourlySunshineDetailsFromModels
+import com.meteocompare.app.domain.usecase.isUncertain
 import com.meteocompare.app.domain.util.forecastSolarWindow
 import com.meteocompare.app.domain.usecase.ConfidenceCalculator
 import com.meteocompare.app.domain.usecase.ForecastConsensus
@@ -169,7 +170,7 @@ class CityListViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     private val _isRefreshing = MutableStateFlow(false)
-    private val _isOnline = MutableStateFlow(networkMonitor.isOnline())
+    private val _isOnline = MutableStateFlow(true) // Wait for the shared, stabilized connectivity observer.
     private val marineLoadingIds = MutableStateFlow<Set<String>>(emptySet())
     private val _marineFeedback = Channel<MarineFeedback>(capacity = Channel.BUFFERED)
     val marineFeedback = _marineFeedback.receiveAsFlow()
@@ -1419,7 +1420,7 @@ class CityListViewModel @Inject constructor(
                     val window = sunshineWindows.getOrPut(date) {
                         forecastSolarWindow(result.data, date)
                     }
-                    estimatedHourlySunshineFromModels(result.data, instant, window, clouds)
+                    estimatedHourlySunshineDetailsFromModels(result.data, instant, window, clouds)
                 }
                 val scenarios = WeatherScenarioBuilder.next12h(result.data, now)
                 ForecastState.Loaded(
@@ -1446,7 +1447,11 @@ class CityListViewModel @Inject constructor(
                     next24hPrecipMm = miniForecast.precipitationAmountsMm,
                     next24hConditions = miniForecast.conditions,
                     next24hConditionDiagnostics = miniForecast.conditionDiagnostics,
-                    next24hSunshineHours = hourlySunshine,
+                    next24hSunshineHours = hourlySunshine.map { it?.hours },
+                    next24hSunshineUncertain = hourlySunshine.mapIndexed { index, estimate ->
+                        estimate?.isUncertain(true, miniForecast.cloudCoverPercents.getOrNull(index),
+                            miniForecast.conditionDiagnostics.getOrNull(index)?.skyCondition ?: miniForecast.conditions.getOrNull(index)) == true
+                    },
                     next12hScenarios = scenarios,
                     // L'agrégateur expose l'échéance réellement échantillonnée
                     // (ex. 13:00 à 12:56), donc le label ne peut plus dériver.

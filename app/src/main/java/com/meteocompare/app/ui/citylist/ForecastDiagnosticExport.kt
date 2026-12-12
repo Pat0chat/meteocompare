@@ -548,7 +548,8 @@ internal object ForecastDiagnosticExport {
             "familyCoverage" to value.familyCoverage,
             "familyMinHours" to value.familyMinHours,
             "familyMaxHours" to value.familyMaxHours,
-            "dispersionFamilyCount" to value.dispersionFamilyCount
+            "dispersionFamilyCount" to value.dispersionFamilyCount,
+            "familyHours" to value.familyHours
         )
         is DailyPrecipitationPeak -> obj(
             "byModel" to value.byModel,
@@ -611,6 +612,7 @@ internal object ForecastDiagnosticExport {
             "next24hConditions" to value.next24hConditions,
             "next24hConditionDiagnostics" to value.next24hConditionDiagnostics,
             "next24hSunshineHours" to value.next24hSunshineHours,
+            "next24hSunshineUncertain" to value.next24hSunshineUncertain,
             "next12hScenarios" to value.next12hScenarios,
             "hourlyStartTime" to value.hourlyStartTime,
             "hourlyStartInstant" to value.hourlyStartInstant,

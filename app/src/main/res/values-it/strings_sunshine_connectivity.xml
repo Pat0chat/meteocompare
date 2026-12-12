@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sunshine_uncertain">Soleggiamento incerto</string>
+    <string name="sunshine_cloud_contrast">Anche un cielo coperto può lasciar passare la radiazione solare diretta. La nuvolosità riguarda l’inizio dell’intervallo, la durata del sole l’intera ora. Sono previsioni distinte, non osservazioni.</string>
+    <string name="sunshine_wide_dispersion">Le famiglie di modelli prevedono durate di sole molto diverse. La mediana non è una certezza.</string>
+    <string name="error_connection_unreachable">Impossibile raggiungere il server</string>
+</resources>

@@ -23,6 +23,7 @@ import com.meteocompare.app.domain.model.CityForecast
 import com.meteocompare.app.domain.model.DayConfidence
 import com.meteocompare.app.domain.model.ForecastEngineContext
 import com.meteocompare.app.domain.model.HourlyConfidenceBand
+import com.meteocompare.app.domain.usecase.isUncertain
 import com.meteocompare.app.domain.model.WeatherCondition
 import com.meteocompare.app.domain.util.ConditionDecision
 import com.meteocompare.app.domain.usecase.ConfidenceCalculator
@@ -226,7 +227,8 @@ internal data class WidgetForecastItem(
     val forecastConfidencePct: Int? = null,
     /** Source des cartes : null signifie consensus multi-modèles (consensus robuste). */
     val sourceModelName: String? = null,
-    val isNight: Boolean? = null
+    val isNight: Boolean? = null,
+    val sunshineUncertain: Boolean = false
 )
 
 /**
@@ -624,6 +626,8 @@ internal fun buildForecasts(
                         temp = point.temperatureC,
                         cloudCoverPct = point.cloudCoverPercent,
                         estimatedSunHours = point.estimatedSunHours,
+                        sunshineUncertain = point.sunshineEstimate?.isUncertain(point.instant != null,
+                            point.cloudCoverPercent, point.conditionDiagnostic?.skyCondition ?: point.condition) == true,
                         precipProbabilityPct = point.precipitationPercent,
                         forecastConfidencePct = point.consensusPercent
                             ?: forecastConfidence.hourlyByTimestamp[ts],
@@ -648,6 +652,8 @@ internal fun buildForecasts(
                         temp = point.tempMaxC,
                         cloudCoverPct = point.cloudCoverPercent,
                         estimatedSunHours = point.estimatedSunHours,
+                        sunshineUncertain = point.sunshineEstimate?.isUncertain(point.instant != null,
+                            point.cloudCoverPercent, point.conditionDiagnostic?.skyCondition ?: point.condition) == true,
                         precipProbabilityPct = point.precipitationPercent,
                         forecastConfidencePct = point.consensusPercent
                             ?: forecastConfidence.dailyByDate[date],

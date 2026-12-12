@@ -1184,13 +1184,16 @@ private fun ChronoSunshineLane(
     Row(modifier = Modifier.fillMaxWidth().height(CHRONO_SUNSHINE_HEIGHT)) {
         points.forEach { point ->
             ChronoCell {
-                Text(
-                    text = formatSunshineDuration(point.estimatedSunHours, hourly = point.instant != null, units, locale, formats),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1
-                )
+                SunshineDetailsTrigger(point, formatSunshineDuration(point.estimatedSunHours, hourly = point.instant != null, units, locale, formats)) { detailsModifier, value, label ->
+                    Text(
+                        text = value,
+                        modifier = detailsModifier.semantics { contentDescription = "$label $value" },
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1
+                    )
+                }
             }
         }
     }

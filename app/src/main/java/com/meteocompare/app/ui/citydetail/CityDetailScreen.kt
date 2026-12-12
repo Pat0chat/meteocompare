@@ -14,6 +14,7 @@ import com.meteocompare.app.core.locale.WeatherTimeFormat
 
 import com.meteocompare.app.domain.model.UvForecast
 import com.meteocompare.app.domain.usecase.estimatedSunshineDetails
+import com.meteocompare.app.domain.usecase.isUncertain
 import com.meteocompare.app.ui.components.formatSunshineDuration
 import com.meteocompare.app.ui.components.localizedSunshineDurationFormats
 import com.meteocompare.app.ui.components.UvIndexGauge
@@ -696,7 +697,8 @@ private fun LoadedView(
             mode = DisplayMode.HOURLY,
             now = presentationNow,
             engineContext = engineContext,
-            hourlyHorizonHours = ForecastDisplayHorizon.HOURLY_HOURS
+            hourlyHorizonHours = ForecastDisplayHorizon.HOURLY_HOURS,
+            includeSolarCloudContext = true
         )
     }
     val baseDailyTimeline = remember(forecast, presentationNow, engineCacheSignature) {
@@ -899,6 +901,7 @@ private fun LoadedView(
                     currentCondition = currentCondition,
                     currentConditionDecision = currentConditionDecision,
                     currentCloudCover = currentCloudCover,
+                    sunshineTimelinePoint = baseDailyTimeline.firstOrNull { it.date == today.date },
                     uvIndex = uvForecast?.at(presentationNow),
                     fetchedAt = fetchedAt,
                     isOnline = isOnline,
@@ -1783,18 +1786,18 @@ internal fun TodaySummaryCard(
     forecast: CityForecast? = null,
     units: WeatherUnits = LocalWeatherUnits.current,
     now: Instant = Instant.now(),
-    normals: Map<Int, DayNormals>? = null
+    normals: Map<Int, DayNormals>? = null,
+    sunshineTimelinePoint: SimplifiedTimelinePoint? = null
 ) {
     val solarWindow = remember(forecast, today.date) {
         forecast?.let { detailSolarWindow(it, today.date) }
     }
-    val sunshineEstimate = remember(forecast, today.date) {
-        forecast?.let { estimatedSunshineDetails(it, today.date) }
-    }
+    val sunshineEstimate = if (sunshineTimelinePoint != null) sunshineTimelinePoint.sunshineEstimate else
+        remember(forecast, today.date) { forecast?.let { estimatedSunshineDetails(it, today.date) } }
     val sunshineHours = sunshineEstimate?.hours
     val sunshineText = formatSunshineDuration(
         sunshineHours, hourly = false, units, LocalConfiguration.current.locales[0], localizedSunshineDurationFormats()
-    )
+    ).let { if (sunshineEstimate?.isUncertain(false) == true) "$it ?" else it }
     // La méthode de calcul reste disponible sur demande, sans occuper
     // d'espace vertical tant que l'utilisateur n'ouvre pas cette sous-carte.
     var sunshineExplanationExpanded by rememberSaveable(today.date) { mutableStateOf(false) }

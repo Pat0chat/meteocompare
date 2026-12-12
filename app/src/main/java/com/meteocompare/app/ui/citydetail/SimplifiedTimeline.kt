@@ -1125,16 +1125,18 @@ private fun TimelinePointColumn(
         if (showCape) TimelineAdaptationCell(point, mode, AdaptationMetric.CAPE,
             showDailyRanges, zone,
             modifier = Modifier.height(adaptationColumnHeight(showDailyRanges, LocalDensity.current.fontScale)), units = units)
-        TimelineMetric(
-            icon = Icons.Filled.WbSunny,
-            value = formatSunshineDuration(
-                point.estimatedSunHours, hourly = point.instant != null, units, LocalConfiguration.current.locales[0], localizedSunshineDurationFormats()
-            ),
-            tint = MaterialTheme.colorScheme.tertiary,
-            modifier = rangeRowModifier,
-            compact = showDailyRanges,
-            semanticLabel = stringResource(R.string.compare_sunshine)
-        )
+        SunshineDetailsTrigger(point, formatSunshineDuration(
+            point.estimatedSunHours, hourly = point.instant != null, units, LocalConfiguration.current.locales[0], localizedSunshineDurationFormats()
+        )) { detailsModifier, value, label ->
+            TimelineMetric(
+                icon = Icons.Filled.WbSunny,
+                value = value,
+                tint = MaterialTheme.colorScheme.tertiary,
+                modifier = rangeRowModifier.then(detailsModifier),
+                compact = showDailyRanges,
+                semanticLabel = label
+            )
+        }
         TimelineMetric(
             icon = HumidityMetricIcon,
             value = point.humidityPercent?.let { "$it%" } ?: "—",

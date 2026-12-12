@@ -50,6 +50,8 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.width
 import androidx.glance.state.PreferencesGlanceStateDefinition
+import androidx.glance.semantics.semantics
+import androidx.glance.semantics.contentDescription
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
@@ -2166,7 +2168,7 @@ private fun ForecastTimelineItem(
                             ctx.resources.configuration.locales[0], "%.1f", minutes / 60.0
                         )
                         ctx.getString(R.string.widget_sun_hours_short, displayHours)
-                    }
+                    }.let { if (item.sunshineUncertain) "$it?" else it }
                     color = onContainerMuted
                 }
                 WidgetForecastMetric.CONVERGENCE -> {
@@ -2179,8 +2181,10 @@ private fun ForecastTimelineItem(
                 }
             }
             Row(
-                modifier = if (metricLayout.columns == 2) GlanceModifier.defaultWeight()
-                    else GlanceModifier,
+                modifier = (if (metricLayout.columns == 2) GlanceModifier.defaultWeight()
+                    else GlanceModifier).then(if (metric == WidgetForecastMetric.SUNSHINE && item.sunshineUncertain)
+                        GlanceModifier.semantics { contentDescription = ctx.getString(R.string.sunshine_uncertain) + ": " + value }
+                    else GlanceModifier),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {

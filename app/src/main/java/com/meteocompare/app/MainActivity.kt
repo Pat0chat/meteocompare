@@ -44,6 +44,7 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var currentLocation: CurrentLocationController
     private var foregroundLocationJob: Job? = null
     @Inject lateinit var cities: CityRepository
+    @Inject lateinit var networkMonitor: com.meteocompare.app.core.network.NetworkMonitor
     private var notificationCity by mutableStateOf<String?>(null)
     private var notificationNavigationJob: Job? = null
 
@@ -92,6 +93,11 @@ class MainActivity : ComponentActivity() {
         notificationNavigationJob = lifecycleScope.launch {
             notificationCity = cities.observeFavorites().first().firstOrNull { persistentCityKey(it.id) == key }?.id
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        networkMonitor.recheck()
     }
 
     override fun onStart() {
