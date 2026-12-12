@@ -13,6 +13,7 @@ import com.meteocompare.app.di.DefaultDispatcher
 import com.meteocompare.app.domain.model.CityForecast
 import com.meteocompare.app.domain.model.ForecastDisplayHorizon
 import com.meteocompare.app.domain.model.ForecastEngine
+import com.meteocompare.app.domain.model.storageWrites
 import com.meteocompare.app.domain.repository.CityRepository
 import com.meteocompare.app.domain.repository.ForecastRepository
 import com.meteocompare.app.domain.repository.UserPreferencesRepository
@@ -140,6 +141,7 @@ class EngineComparisonViewModel @Inject constructor(
                         when (result) {
                             is ApiResult.Success -> {
                                 val now = clock.instant()
+                                val storageTicket = storageWrites.ticket(result.data.city.id)
                                 // Le contexte + les quatre scénarios parcourent plusieurs fois
                                 // les séries des modèles. Ce travail est purement CPU et ne doit
                                 // pas monopoliser le Main dispatcher lors de l'ouverture de l'écran.
@@ -151,7 +153,7 @@ class EngineComparisonViewModel @Inject constructor(
                                     )
                                     val days = comparisonBuilder.build(result.data, context, now)
                                     runSuspendCatching {
-                                        historicalEngineRecorder.record(result.data, days, now, context.cacheSignature)
+                                        historicalEngineRecorder.record(result.data, days, now, context.cacheSignature, storageTicket)
                                     }.onFailure { android.util.Log.w("MeteoCompare/History", "Engine archive unavailable", it) }
                                     EngineComparisonForecastState.Data(
                                         cityName = result.data.city.name,

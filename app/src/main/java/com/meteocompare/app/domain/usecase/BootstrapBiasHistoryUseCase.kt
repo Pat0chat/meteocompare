@@ -13,6 +13,8 @@ import com.meteocompare.app.domain.model.ModelBias
 import com.meteocompare.app.domain.model.WeatherModel
 import com.meteocompare.app.domain.model.HistoricalForecastCell
 import com.meteocompare.app.domain.model.HistoricalRequestGate
+import com.meteocompare.app.domain.model.StorageWriteGate
+import com.meteocompare.app.domain.model.storageWrites
 import com.meteocompare.app.domain.model.HISTORY_FAILURE_TTL
 import com.meteocompare.app.domain.model.HISTORY_PARTIAL_TTL
 import com.meteocompare.app.domain.model.historyRanges
@@ -88,21 +90,21 @@ class BootstrapBiasHistoryUseCase @Inject constructor(
     // Compact per-model/day receipts: one bit per variable and lead, not another copy of forecast values.
     // Shared by the worker and popup. A worker can reuse a just-completed overlapping request,
     // but its normal daily refresh is never suppressed for six hours.
-    private data class LocationKey(val id: String, val lat: Double, val lon: Double, val zone: String?)
+    private data class LocationKey(val id: String, val lat: Double, val lon: Double, val zone: String?, val generation: Long)
     private data class CellKey(val model: WeatherModel, val date: LocalDate)
     private data class Receipt(val at: Long, val mask: Int, val succeeded: Boolean)
     private val receipts = object : LinkedHashMap<LocationKey, MutableMap<CellKey, Receipt>>(16, .75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<LocationKey, MutableMap<CellKey, Receipt>>?) = size > 32
     }
-    private fun key(city: City) = LocationKey(city.id, city.latitude, city.longitude, city.timezone)
-    private fun recent(city: City, model: WeatherModel, date: LocalDate, worker: Boolean): Receipt? = synchronized(receipts) {
-        receipts[key(city)]?.get(CellKey(model, date))?.takeIf {
+    private fun key(city: City, ticket: StorageWriteGate.Ticket) = LocationKey(city.id, city.latitude, city.longitude, city.timezone, ticket.generation)
+    private fun recent(city: City, model: WeatherModel, date: LocalDate, ticket: StorageWriteGate.Ticket, worker: Boolean): Receipt? = synchronized(receipts) {
+        receipts[key(city, ticket)]?.get(CellKey(model, date))?.takeIf {
             clock.millis() - it.at in 0 until (if (worker || !it.succeeded) HISTORY_FAILURE_TTL else HISTORY_PARTIAL_TTL) &&
                 (!worker || it.succeeded)
         }
     }
     private fun bit(variable: BiasVariable, lead: Int) = 1 shl ((lead - 1) * BiasVariable.entries.size + variable.ordinal)
-    private fun rememberAttempt(city: City, models: List<WeatherModel>, dates: List<LocalDate>, records: List<ForecastBiasRecord>, success: Boolean,
+    private fun rememberAttempt(city: City, models: List<WeatherModel>, dates: List<LocalDate>, records: List<ForecastBiasRecord>, ticket: StorageWriteGate.Ticket, success: Boolean,
                                 existing: Set<HistoricalForecastCell> = emptySet()) {
         val masks = mutableMapOf<CellKey, Int>()
         existing.forEach { row ->
@@ -116,7 +118,7 @@ class BootstrapBiasHistoryUseCase @Inject constructor(
         }
         val now = clock.millis()
         synchronized(receipts) {
-            val values = receipts.getOrPut(key(city)) { mutableMapOf() }
+            val values = receipts.getOrPut(key(city, ticket)) { mutableMapOf() }
             values.entries.removeAll { now - it.value.at !in 0 until HISTORY_PARTIAL_TTL }
             models.forEach { model -> dates.forEach { date ->
                 val cell = CellKey(model, date)
@@ -136,12 +138,13 @@ class BootstrapBiasHistoryUseCase @Inject constructor(
         require(requestedDays > 0) { "requestedDays must be positive" }
         val distinct = models.distinct()
         val dates = (requestedDays downTo 1).map { today.minusDays(it.toLong()) }
+        val storageTicket = storageWrites.ticket(city.id)
         HistoricalRequestGate.previous(city.id) {
             val coverage = mutableMapOf<CellKey, Receipt>()
-            distinct.forEach { model -> dates.forEach { date -> recent(city, model, date, worker = true)?.let { coverage[CellKey(model, date)] = it } } }
+            distinct.forEach { model -> dates.forEach { date -> recent(city, model, date, storageTicket, worker = true)?.let { coverage[CellKey(model, date)] = it } } }
             val missing = distinct.associateWith { model -> dates.filter { CellKey(model, it) !in coverage } }
             for ((range, group) in groupedRanges(missing)) {
-                val records = request(city, group, range)
+                val records = request(city, group, range, storageTicket)
                 records.forEach { row ->
                     val cell = CellKey(row.model, row.targetDate)
                     val old = coverage[cell]?.mask ?: 0
@@ -168,17 +171,18 @@ class BootstrapBiasHistoryUseCase @Inject constructor(
     internal suspend fun fillMissing(city: City, models: List<WeatherModel>, today: LocalDate,
                                      dates: List<LocalDate>, coverage: suspend () -> Set<HistoricalForecastCell>): Set<HistoricalForecastCell> = withContext(io) {
         if (models.isEmpty() || dates.isEmpty() || dates.any { it >= today }) return@withContext emptySet()
+        val storageTicket = storageWrites.ticket(city.id)
         HistoricalRequestGate.previous(city.id) {
             val existing = coverage()
             val available = existing.toMutableSet()
             val missing = missingPreviousRuns(models, dates, existing).mapValues { (model, days) ->
-                days.filter { recent(city, model, it, worker = false) == null }
+                days.filter { recent(city, model, it, storageTicket, worker = false) == null }
             }
             for ((range, group) in groupedRanges(missing)) {
                 val wanted = group.flatMap { model -> range.flatMap { date ->
                     (1..7).flatMap { lead -> BiasVariable.entries.map { variable -> HistoricalForecastCell(model, date, variable, lead) } }
                 } }.filterNot { it in existing }.toSet()
-                if (wanted.isNotEmpty()) request(city, group, range, wanted, existing).forEach { row ->
+                if (wanted.isNotEmpty()) request(city, group, range, storageTicket, wanted, existing).forEach { row ->
                     available.add(HistoricalForecastCell(row.model, row.targetDate, row.variable, row.leadDay))
                 }
             }
@@ -190,24 +194,25 @@ class BootstrapBiasHistoryUseCase @Inject constructor(
         missing.flatMap { (model, dates) -> historyRanges(dates).map { it to model } }.groupBy({ it.first }, { it.second })
 
     private suspend fun request(city: City, models: List<WeatherModel>, dates: List<LocalDate>,
+                                storageTicket: StorageWriteGate.Ticket,
                                 wanted: Set<HistoricalForecastCell>? = null,
                                 existing: Set<HistoricalForecastCell> = emptySet()): List<ForecastBiasRecord> {
         try {
-            val records = fetchRange(city, models, dates.first(), dates.last(), wanted)
+            val records = fetchRange(city, models, dates.first(), dates.last(), wanted, storageTicket)
             coroutineContext.ensureActive()
             // Include validated cells already present in Room when reporting coverage to a concurrent worker.
-            rememberAttempt(city, models, dates, records, success = true, existing = existing)
+            rememberAttempt(city, models, dates, records, storageTicket, success = true, existing = existing)
             return records
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            rememberAttempt(city, models, dates, emptyList(), success = false)
+            rememberAttempt(city, models, dates, emptyList(), storageTicket, success = false)
             throw error
         }
     }
 
     private suspend fun fetchRange(city: City, models: List<WeatherModel>, startDate: LocalDate, endDate: LocalDate,
-                                   wanted: Set<HistoricalForecastCell>?): List<ForecastBiasRecord> {
+                                   wanted: Set<HistoricalForecastCell>?, storageTicket: StorageWriteGate.Ticket): List<ForecastBiasRecord> {
         val requestedDays = (endDate.toEpochDay() - startDate.toEpochDay() + 1).toInt()
         val hourlyVariables = wanted?.map { cell ->
             val base = when (cell.variable) {
@@ -326,7 +331,9 @@ class BootstrapBiasHistoryUseCase @Inject constructor(
         val missingRecords = if (wanted == null) records else records.filter {
             HistoricalForecastCell(it.model, it.targetDate, it.variable, it.leadDay) in wanted
         }
-        if (missingRecords.isNotEmpty()) biasRepository.recordForecasts(missingRecords)
+        if (missingRecords.isNotEmpty() && !storageWrites.persist(storageTicket) { biasRepository.recordForecasts(missingRecords) }) {
+            return emptyList()
+        }
         return missingRecords
     }
 

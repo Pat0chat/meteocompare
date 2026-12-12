@@ -75,6 +75,21 @@ class HistoricalWeatherRepositoryTest {
         assertTrue(api.recentCalls.isEmpty())
     }
 
+    @Test fun maintenance_trims_active_dates_and_removes_orphan_files_without_network() = runTest {
+        repository.days(city, 5, true)
+        val orphan = city.copy(id = "orphan-history")
+        repository.days(orphan, 3, true)
+        val requests = api.calls.size
+        HistoricalWeatherRepository.pruneCacheFiles(context, json, listOf(city),
+            clock.instant().plusSeconds(28L * 86400).toEpochMilli())
+        assertEquals(listOf("2026-12-10", "2026-12-11"), repository.days(city, 5, false).map { it.date })
+        assertTrue(repository.days(orphan, 3, false).isEmpty())
+        assertEquals(requests, api.calls.size)
+        HistoricalWeatherRepository.pruneCacheFiles(context, json, listOf(city),
+            clock.instant().plusSeconds(32L * 86400).toEpochMilli())
+        assertTrue(repository.days(city, 5, false).isEmpty())
+    }
+
     @Test fun overlapping_requests_share_completed_cache_and_cancellation_does_not_poison_it() = runTest {
         val entered = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()

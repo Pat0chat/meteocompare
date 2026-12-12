@@ -69,7 +69,10 @@ class CurrentLocationPrivacyContracts(unittest.TestCase):
         assert "CurrentLocationStore.isCurrentCity" in (JAVA / "data/repository/ForecastEvolutionRecorder.kt").read_text(encoding="utf-8")
         assert "filterNot { CurrentLocationStore.isCurrentCity(it.id) }" in (JAVA / "data/worker/BiasRefreshWorker.kt").read_text(encoding="utf-8")
         assert "if (!movingZone) runSuspendCatching" in (JAVA / "data/repository/ClimateNormalsRepositoryImpl.kt").read_text(encoding="utf-8")
-        assert "if (!currentZone) prefs.edit" in (JAVA / "data/repository/UvIndexRepositoryImpl.kt").read_text(encoding="utf-8")
+        uv = (JAVA / "data/repository/UvIndexRepositoryImpl.kt").read_text(encoding="utf-8")
+        assert "if (!currentZone) storageWrites.persist(storageTicket)" in uv
+        guarded = uv.split("if (!currentZone) storageWrites.persist(storageTicket)", 1)[1].split("lastFailure.remove", 1)[0]
+        assert "prefs.edit" in guarded
 
 
     def test_strings_localized_in_five_languages(self):

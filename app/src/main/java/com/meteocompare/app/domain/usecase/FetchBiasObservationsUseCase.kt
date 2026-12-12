@@ -5,6 +5,8 @@ import com.meteocompare.app.core.util.localDateIn
 import com.meteocompare.app.data.remote.ClimateArchiveApi
 import com.meteocompare.app.data.repository.HistoricalWeatherRepository
 import com.meteocompare.app.domain.model.HistoricalRequestGate
+import com.meteocompare.app.domain.model.StorageWriteGate
+import com.meteocompare.app.domain.model.storageWrites
 import dagger.Lazy
 import com.meteocompare.app.di.IoDispatcher
 import com.meteocompare.app.domain.model.BiasVariable
@@ -81,10 +83,11 @@ class FetchBiasObservationsUseCase @Inject constructor(
         city: City,
         today: LocalDate = clock.instant().localDateIn(city.timezone)
     ): Int = withContext(io) {
-        HistoricalRequestGate.archive(city.id) { fetchLocked(city, today) }
+        val storageTicket = storageWrites.ticket(city.id)
+        HistoricalRequestGate.archive(city.id) { fetchLocked(city, today, storageTicket) }
     }
 
-    private suspend fun fetchLocked(city: City, today: LocalDate): Int {
+    private suspend fun fetchLocked(city: City, today: LocalDate, storageTicket: StorageWriteGate.Ticket): Int {
         val end = today.minusDays(1)
         var earliestMissing = biasRepository.earliestMissingReferenceDate(
             cityId = city.id,
@@ -98,7 +101,7 @@ class FetchBiasObservationsUseCase @Inject constructor(
             maxOf(earliestMissing, end.minusDays((MAX_BOOTSTRAP_DAYS - 1).toLong())), end)
         val covered = local.map { it.targetDate }.toMutableSet()
         if (local.isNotEmpty()) {
-            biasRepository.recordObservations(local)
+            if (!storageWrites.persist(storageTicket) { biasRepository.recordObservations(local) }) return 0
             earliestMissing = biasRepository.earliestMissingReferenceDate(city.id, end) ?: return covered.size
         }
         // Jamais plus de 30 jours en une passe, même après une longue absence.
@@ -155,7 +158,7 @@ class FetchBiasObservationsUseCase @Inject constructor(
             }
             if (recordedForDate) covered.add(date)
         }
-        biasRepository.recordObservations(records)
+        if (!storageWrites.persist(storageTicket) { biasRepository.recordObservations(records) }) return 0
         return covered.size
     }
 

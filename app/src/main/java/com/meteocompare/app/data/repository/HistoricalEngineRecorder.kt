@@ -3,6 +3,7 @@ package com.meteocompare.app.data.repository
 import com.meteocompare.app.core.util.resolveZoneOrUtc
 import com.meteocompare.app.data.local.ForecastEvolutionDao
 import com.meteocompare.app.data.local.ForecastEvolutionEntity
+import com.meteocompare.app.data.storage.StorageRetention
 import com.meteocompare.app.di.IoDispatcher
 import com.meteocompare.app.domain.model.*
 import com.meteocompare.app.domain.usecase.EngineComparisonDay
@@ -18,7 +19,8 @@ import kotlinx.coroutines.withContext
 @Singleton
 class HistoricalEngineRecorder @Inject constructor(private val dao: ForecastEvolutionDao,
     @param:IoDispatcher private val io: CoroutineDispatcher) {
-    suspend fun record(forecast: CityForecast, days: List<EngineComparisonDay>, calculatedAt: Instant, contextSignature: String) = withContext(io) {
+    internal suspend fun record(forecast: CityForecast, days: List<EngineComparisonDay>, calculatedAt: Instant, contextSignature: String,
+                                storageTicket: StorageWriteGate.Ticket) = withContext(io) {
         if (HistoricalWeatherRepository.historyLocationExcluded(forecast.city.id) || forecast.fetchedAt == null || forecast.fetchedAt > calculatedAt) return@withContext
         val zone = resolveZoneOrUtc(forecast.city.timezone)
         val today = calculatedAt.atZone(zone).toLocalDate()
@@ -54,7 +56,10 @@ class HistoricalEngineRecorder @Inject constructor(private val dao: ForecastEvol
                 }
             }
         }
-        dao.insertEngineBucketIfAbsent(forecast.city.id, bucket, rows)
-        dao.purgeCapturedBefore(calculatedAt.minusSeconds(12L * 86400).toEpochMilli())
+        storageWrites.persist(storageTicket) {
+            dao.insertEngineBucketIfAbsent(forecast.city.id, bucket, rows)
+            dao.purgeCapturedBefore(StorageRetention.cutoff(calculatedAt.toEpochMilli(), StorageRetention.EVOLUTION_DAYS))
+        }
+        Unit
     }
 }

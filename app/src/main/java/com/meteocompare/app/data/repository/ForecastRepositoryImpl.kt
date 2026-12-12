@@ -17,6 +17,7 @@ import com.meteocompare.app.data.remote.dto.ForecastResponseDto
 import com.meteocompare.app.di.DefaultDispatcher
 import com.meteocompare.app.di.IoDispatcher
 import com.meteocompare.app.domain.model.City
+import com.meteocompare.app.domain.model.storageWrites
 import com.meteocompare.app.domain.model.CityForecast
 import com.meteocompare.app.domain.model.STALE_FORECAST_AGE
 import com.meteocompare.app.domain.model.Coverage
@@ -377,9 +378,13 @@ class ForecastRepositoryImpl @Inject constructor(
     }
 
     override suspend fun clearCacheForCity(cityId: String) = withContext(ioDispatcher) {
-        cacheDao.deleteForCity(cityId)
-        evolutionRecorder.clearCity(cityId)
-        runSuspendCatching { HistoricalWeatherRepository.clearCityCache(context, cityId) }
+        storageWrites.exclusive {
+            if (isUnused(cityId)) {
+                cacheDao.deleteForCity(cityId)
+                evolutionRecorder.clearCity(cityId)
+                runSuspendCatching { HistoricalWeatherRepository.clearCityCache(context, cityId) }
+            }
+        }
         Unit
     }
 
@@ -534,6 +539,7 @@ class ForecastRepositoryImpl @Inject constructor(
         models: List<WeatherModel>,
         forecastDays: Int
     ): ApiResult<CityForecast> = withContext(ioDispatcher) {
+        val storageTicket = storageWrites.ticket(city.id)
         if (models.isEmpty()) {
             val error = IllegalArgumentException("models must not be empty")
             return@withContext ApiResult.Error(
@@ -687,18 +693,20 @@ class ForecastRepositoryImpl @Inject constructor(
                 )
             }
             runSuspendCatching {
-                cacheDao.replaceRequestedModels(
-                    cityId = city.id,
-                    // Inclut les anciennes clés reconnues afin qu'un
-                    // refresh migre naturellement le cache vers la clé
-                    // canonique et ne laisse pas deux lignes pour un même
-                    // modèle logique.
-                    requestedModelKeys = models
-                        .flatMap { it.compatibleApiKeys }
-                        .distinct(),
-                    entities = persistedEntries,
-                    incomingFetchedAtEpochMs = now
-                )
+                storageWrites.persist(storageTicket) {
+                    cacheDao.replaceRequestedModels(
+                        cityId = city.id,
+                        // Inclut les anciennes clés reconnues afin qu'un
+                        // refresh migre naturellement le cache vers la clé
+                        // canonique et ne laisse pas deux lignes pour un même
+                        // modèle logique.
+                        requestedModelKeys = models
+                            .flatMap { it.compatibleApiKeys }
+                            .distinct(),
+                        entities = persistedEntries,
+                        incomingFetchedAtEpochMs = now
+                    )
+                }
             }.onFailure { error ->
                 android.util.Log.w(
                     LOG_TAG,
@@ -727,7 +735,7 @@ class ForecastRepositoryImpl @Inject constructor(
             // Snapshot local de la prévision fraîchement récupérée par MeteoCompare.
             // Cette écriture ne déclenche aucun réseau et ne doit jamais faire
             // échouer le forecast principal si Room rencontre un incident.
-            runSuspendCatching { evolutionRecorder.record(fresh) }
+            runSuspendCatching { evolutionRecorder.record(fresh, storageTicket) }
                 .onFailure { error ->
                     android.util.Log.w(LOG_TAG, "Forecast evolution snapshot write failed", error)
                 }

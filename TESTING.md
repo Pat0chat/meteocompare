@@ -788,3 +788,7 @@ sur les émulateurs Android et GitHub Actions.
 Voir [la documentation de l’historique](docs/weather-history.md). Le groupe `history` ajoute un macrobenchmark Android (8 itérations) ; `history_accuracy_30d` ajoute une charge JVM (12 échantillons). Les contrôles existants restent obligatoires.
 
 Les tests `HistoricalWeatherUiTest` contrôlent également l’alignement du rail et des métriques entre passé et prévisions, les libellés de période, la capsule Bilan et la présence des événements météo lorsque l’historique est désactivé. Vérifier visuellement les thèmes clair/sombre et la taille de police agrandie sur appareil.
+
+### Local storage maintenance
+
+See `docs/storage-maintenance.md`. Run `StorageRetentionTest` and `StorageWriteGateTest` in both JVM variants, `StorageMaintenanceRoomTest` and the maintenance test in `HistoricalWeatherRepositoryTest` on both Android APIs, and `scripts/tests/test_storage_maintenance.py` in the Python quality suite. On a device, check `adb logcat -s MeteoCompare/Storage` in Debug after an offline maintenance run; verify retained favorites and shared department caches, deletion of expired/orphan data, and conditional idle reclamation of a large database/WAL. Do not equate SQLite logical deletion with immediate file shrinkage.

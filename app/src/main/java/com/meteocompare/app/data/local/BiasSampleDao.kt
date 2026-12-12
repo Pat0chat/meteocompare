@@ -142,6 +142,15 @@ interface BiasSampleDao {
     @Query("DELETE FROM forecast_samples WHERE targetDateEpochDay < :beforeEpochDay")
     suspend fun purgeForecastsBefore(beforeEpochDay: Long)
 
+    @Query("SELECT cityId FROM forecast_samples UNION SELECT cityId FROM observation_samples")
+    suspend fun storedCityIds(): List<String>
+
+    @Query("DELETE FROM forecast_samples WHERE cityId = :cityId")
+    suspend fun deleteForecastsForCity(cityId: String)
+
+    @Query("DELETE FROM observation_samples WHERE cityId = :cityId")
+    suspend fun deleteObservationsForCity(cityId: String)
+
     @Query("DELETE FROM observation_samples WHERE targetDateEpochDay < :beforeEpochDay")
     suspend fun purgeObservationsBefore(beforeEpochDay: Long)
 }

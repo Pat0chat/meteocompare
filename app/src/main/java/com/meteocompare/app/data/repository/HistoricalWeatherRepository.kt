@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.AtomicFile
 import com.meteocompare.app.core.util.resolveZoneOrUtc
 import com.meteocompare.app.data.local.BiasSampleDao
+import com.meteocompare.app.data.storage.StorageRetention
 import com.meteocompare.app.data.local.ForecastEvolutionDao
 import com.meteocompare.app.data.remote.ClimateArchiveApi
 import com.meteocompare.app.data.remote.dto.ArchiveResponseDto
@@ -73,7 +74,7 @@ class HistoricalWeatherRepository @Inject constructor(
     }
     private fun write(city: City, store: HistoryStore) = synchronized(cacheLock) {
         directory.mkdirs()
-        val first = today(city).minusDays(30).toString()
+        val first = today(city).minusDays(StorageRetention.HISTORY_DAYS).toString()
         val end = today(city).toString()
         fun within(date: String) = date >= first && date < end
         val archiveDates = store.days.filter { it.source == HistoricalSource.ARCHIVE_REFERENCE }.map { it.date }.toSet()
@@ -93,8 +94,7 @@ class HistoricalWeatherRepository @Inject constructor(
         }
         file(city, "").delete()
         file(city, "-verification").delete()
-        directory.listFiles()?.filter { it.extension == "json" }?.sortedByDescending { it.lastModified() }
-            ?.drop(64)?.forEach { AtomicFile(it).delete() }
+        enforceFileBudget(directory, clock.millis())
     }
 
     private fun calibrationDays(rows: List<com.meteocompare.app.data.local.ObservationSampleEntity>): List<HistoricalDay> =
@@ -149,6 +149,7 @@ class HistoricalWeatherRepository @Inject constructor(
 
     suspend fun days(city: City, count: Int, allowNetwork: Boolean): List<HistoricalDay> = withContext(io) {
         if (historyLocationExcluded(city.id)) return@withContext emptyList()
+        val storageTicket = storageWrites.ticket(city.id)
         val dates = historicalDates(today(city), count)
         if (dates.isEmpty()) return@withContext emptyList()
         // Offline/manual reads never wait behind another screen's network transaction.
@@ -174,7 +175,7 @@ class HistoricalWeatherRepository @Inject constructor(
                     })
                 })
                 coroutineContext.ensureActive()
-                safeRequest { write(city, store) }
+                safeRequest { storageWrites.persist(storageTicket) { write(city, store) } }
             }
             val archived = store.days.filter { it.source == HistoricalSource.ARCHIVE_REFERENCE }.map { it.date }.toSet()
             val missing = missingHistoryDates(dates.filter { it.toString() !in archived }, store.recentAttempts, clock.millis())
@@ -187,7 +188,7 @@ class HistoricalWeatherRepository @Inject constructor(
                     it.toString() to HistoricalAttempt(now, if (response == null) HISTORY_FAILURE_TTL else HISTORY_PARTIAL_TTL)
                 })
                 coroutineContext.ensureActive()
-                safeRequest { write(city, store) }
+                safeRequest { storageWrites.persist(storageTicket) { write(city, store) } }
             }
             displayWithCalibration(city, store, dates)
         }
@@ -196,6 +197,7 @@ class HistoricalWeatherRepository @Inject constructor(
     /** Explicit action only. Check durable Previous Runs coverage under the worker's gate. */
     suspend fun fetchArchived(city: City, models: List<WeatherModel>, days: Int) = withContext(io) {
         if (historyLocationExcluded(city.id) || models.isEmpty() || !networkMonitor.isOnline()) return@withContext
+        val storageTicket = storageWrites.ticket(city.id)
         val current = today(city)
         val count = days.coerceIn(1, 30)
         val dates = (count downTo 1).map { current.minusDays(it.toLong()) }
@@ -235,7 +237,7 @@ class HistoricalWeatherRepository @Inject constructor(
                     it.toString() to HistoricalAttempt(now, if (response == null) HISTORY_FAILURE_TTL else HISTORY_PARTIAL_TTL)
                 })
                 coroutineContext.ensureActive()
-                safeRequest { write(city, store) }
+                safeRequest { storageWrites.persist(storageTicket) { write(city, store) } }
             }
         }
     }
@@ -328,10 +330,80 @@ class HistoricalWeatherRepository @Inject constructor(
 
         private fun digest(value: String): String = MessageDigest.getInstance("SHA-256").digest(value.encodeToByteArray()).joinToString("") { "%02x".format(it) }
         internal fun historyLocationExcluded(cityId: String) = CurrentLocationStore.isCurrentCity(cityId) || cityId == CurrentLocationStore.WIDGET_CITY_ID
-        internal suspend fun clearCityCache(context: Context, cityId: String) = HistoricalRequestGate.archive(cityId) {
+        private val cacheFilePattern = Regex("[0-9a-f]{64}-[0-9a-f]{64}(-store|-verification)?\\.json")
+        private fun cacheBases(directory: File): List<File> = directory.listFiles().orEmpty()
+            .map { File(directory, it.name.removeSuffix(".bak").removeSuffix(".new")) }
+            .filter { it.name.matches(cacheFilePattern) }
+            .distinct()
+
+        private fun enforceFileBudget(directory: File, now: Long) {
+            val entries = cacheBases(directory).map { base ->
+                val variants = listOf(base, File(base.path + ".bak"), File(base.path + ".new")).filter(File::isFile)
+                StorageRetention.CacheEntry(base.name, variants.maxOfOrNull { it.lastModified() }, variants.sumOf { it.length() })
+            }
+            StorageRetention.evictions(entries, now, StorageRetention.HISTORY_DAYS + 1,
+                StorageRetention.HISTORY_FILE_COUNT, StorageRetention.LOCAL_CACHE_BYTES)
+                .forEach { AtomicFile(File(directory, it)).delete() }
+        }
+
+        /** Prune dates even when the user has not reopened history. No network and no TTL refresh. */
+        internal fun pruneCacheFiles(context: Context, json: Json, cities: List<City>, now: Long) = synchronized(cacheLock) {
+            val directory = File(context.cacheDir, "weather-history-v1")
+            val active = cities.filterNot { historyLocationExcluded(it.id) }.associateBy { digest(it.id) }
+            for (base in cacheBases(directory)) {
+                val city = active[base.name.substringBefore('-')]
+                val atomic = AtomicFile(base)
+                if (city == null) { atomic.delete(); continue }
+                val today = Instant.ofEpochMilli(now).atZone(resolveZoneOrUtc(city.timezone)).toLocalDate()
+                val first = today.minusDays(StorageRetention.HISTORY_DAYS).toString()
+                // A timezone not yet resolved by geocoding can differ from the forecast timezone.
+                // Keep one civil-day margin in that case, as writes enforce the exact local window.
+                val lower = if (city.timezone == null) today.minusDays(StorageRetention.HISTORY_DAYS + 1).toString() else first
+                val upper = if (city.timezone == null) today.plusDays(1).toString() else today.toString()
+                fun within(date: String) = date >= lower && date < upper
+                val raw = try {
+                    atomic.readFully().decodeToString()
+                } catch (missing: java.io.FileNotFoundException) {
+                    // A sidecar may be all that remains after an interrupted first write.
+                    // Do not discard an existing cache on a transient read error.
+                    if (base.exists() || File(base.path + ".bak").exists()) throw missing
+                    atomic.delete()
+                    continue
+                }
+                val trimmed = if (base.name.endsWith("-store.json")) {
+                    val old = runCatching { json.decodeFromString(HistoryStore.serializer(), raw) }.getOrNull()
+                    if (old == null) { atomic.delete(); continue }
+                    val new = old.copy(days = old.days.filter { within(it.date) },
+                        archiveAttempts = old.archiveAttempts.filterKeys(::within),
+                        recentAttempts = old.recentAttempts.filterKeys(::within),
+                        verificationAttempts = old.verificationAttempts.filterKeys(::within))
+                    if (new == HistoryStore()) { atomic.delete(); continue }
+                    if (new == old) continue
+                    json.encodeToString(HistoryStore.serializer(), new)
+                } else {
+                    val old = runCatching { json.decodeFromString(HistoricalCache.serializer(), raw) }.getOrNull()
+                    if (old == null) { atomic.delete(); continue }
+                    val new = old.copy(days = old.days.filter { within(it.date) })
+                    if (new.days.isEmpty()) { atomic.delete(); continue }
+                    if (new == old) continue
+                    json.encodeToString(HistoricalCache.serializer(), new)
+                }
+                val stream = atomic.startWrite()
+                try {
+                    stream.write(trimmed.encodeToByteArray())
+                    atomic.finishWrite(stream)
+                } catch (error: Exception) {
+                    atomic.failWrite(stream)
+                    throw error
+                }
+            }
+            enforceFileBudget(directory, now)
+        }
+
+        internal fun clearCityCache(context: Context, cityId: String) {
             synchronized(cacheLock) {
                 val prefix = digest(cityId) + "-"
-                File(context.cacheDir, "weather-history-v1").listFiles()?.filter { it.name.startsWith(prefix) }?.forEach { it.delete() }
+                cacheBases(File(context.cacheDir, "weather-history-v1")).filter { it.name.startsWith(prefix) }.forEach { AtomicFile(it).delete() }
             }
         }
     }

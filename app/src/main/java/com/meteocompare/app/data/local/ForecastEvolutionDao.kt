@@ -88,4 +88,6 @@ abstract class ForecastEvolutionDao {
 
     @Query("DELETE FROM forecast_evolution_samples WHERE cityId = :cityId")
     abstract suspend fun deleteForCity(cityId: String)
+    @Query("SELECT DISTINCT cityId FROM forecast_evolution_samples")
+    abstract suspend fun storedCityIds(): List<String>
 }

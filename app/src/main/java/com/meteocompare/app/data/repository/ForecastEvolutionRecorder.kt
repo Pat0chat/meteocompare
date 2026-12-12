@@ -3,8 +3,11 @@ package com.meteocompare.app.data.repository
 import com.meteocompare.app.core.util.resolveZoneOrUtc
 import com.meteocompare.app.data.local.ForecastEvolutionDao
 import com.meteocompare.app.data.local.ForecastEvolutionEntity
+import com.meteocompare.app.data.storage.StorageRetention
 import com.meteocompare.app.di.IoDispatcher
 import com.meteocompare.app.domain.model.CityForecast
+import com.meteocompare.app.domain.model.StorageWriteGate
+import com.meteocompare.app.domain.model.storageWrites
 import com.meteocompare.app.domain.model.ForecastPhysicalLimits
 import com.meteocompare.app.domain.model.ForecastEvolutionVariable
 import com.meteocompare.app.domain.model.WeatherModel
@@ -26,7 +29,9 @@ class ForecastEvolutionRecorder @Inject constructor(
     private val dao: ForecastEvolutionDao,
     @param:IoDispatcher private val io: CoroutineDispatcher
 ) {
-    suspend fun record(forecast: CityForecast) = withContext(io) {
+    suspend fun record(forecast: CityForecast) = record(forecast, storageWrites.ticket(forecast.city.id))
+
+    internal suspend fun record(forecast: CityForecast, storageTicket: StorageWriteGate.Ticket) = withContext(io) {
         // Never build a history of where the user has travelled.
         if (CurrentLocationStore.isCurrentCity(forecast.city.id)) return@withContext
         val capturedAt = forecast.fetchedAt ?: return@withContext
@@ -102,12 +107,15 @@ class ForecastEvolutionRecorder @Inject constructor(
                 }
             }
         }
-        val inserted = dao.insertSnapshotBucketIfAbsent(
-            cityId = forecast.city.id,
-            snapshotBucket = bucket,
-            samples = entities
-        )
-        if (inserted) dao.purgeCapturedBefore(capturedMs - RETENTION_MS)
+        storageWrites.persist(storageTicket) {
+            val inserted = dao.insertSnapshotBucketIfAbsent(
+                cityId = forecast.city.id,
+                snapshotBucket = bucket,
+                samples = entities
+            )
+            if (inserted) dao.purgeCapturedBefore(capturedMs - RETENTION_MS)
+        }
+        Unit
     }
 
     suspend fun clearCity(cityId: String) = withContext(io) {
@@ -137,6 +145,6 @@ class ForecastEvolutionRecorder @Inject constructor(
     companion object {
         /** Au plus un snapshot utile par tranche de 3 h et par valeur métier. */
         internal const val SNAPSHOT_BUCKET_MS = 3L * 60L * 60L * 1000L
-        private const val RETENTION_MS = 12L * 24L * 60L * 60L * 1000L
+        private const val RETENTION_MS = StorageRetention.EVOLUTION_DAYS * StorageRetention.DAY_MS
     }
 }

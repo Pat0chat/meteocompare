@@ -333,7 +333,7 @@ class ForecastRepositoryImplTest {
 
         assertTrue(result is ApiResult.Success)
         assertEquals(paris.id, update.await().city.id)
-        coVerify(exactly = 1) { evolutionRecorder.record(any()) }
+        coVerify(exactly = 1) { evolutionRecorder.record(any(), any()) }
     }
 
     @Test
@@ -343,7 +343,7 @@ class ForecastRepositoryImplTest {
                 any(), any(), any(), any(), any(), any(), any(), any(), any(), any()
             )
         } returns batchedResponseWith(modelsWithData = listOf(WeatherModel.GFS))
-        coEvery { evolutionRecorder.record(any()) } throws IllegalStateException("room unavailable")
+        coEvery { evolutionRecorder.record(any(), any()) } throws IllegalStateException("room unavailable")
 
         val result = repository.refreshCityForecast(
             city = paris,
@@ -351,7 +351,7 @@ class ForecastRepositoryImplTest {
         )
 
         assertTrue(result is ApiResult.Success)
-        coVerify(exactly = 1) { evolutionRecorder.record(any()) }
+        coVerify(exactly = 1) { evolutionRecorder.record(any(), any()) }
     }
 
     @Test
@@ -892,7 +892,7 @@ class ForecastRepositoryImplTest {
             coVerify(exactly = 0) {
                 cacheDao.replaceRequestedModels(any(), any(), any(), any())
             }
-            coVerify(exactly = 0) { evolutionRecorder.record(any()) }
+            coVerify(exactly = 0) { evolutionRecorder.record(any(), any()) }
         }
 
     @Test
@@ -988,7 +988,7 @@ class ForecastRepositoryImplTest {
             coVerify(exactly = 0) {
                 api.getForecastBatched(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
             }
-            coVerify(exactly = 0) { evolutionRecorder.record(any()) }
+            coVerify(exactly = 0) { evolutionRecorder.record(any(), any()) }
         }
 
     @Test
@@ -1095,7 +1095,7 @@ class ForecastRepositoryImplTest {
                     any(), any(), any(), any(), any(), any(), any(), any(), any(), any()
                 )
             }
-            coVerify(exactly = 0) { evolutionRecorder.record(any()) }
+            coVerify(exactly = 0) { evolutionRecorder.record(any(), any()) }
         }
 
     @Test
@@ -1118,7 +1118,7 @@ class ForecastRepositoryImplTest {
         coVerify(exactly = 0) {
             api.getForecastBatched(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
         }
-        coVerify(exactly = 0) { evolutionRecorder.record(any()) }
+        coVerify(exactly = 0) { evolutionRecorder.record(any(), any()) }
     }
 
     @Test
@@ -1135,7 +1135,7 @@ class ForecastRepositoryImplTest {
         coVerify(exactly = 0) {
             api.getForecastBatched(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
         }
-        coVerify(exactly = 0) { evolutionRecorder.record(any()) }
+        coVerify(exactly = 0) { evolutionRecorder.record(any(), any()) }
     }
 
     @Test

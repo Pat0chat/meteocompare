@@ -15,13 +15,15 @@ import com.meteocompare.app.data.mapper.toDomain
 import com.meteocompare.app.data.remote.MarineApi
 import com.meteocompare.app.di.IoDispatcher
 import com.meteocompare.app.domain.model.City
+import com.meteocompare.app.domain.model.storageWrites
+import com.meteocompare.app.data.storage.StorageRetention
+import com.meteocompare.app.data.storage.pruneCache
 import com.meteocompare.app.domain.model.MarineForecast
 import com.meteocompare.app.domain.repository.MarineRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.IOException
 import java.time.Clock
 import java.time.ZoneId
-import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -32,7 +34,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
-private val Context.marineDataStore by preferencesDataStore(name = "marine_cache")
+internal val Context.marineDataStore by preferencesDataStore(name = "marine_cache")
 
 @Singleton
 class MarineRepositoryImpl @Inject constructor(
@@ -45,7 +47,7 @@ class MarineRepositoryImpl @Inject constructor(
 ) : MarineRepository {
 
     /** Évite les doublons Home/Détails pour une même ville. */
-    private val requestLocks = ConcurrentHashMap<String, Mutex>()
+    private val requestLocks = Array(32) { Mutex() }
 
     override suspend fun getMarine(city: City, forceRefresh: Boolean): ApiResult<MarineForecast> = try {
         getMarineInternal(city, forceRefresh)
@@ -59,7 +61,8 @@ class MarineRepositoryImpl @Inject constructor(
         city: City,
         forceRefresh: Boolean
     ): ApiResult<MarineForecast> = withContext(ioDispatcher) {
-        requestLocks.getOrPut(city.id) { Mutex() }.withLock {
+        val storageTicket = storageWrites.ticket(city.id)
+        requestLocks[(city.id.hashCode() and Int.MAX_VALUE) % requestLocks.size].withLock {
             // Relire sous le verrou : un autre caller a pu remplir le cache
             // pendant notre attente.
             val cached = readCached(city.id)
@@ -95,7 +98,7 @@ class MarineRepositoryImpl @Inject constructor(
                 // Le réseau a réussi : une panne DataStore ne doit pas changer
                 // ce succès en erreur utilisateur. Le prochain appel pourra
                 // retenter la persistance.
-                runSuspendCatching { save(city.id, result.data) }
+                runSuspendCatching { storageWrites.persist(storageTicket) { save(city.id, result.data) } }
                     .onFailure { error ->
                         android.util.Log.w(
                             "MeteoCompare/Marine",
@@ -119,7 +122,9 @@ class MarineRepositoryImpl @Inject constructor(
     }
 
     override suspend fun clear(cityId: String) = withContext(ioDispatcher) {
-        context.marineDataStore.edit { it.remove(key(cityId)) }
+        storageWrites.exclusive {
+            if (isUnused(cityId)) context.marineDataStore.edit { it.remove(key(cityId)) }
+        }
         Unit
     }
 
@@ -131,6 +136,8 @@ class MarineRepositoryImpl @Inject constructor(
     private suspend fun save(cityId: String, data: MarineForecast) {
         context.marineDataStore.edit { prefs ->
             prefs[key(cityId)] = json.encodeToString(MarineForecast.serializer(), data)
+            prefs.pruneCache("marine_", json, "fetchedAtEpochMs", clock.millis(), StorageRetention.MARINE_DAYS,
+                StorageRetention.LOCATION_CACHE_COUNT, maintenance = false)
         }
     }
 

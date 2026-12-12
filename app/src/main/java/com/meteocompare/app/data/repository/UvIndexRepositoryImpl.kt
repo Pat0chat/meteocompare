@@ -8,6 +8,9 @@ import com.meteocompare.app.data.remote.OpenMeteoApi
 import com.meteocompare.app.data.remote.dto.UvForecastDto
 import com.meteocompare.app.di.IoDispatcher
 import com.meteocompare.app.domain.model.City
+import com.meteocompare.app.domain.model.storageWrites
+import com.meteocompare.app.data.storage.StorageRetention
+import com.meteocompare.app.data.storage.cacheEvictions
 import com.meteocompare.app.domain.model.UvForecast
 import com.meteocompare.app.domain.model.validUvIndexOrNull
 import com.meteocompare.app.domain.repository.UvIndexRepository
@@ -63,6 +66,7 @@ class UvIndexRepositoryImpl @Inject constructor(
     private val lastFailure = ConcurrentHashMap<String, Long>()
 
     override suspend fun get(city: City): UvForecast? = withContext(ioDispatcher) {
+        val storageTicket = storageWrites.ticket(city.id)
         val key = locationKey(city)
         val currentZone = CurrentLocationStore.isCurrentCity(city.id)
         val previous = if (currentZone) null else read(key)
@@ -92,26 +96,27 @@ class UvIndexRepositoryImpl @Inject constructor(
                     val response = api.getUvForecast(city.latitude, city.longitude)
                     val parsed = response.toDomainOrNull()
                     if (parsed != null) {
-                        if (!currentZone) prefs.edit {
-                            putString(
-                                key,
-                                json.encodeToString(
-                                    UvCacheRecord.serializer(),
-                                    UvCacheRecord(clock.millis(), response)
-                                )
-                            )
+                        if (!currentZone) storageWrites.persist(storageTicket) {
+                            val encoded = json.encodeToString(UvCacheRecord.serializer(), UvCacheRecord(clock.millis(), response))
+                            val values = prefs.all.mapNotNull { (k, v) -> (v as? String)?.let { k to it } }.toMap() + (key to encoded)
+                            val evict = cacheEvictions(values, json, "fetchedAtMs", clock.millis(), StorageRetention.UV_DAYS,
+                                StorageRetention.LOCATION_CACHE_COUNT, maintenance = false)
+                            prefs.edit {
+                                if (key !in evict) putString(key, encoded)
+                                evict.forEach { remove(it) }
+                            }
                         }
                         lastFailure.remove(key)
                         parsed
                     } else {
-                        lastFailure[key] = clock.millis()
+                        rememberFailure(key)
                         recent?.response?.toDomainOrNull()
                     }
                 } catch (cancel: CancellationException) {
                     throw cancel
                 } catch (error: Exception) {
                     Log.w("MeteoCompare/UV", "UV refresh failed; retaining existing cache", error)
-                    lastFailure[key] = clock.millis()
+                    rememberFailure(key)
                     recent?.response?.toDomainOrNull()
                 }
             }.also { created ->
@@ -125,6 +130,13 @@ class UvIndexRepositoryImpl @Inject constructor(
         }
         request.start()
         request.await() ?: previous?.response?.toDomainOrNull()
+    }
+
+    private fun rememberFailure(key: String) {
+        val now = clock.millis()
+        lastFailure.entries.removeAll { now - it.value !in 0 until UV_FAILURE_BACKOFF_MS }
+        lastFailure[key] = now
+        if (lastFailure.size > 256) lastFailure.entries.minByOrNull { it.value }?.let { lastFailure.remove(it.key, it.value) }
     }
 
     private fun read(key: String): UvCacheRecord? = prefs.getString(key, null)?.let { text ->

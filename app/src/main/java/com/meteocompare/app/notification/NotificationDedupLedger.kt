@@ -50,20 +50,27 @@ internal class NotificationDedupStore(context: Context) {
     fun alreadyNotified(key: String): Boolean =
         NotificationDedupLedger.contains(entries(), key)
 
-    fun markNotified(key: String, now: Instant) {
+    fun markNotified(key: String, now: Instant) = synchronized(writeLock) {
         prefs.edit {
             putStringSet(ENTRIES_KEY, NotificationDedupLedger.record(entries(), key, now))
         }
     }
 
+    internal fun pruneExpired(now: Instant) = synchronized(writeLock) {
+        val old = entries()
+        val kept = NotificationDedupLedger.prune(old, now)
+        if (old != kept) prefs.edit { putStringSet(ENTRIES_KEY, kept) }
+    }
+
     /** Utilisé par les tests d'intégration pour isoler chaque pipeline. */
-    internal fun clear() {
+    internal fun clear() = synchronized(writeLock) {
         prefs.edit { remove(ENTRIES_KEY) }
     }
 
     private fun entries(): Set<String> = prefs.getStringSet(ENTRIES_KEY, null).orEmpty()
 
     private companion object {
+        val writeLock = Any()
         const val PREFS_NAME = "meteocompare_notifications"
         const val ENTRIES_KEY = "notified_events"
     }
