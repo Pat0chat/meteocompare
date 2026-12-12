@@ -206,25 +206,6 @@ fun estimatedSunshineDetails(forecast: CityForecast, date: LocalDate): SunshineE
         familyHours = familyTotals)
 }
 
-/** A family is one vote, regardless of the number of related regional variants.
- * Require a strict majority of eligible families; missing evidence is not zero.
- */
-
-/**
- * A forecast sunshine fraction (NOT observed irradiance or measured sunshine).
- * Evidence order: Open-Meteo's forecast sunshine_duration (DNI above 120 W/m²),
- * direct-normal radiation, cloud-layer transmissivity, total cloud fraction.
- * Each successive fallback is less physically informative. Missing fields are
- * never interpreted as zero. Cloud and mean radiation are proxies, not observed
- * minutes; no discontinuity based on cloud-cover percentage is applied.
- */
-internal fun estimatedSunFraction(
-    totalCloud: Int?, lowCloud: Int? = null, midCloud: Int? = null,
-    highCloud: Int? = null, sunshineSeconds: Double? = null,
-    directNormalWm2: Double? = null
-): Double? = sunshineFractionWithSource(totalCloud, lowCloud, midCloud, highCloud,
-    sunshineSeconds, directNormalWm2)?.fraction
-
 private data class SunshineFraction(val fraction: Double, val source: SunshineSource,
     val lower: Double = fraction, val upper: Double = fraction)
 
@@ -325,6 +306,10 @@ private fun needsSolarPrior(native: Double?, dni: Double?, low: Int?, mid: Int?,
         (dni?.let { it.isFinite() && it in 0.0..1500.0 } == true ||
             (low != null && low in 0..100 && mid != null && mid in 0..100 && high != null && high in 0..100))
 
+/** Forecast sunshine fraction, not observed sunshine. Prefer native duration,
+ * then direct-normal radiation, cloud-layer transmissivity and total cloud.
+ * Missing fields are not zero; radiation and cloud proxies do not uniquely
+ * determine measured minutes. */
 private fun sunshineFractionWithSource(
     totalCloud: Int?, lowCloud: Int?, midCloud: Int?, highCloud: Int?,
     sunshineSeconds: Double?, directNormalWm2: Double?, daylightFraction: Double = 1.0,

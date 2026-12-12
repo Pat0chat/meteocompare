@@ -89,7 +89,7 @@ internal fun SunshineDetailsTrigger(
 }
 
 @Composable
-private fun SunshineDetailsDialog(
+internal fun SunshineDetailsDialog(
     estimate: SunshineEstimate,
     hourly: Boolean,
     cloudPercent: Int?,

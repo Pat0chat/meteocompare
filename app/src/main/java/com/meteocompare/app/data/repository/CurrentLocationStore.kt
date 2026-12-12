@@ -71,7 +71,6 @@ data class CurrentLocationSnapshot(
 class CurrentLocationStore @Inject constructor(@param:ApplicationContext private val context: Context) {
     companion object {
         const val GRID_DEGREES = LocationPrivacyGrid.STEP_DEGREES
-        const val CITY_PREFIX = LocationPrivacyGrid.ID_PREFIX
         const val WIDGET_CITY_ID = "current"
         fun isCurrentCity(id: String) = LocationPrivacyGrid.isCellId(id)
         fun idFor(latCell: Int, lonCell: Int) = LocationPrivacyGrid.key(latCell to lonCell)

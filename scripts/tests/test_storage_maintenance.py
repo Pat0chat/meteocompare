@@ -1,4 +1,5 @@
 """Offline maintenance contracts and multi-year SQLite simulation using real DAO SQL."""
+from contextlib import closing
 from pathlib import Path
 import re
 import sqlite3
@@ -55,7 +56,7 @@ class StorageMaintenanceTest(unittest.TestCase):
         self.assertIn('db.execSQL("VACUUM")', maintenance)
 
     def test_three_years_of_sqlite_churn(self):
-        with sqlite3.connect(':memory:') as db:
+        with closing(sqlite3.connect(':memory:')) as db, db:
             db.executescript('''
                 CREATE TABLE forecast_cache(cityId TEXT, modelKey TEXT, fetchedAtEpochMs INTEGER, PRIMARY KEY(cityId, modelKey));
                 CREATE TABLE forecast_samples(cityId TEXT, modelKey TEXT, variable TEXT, targetDateEpochDay INTEGER, issuedAtEpochMs INTEGER, PRIMARY KEY(cityId, modelKey, variable, targetDateEpochDay, issuedAtEpochMs));
@@ -106,7 +107,7 @@ class StorageMaintenanceTest(unittest.TestCase):
     def test_sqlite_reclaims_pages_after_age_purge_and_vacuum(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'weather.db'
-            with sqlite3.connect(path) as db:
+            with closing(sqlite3.connect(path)) as db, db:
                 db.execute('CREATE TABLE forecast_cache(cityId TEXT, fetchedAtEpochMs INTEGER, payload BLOB)')
                 db.executemany('INSERT INTO forecast_cache VALUES(?,?,?)',
                                [('stable', 0, bytes(32768)) for _ in range(500)] + [('stable', 20*DAY, bytes(32768))])

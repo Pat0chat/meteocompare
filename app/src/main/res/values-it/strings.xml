@@ -779,11 +779,6 @@ dato</string>
     <string name="historical_confidence_meta">Prestazioni D+1 osservate · %1$d famiglie</string>
     <string name="home_scenario_family_support">%1$d%% di supporto</string>
     <string name="metric_precip_probability_only">Rischio pioggia %1$d%%</string>
-    <plurals name="summary_dispersion_models">
-        <item quantity="one">%d modello</item>
-        <item quantity="many">%d modelli</item>
-        <item quantity="other">%d modelli</item>
-    </plurals>
 
     <string name="settings_forecast_engine_title">Motore di previsione</string>
     <string name="settings_forecast_engine_desc">Scegli come MeteoCompare trasforma i modelli in una previsione centrale. Il motore selezionato controlla Home, widget e Dettagli.</string>

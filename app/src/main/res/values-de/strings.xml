@@ -775,10 +775,6 @@ Daten</string>
     <string name="historical_confidence_meta">Beobachtete D+1-Leistung · %1$d Familien</string>
     <string name="home_scenario_family_support">%1$d%% Unterstützung</string>
     <string name="metric_precip_probability_only">Regenrisiko %1$d%%</string>
-    <plurals name="summary_dispersion_models">
-        <item quantity="one">%d Modell</item>
-        <item quantity="other">%d Modelle</item>
-    </plurals>
 
     <string name="settings_forecast_engine_title">Vorhersage-Engine</string>
     <string name="settings_forecast_engine_desc">Wähle, wie MeteoCompare aus den Modellen eine zentrale Prognose bildet. Die ausgewählte Engine steuert Startseite, Widgets und Stadtdetails.</string>
