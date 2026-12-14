@@ -13,6 +13,18 @@ import com.meteocompare.app.domain.model.City
 import com.meteocompare.app.domain.model.CityForecast
 import com.meteocompare.app.domain.model.DayConfidence
 import com.meteocompare.app.domain.model.ForecastSeries
+import com.meteocompare.app.domain.model.ForecastEngine
+import com.meteocompare.app.domain.usecase.ForecastEngineContextProvider
+import com.meteocompare.app.core.util.resolveZoneOrUtc
+import com.meteocompare.app.domain.util.dailyConvectivePotential
+import com.meteocompare.app.domain.util.dailyAtmosphericMetrics
+import com.meteocompare.app.domain.usecase.ForecastConsensus
+import com.meteocompare.app.ui.citydetail.CloudLayerHour
+import com.meteocompare.app.ui.citydetail.buildCloudLayersTimeline
+import com.meteocompare.app.ui.citydetail.DisplayMode
+import com.meteocompare.app.ui.citydetail.SimplifiedTimelinePoint
+import com.meteocompare.app.ui.citydetail.buildSimplifiedTimeline
+import java.time.Duration
 import com.meteocompare.app.domain.model.WeatherCondition
 import com.meteocompare.app.domain.model.WeatherModel
 import com.meteocompare.app.domain.repository.CityRepository
@@ -51,7 +63,7 @@ import kotlinx.coroutines.withContext
  * sealed interface car les trois cas (Loading, Loaded, Error) sont
  * mutuellement exclusifs et l'UI fait un `when` exhaustif dessus.
  */
-sealed interface ConfidenceExplanationUiState {
+internal sealed interface ConfidenceExplanationUiState {
 
     data object Loading : ConfidenceExplanationUiState
 
@@ -75,7 +87,15 @@ sealed interface ConfidenceExplanationUiState {
         val variableBreakdowns: List<VariableBreakdown>,
         val contributingModels: List<WeatherModel>,
         /** Condition actuelle de la ville, utilisee par le theme d'accent. */
-        val currentCondition: WeatherCondition? = null
+        val currentCondition: WeatherCondition? = null,
+        val engine: ForecastEngine = ForecastEngine.DEFAULT,
+        val daily: SimplifiedTimelinePoint? = null,
+        val hours: List<ExplanationHour> = emptyList(),
+        val wetTypes: Map<WeatherModel, WeatherCondition> = emptyMap(),
+        val nativeRainProbabilities: Map<WeatherModel, Int> = emptyMap(),
+        val failedModels: List<WeatherModel> = emptyList(),
+        val apparent: List<ApparentExplanation> = emptyList(),
+        val cloudLayers: List<CloudLayerHour> = emptyList()
     ) : ConfidenceExplanationUiState
 
     data class Error(val message: String) : ConfidenceExplanationUiState
@@ -99,7 +119,19 @@ data class ModelValue(
     val value: Double
 )
 
-enum class VariableKind { TEMP_MAX, TEMP_MIN, PRECIPITATION, WIND_MAX }
+enum class VariableKind { TEMP_MAX, TEMP_MIN, PRECIPITATION, WIND_MAX, GUST_MAX }
+
+internal data class ApparentExplanation(
+    val minimum: Boolean,
+    val models: List<ModelValue>,
+    val consensus: ForecastConsensus.Continuous
+)
+
+internal data class ExplanationHour(
+    val instant: Instant,
+    val point: SimplifiedTimelinePoint?,
+    val cloudAgreement: Int?
+)
 
 @HiltViewModel
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -110,6 +142,7 @@ class ConfidenceExplanationViewModel @Inject constructor(
     private val forecastRepository: ForecastRepository,
     private val userPreferences: UserPreferencesRepository,
     private val confidenceCalculator: ConfidenceCalculator,
+    private val engineContextProvider: ForecastEngineContextProvider,
     @param:DefaultDispatcher private val computationDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val clock: Clock = Clock.systemUTC()
 ) : ViewModel() {
@@ -127,12 +160,14 @@ class ConfidenceExplanationViewModel @Inject constructor(
 
     private val _state =
         MutableStateFlow<ConfidenceExplanationUiState>(ConfidenceExplanationUiState.Loading)
-    val state: StateFlow<ConfidenceExplanationUiState> = _state.asStateFlow()
+    internal val state: StateFlow<ConfidenceExplanationUiState> = _state.asStateFlow()
 
     private val resultMutex = Mutex()
     private var loadJob: Job? = null
     private var latestFetchedAt: Instant? = null
     private var latestModels: Set<WeatherModel> = emptySet()
+    private var latestEngine: ForecastEngine? = null
+    private var latestForecast: CityForecast? = null
 
     init {
         observeExternalForecastUpdates()
@@ -149,7 +184,7 @@ class ConfidenceExplanationViewModel @Inject constructor(
                 val date = targetDate ?: return@collect
                 if (forecast.city.id != cityId) return@collect
                 runSuspendCatching {
-                    applyResult(forecast.city, date, ApiResult.Success(forecast))
+                    applyResult(forecast.city, date, ApiResult.Success(forecast), engine = userPreferences.observeForecastEngine().first())
                 }.onFailure { error ->
                     android.util.Log.w(
                         "MeteoCompare/Confidence",
@@ -205,8 +240,11 @@ class ConfidenceExplanationViewModel @Inject constructor(
                             maxCacheAgeMs = maxCacheAgeMs
                         ).map { result -> models.toSet() to result }
                     }
-                    .collect { (models, result) ->
-                        applyResult(city, date, result, expectedModels = models)
+                    .combine(userPreferences.observeForecastEngine().distinctUntilChanged()) { (models, result), engine ->
+                        Triple(models, result, engine)
+                    }
+                    .collect { (models, result, engine) ->
+                        applyResult(city, date, result, expectedModels = models, engine = engine)
                     }
             }.onFailure { error ->
                 android.util.Log.w(
@@ -227,7 +265,8 @@ class ConfidenceExplanationViewModel @Inject constructor(
         city: City,
         date: LocalDate,
         result: ApiResult<CityForecast>,
-        expectedModels: Set<WeatherModel>? = null
+        expectedModels: Set<WeatherModel>? = null,
+        engine: ForecastEngine
     ) = resultMutex.withLock {
         when (result) {
             is ApiResult.Success -> {
@@ -240,33 +279,88 @@ class ConfidenceExplanationViewModel @Inject constructor(
                     latestModels != expectedModels
                 val isSameVersion = currentAt != null &&
                     incomingAt == currentAt &&
-                    incomingModels == latestModels
-                if ((isOlder && !isModelSelectionTransition) || isSameVersion) {
-                    return@withLock
-                }
+                    incomingModels == latestModels && engine == latestEngine
+                if (isSameVersion) return@withLock
+                // An engine preference change must re-evaluate the newest accepted
+                // snapshot, not restore an older cache emission after an external refresh.
+                val accepted = if (isOlder && !isModelSelectionTransition) {
+                    if (engine == latestEngine) return@withLock
+                    latestForecast ?: return@withLock
+                } else result.data
                 val loaded = withContext(computationDispatcher) {
-                    buildLoadedState(city, date, result.data)
+                    buildLoadedState(city, date, accepted, engine)
                 }
-                latestFetchedAt = incomingAt
-                latestModels = incomingModels
+                latestForecast = accepted
+                latestFetchedAt = accepted.fetchedAt
+                latestModels = accepted.seriesByModel.keys + accepted.errors.keys
+                latestEngine = engine
                 _state.value = loaded
             }
             is ApiResult.Error -> {
                 // Si un cache ou un refresh précédent est déjà affiché, une
                 // panne réseau ne détruit pas l'explication utile.
-                if (_state.value !is ConfidenceExplanationUiState.Loaded) {
+                val retained = latestForecast
+                if (retained != null && latestEngine != engine) {
+                    _state.value = withContext(computationDispatcher) { buildLoadedState(city, date, retained, engine) }
+                    latestEngine = engine
+                } else if (_state.value !is ConfidenceExplanationUiState.Loaded) {
                     _state.value = ConfidenceExplanationUiState.Error(result.message)
                 }
             }
         }
     }
 
-    private fun buildLoadedState(
+    private suspend fun buildLoadedState(
         city: City,
         date: LocalDate,
-        forecast: CityForecast
+        forecast: CityForecast,
+        engine: ForecastEngine
     ): ConfidenceExplanationUiState {
-        val dayConfidence = confidenceCalculator.dayConfidence(forecast, date)
+        val now = clock.instant()
+        val engineContext = engineContextProvider.build(forecast, engine, now)
+        val dayConfidence = confidenceCalculator.dayConfidence(forecast, date, engineContext)
+        val zone = resolveZoneOrUtc(city.timezone)
+        val start = date.atStartOfDay(zone).toInstant()
+        val end = date.plusDays(1).atStartOfDay(zone).toInstant()
+        val hourCount = Duration.between(start, end).toHours().toInt()
+        val daily = buildSimplifiedTimeline(forecast, DisplayMode.DAILY, start, engineContext,
+            dailyHorizonDays = 1, captureConditionVotes = true).firstOrNull { it.date == date }
+            ?.copy(convectivePotential = forecast.dailyConvectivePotential(date, zone))
+        val hourly = buildSimplifiedTimeline(forecast, DisplayMode.HOURLY, start, engineContext,
+            hourlyHorizonHours = hourCount.coerceAtLeast(1)).associateBy { it.instant }
+        // Calculator takes the first N *available* timestamps, not a local date.
+        val horizon = forecast.seriesByModel.values.flatMap { it.hourly.timestamps }.distinct().size
+        val cloud = confidenceCalculator.hourlyCloudConfidence(forecast, horizon, engineContext)
+            .associateBy { it.timestamp }
+        val hours = (0 until hourCount).map { offset ->
+            val instant = start.plusSeconds(offset * 3600L)
+            ExplanationHour(instant, hourly[instant], cloud[instant]?.percent)
+        }
+        val wetTypes = forecast.seriesByModel.mapNotNull { (model, series) ->
+            val idx = series.daily.indexOfDate(date)
+            WeatherCondition.fromWmoCode(series.daily.weatherCode.getOrNull(idx))?.takeIf {
+                !it.isSky && it != WeatherCondition.FOG && it != WeatherCondition.UNKNOWN
+            }?.let { model to it }
+        }.toMap()
+        val nativeRainProbabilities = forecast.seriesByModel.mapNotNull { (model, series) ->
+            series.daily.precipitationProbabilityMax.getOrNull(series.daily.indexOfDate(date))
+                ?.takeIf { it in 0..100 }?.let { model to it }
+        }.toMap()
+        // The Today Summary uses these same family-balanced felt-temperature
+        // thresholds, independently of the seven-dimension daily score.
+        val atmospheric = forecast.seriesByModel.mapValues { (_, series) -> series.dailyAtmosphericMetrics(date, zone) }
+        val apparent = listOf(true, false).map { minimum ->
+            val values = atmospheric.mapNotNull { (model, metrics) ->
+                (if (minimum) metrics.apparentMinC else metrics.apparentMaxC)?.let { ModelValue(model, it) }
+            }.sortedBy { it.model.resolutionKm }
+            ApparentExplanation(minimum, values, ForecastConsensus.continuous(
+                values.map { ForecastConsensus.Entry(it.model, it.value) }, tightStdDev = 0.5, wideStdDev = 3.0))
+        }
+        // The existing layer builder accepts at most 24 hours; split a 25-hour
+        // civil day at its real UTC hour boundary, without losing the repeated hour.
+        val layers = (0 until hourCount step 24).flatMap { offset ->
+            buildCloudLayersTimeline(forecast, start.plusSeconds(offset * 3600L), minOf(24, hourCount - offset))
+        }
         val breakdowns = buildBreakdowns(forecast, date)
         // Modèles "contributeurs" = ceux qui apparaissent dans AU MOINS une
         // breakdown. distinct() préserve l'ordre d'apparition, puis on
@@ -274,6 +368,9 @@ class ConfidenceExplanationViewModel @Inject constructor(
         // pertinent pour la section éducative qui parle de résolution.
         val contributing = breakdowns
             .flatMap { it.perModel.map { mv -> mv.model } }
+            .plus(wetTypes.keys)
+            .plus(nativeRainProbabilities.keys)
+            .plus(forecast.seriesByModel.filterValues { series -> series.hourly.timestamps.any { it >= start && it < end } }.keys)
             .distinct()
             .sortedBy { it.resolutionKm }
 
@@ -285,18 +382,24 @@ class ConfidenceExplanationViewModel @Inject constructor(
             contributingModels = contributing,
             currentCondition = confidenceCalculator.currentWeatherCondition(
                 forecast = forecast,
-                now = clock.instant()
-            )
+                now = now
+            ),
+            engine = engine,
+            daily = daily,
+            hours = hours,
+            wetTypes = wetTypes,
+            nativeRainProbabilities = nativeRainProbabilities,
+            failedModels = forecast.errors.keys.sortedBy { it.displayName },
+            apparent = apparent,
+            cloudLayers = layers
         )
     }
 
     /**
      * Extrait les valeurs par modèle pour chaque variable, pour la date demandée.
      *
-     * On itère explicitement sur les 4 variables plutôt que de réfléchir une
-     * abstraction "extracteur générique" — il n'y en a que 4 et elles ont
-     * chacune leur logique de tri (résolution pour T° et vent ; pluie en mm
-     * croissants pour mieux voir le split sec/pluie).
+     * Les cinq mesures natives sont triées par résolution, sauf les cumuls
+     * de pluie (ordre croissant pour distinguer les scénarios secs et humides).
      */
     private fun buildBreakdowns(
         forecast: CityForecast,
@@ -319,7 +422,7 @@ class ConfidenceExplanationViewModel @Inject constructor(
 
         fun collect(extract: (ModelAt) -> Double?): List<ModelValue> =
             modelsAtDate.mapNotNull { ma ->
-                extract(ma)?.let { ModelValue(ma.model, it) }
+                extract(ma)?.takeIf(Double::isFinite)?.let { ModelValue(ma.model, it) }
             }.sortedBy { it.model.resolutionKm }
 
         collect { it.series.daily.tempMax.getOrNull(it.idx) }
@@ -335,7 +438,7 @@ class ConfidenceExplanationViewModel @Inject constructor(
         // les modèles "secs" se regroupent en haut, les "pluvieux" en bas —
         // visuellement on voit immédiatement s'il y a un désaccord.
         val precip = modelsAtDate.mapNotNull { ma ->
-            ma.series.daily.precipitationSum.getOrNull(ma.idx)?.let {
+            ma.series.daily.precipitationSum.getOrNull(ma.idx)?.takeIf { it.isFinite() && it >= 0 }?.let {
                 ModelValue(ma.model, it)
             }
         }.sortedBy { it.value }
@@ -346,6 +449,10 @@ class ConfidenceExplanationViewModel @Inject constructor(
         collect { it.series.daily.windSpeedMax.getOrNull(it.idx) }
             .takeIf { it.isNotEmpty() }
             ?.let { result += VariableBreakdown(VariableKind.WIND_MAX, it) }
+
+        collect { it.series.daily.windGustsMax.getOrNull(it.idx) }
+            .takeIf { it.isNotEmpty() }
+            ?.let { result += VariableBreakdown(VariableKind.GUST_MAX, it) }
 
         return result
     }

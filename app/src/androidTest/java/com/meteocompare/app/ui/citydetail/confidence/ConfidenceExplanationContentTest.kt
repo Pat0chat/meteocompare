@@ -1,6 +1,8 @@
 package com.meteocompare.app.ui.citydetail.confidence
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -56,6 +58,26 @@ class ConfidenceExplanationContentTest {
         TestFixtures.paris.locationDetails.forEach { detail ->
             composeRule.onNodeWithText(detail).assertIsDisplayed()
         }
+        composeRule.onNodeWithTag("convergence_scroll").performScrollToNode(hasTestTag("convergence_dimensions"))
+        composeRule.onNodeWithTag("convergence_dimensions").assertIsDisplayed()
+        composeRule.onNodeWithTag("convergence_scroll").performScrollToNode(hasTestTag("convergence_precipitation"))
+        composeRule.onNodeWithTag("convergence_precipitation").assertIsDisplayed()
+        val rain = "convergence_precipitation"
+        val temp = "convergence_var_TEMP_MAX"
+        composeRule.onNodeWithTag("${rain}_details").assertDoesNotExist()
+        composeRule.onNodeWithTag("${rain}_toggle").performClick()
+        composeRule.onNodeWithTag("${rain}_details").assertExists()
+        composeRule.onNodeWithTag("convergence_scroll").performScrollToNode(hasTestTag("${temp}_toggle"))
+        composeRule.onNodeWithTag("${temp}_details").assertDoesNotExist()
+        composeRule.onNodeWithTag("${temp}_toggle").performClick()
+        composeRule.onNodeWithTag("${temp}_details").assertExists()
+        composeRule.onNodeWithTag("${temp}_toggle").performClick()
+        composeRule.onNodeWithTag("${temp}_details").assertDoesNotExist()
+        // Opening and closing temperature must not reset the precipitation card.
+        composeRule.onNodeWithTag("convergence_scroll").performScrollToNode(hasTestTag("${rain}_toggle"))
+        composeRule.onNodeWithTag("${rain}_details").assertExists()
+        composeRule.onNodeWithTag("${rain}_toggle").performClick()
+        composeRule.onNodeWithTag("${rain}_details").assertDoesNotExist()
         composeRule.onNodeWithTag(TAG_CONFIDENCE_EXPLANATION_BACK).performClick()
         assertTrue(backed)
     }

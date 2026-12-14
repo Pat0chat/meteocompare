@@ -125,7 +125,7 @@
 
     <string name="models_analysed_one">%d model analysed</string>
     <string name="models_analysed_many">%d models analysed</string>
-    <string name="confidence_badge_percent">%d%% convergence</string>
+
     <string name="models_unavailable">Models unavailable</string>
     <string name="no_daily_data">No daily data</string>
     <string name="forecast_error_no_today">No forecast data for today</string>
@@ -350,23 +350,16 @@
     <string name="confidence_verdict_medium">Model convergence is partial. Exact values remain uncertain.</string>
     <string name="confidence_verdict_low">The models diverge strongly. Treat exact values with caution.</string>
 
-    <string name="confidence_summary_converged">All models cluster around %1$s%2$s</string>
 
-    <string name="confidence_summary_spread">Between %1$s and %2$s%3$s (%4$s%3$s spread)</string>
-    <string name="confidence_precip_all_dry">All models forecast dry weather</string>
 
     <string name="confidence_precip_all_rain">All predict rain: between %1$s and %2$s %3$s</string>
 
-    <string name="confidence_precip_divided">%1$d/%2$d models predict rain</string>
 
-    <string name="confidence_model_resolution">resolution %s</string>
 
-    <string name="confidence_interp_high">High inter-model convergence: the scenarios are close at this lead time.</string>
-    <string name="confidence_interp_medium">Moderate convergence: scenarios differ; the weighted median remains only a central reference.</string>
-    <string name="confidence_interp_low">Low convergence: the available scenarios are dispersed at this lead time.</string>
-    <string name="confidence_interp_precip_dry">No available model forecasts precipitation at this lead time.</string>
-    <string name="confidence_interp_precip_rain">All available models forecast rain, with different intensities.</string>
-    <string name="confidence_interp_precip_divided">Typical divergence for transitional situations (fronts, scattered showers). Watch the next run.</string>
+
+
+
+
 
     <string name="confidence_section_why">Why models differ</string>
     <string name="confidence_why_resolution_body">A model\'s resolution is the size of each computational grid cell. The finer it is, the better the model captures local phenomena like convective showers, terrain effects or sea breezes. But this comes at a cost: very high-resolution models are expensive to run and their forecast horizon is short.</string>
@@ -891,11 +884,11 @@
     <string name="help_hierarchical_precip_body">Rainy or wintry situations are grouped first, then resolved between rain, drizzle, snow, freezing rain, showers, or thunderstorms.</string>
     <string name="help_hierarchical_note" formatted="false">Schematic example of family votes (72% / 28%), not a chance of rain. A daily WMO code may describe the most severe event rather than the predominant condition.</string>
     <string name="help_section_4_title">Model agreement</string>
-    <string name="help_section_4_body">Convergence shows whether models forecast similar conditions. Displayed ranges describe the spread of forecasts; they are not automatically probability intervals. Strong agreement can still be wrong.</string>
+    <string name="help_section_4_body">Convergence measures agreement between models, not the probability of a correct forecast. Tap the convergence badge in the daily details to open “Why this convergence?”. The overall score averages the available dimensions among seven: maximum and minimum temperatures, precipitation occurrence and amount, maximum mean wind, maximum gusts and maximum wet WMO precipitation type.\n\nScroll through the hourly matrix and select an hour to inspect values and cloud layers. Charts compare models with the central value of the selected engine. Rain probability is distinct from agreement on its occurrence or amount.\n\nMin–max ranges (pressure, humidity, dew point, clouds, etc.) describe spread, not probability intervals. Apparent temperature, conditions, CAPE and sunshine provide complementary information. UV and historical confidence have a different source or meaning. A dash means agreement cannot be calculated, not a zero score.</string>
     <string name="help_convergence_strong_title">Strong convergence</string>
-    <string name="help_convergence_strong_body">When models tell a similar story, MeteoCompare shows tighter ranges and higher confidence.</string>
+    <string name="help_convergence_strong_body">Models are close on the dimension considered. Even strong agreement does not guarantee a correct forecast.</string>
     <string name="help_convergence_uncertain_title">Divergence / uncertainty</string>
-    <string name="help_convergence_uncertain_body">When models split apart, the app makes the spread visible and calls attention to uncertainty.</string>
+    <string name="help_convergence_uncertain_body">Models disagree on the dimension considered. Low agreement on rainfall amounts can coexist with strong agreement on occurrence.</string>
     <string name="help_footer_note">MeteoCompare is a weather-analysis support tool. It highlights convergence and divergence between models, but it does not replace human expertise.</string>
 
     <string name="help_condition_step_native">First use the model’s native hourly WMO code: sky, rain, snow, fog, thunderstorm…</string>
@@ -914,7 +907,7 @@
     <string name="help_sunshine_clouds_body">Low, middle, high and total clouds support a cautious optical estimate. Missing cloud data is never treated as zero.</string>
     <string name="help_sunshine_note">Hours are aligned to their real intervals. A daily estimate requires data for all daylight hours and a majority of model families. Radiation and clouds are only proxies, even under overcast skies. This is not a ground measurement.</string>
     <string name="help_section_6_title">Understanding forecasts</string>
-    <string name="help_section_6_body">Ordinary weather icons no longer carry an estimated marker. A symbol can indicate major disagreement or partial data. A second icon indicates an additional weather event. Tap an icon for a simple explanation.</string>
+    <string name="help_section_6_body">Symbols describe forecast presentation and data quality. Tap a weather icon to read its diagnostic. A second icon may represent an additional event, not a competing forecast.</string>
     <string name="help_engines_compute_variables">These engines then compute the variables</string>
     <plurals name="home_scenario_hidden_variants">
         <item quantity="one">+ %1$d other variant not shown · %2$d/%3$d models</item>
@@ -1342,9 +1335,9 @@
     <string name="weather_precip_type_uncertain">Precipitation</string>
     <string name="condition_episode_summary">Expected episodes</string>
     <string name="condition_variable_sky">Variable sky (divergent scenarios)</string>
-    <string name="convergence_occurrence_dimension">Precipitation occurrence: %1$d %%</string>
-    <string name="convergence_intensity_dimension">Intensity (amounts and gusts): %1$d %%</string>
-    <string name="convergence_type_dimension">Maximum wet WMO type: %1$d %%</string>
+
+
+
     <string name="convergence_comprehensive_explanation">Overall score: mean of available agreement scores for temperatures, occurrence, amounts, wind, gusts and maximum wet WMO type. Not probabilities of accuracy.</string>
     <string name="condition_episode_icon">Episode: %1$s</string>
 
@@ -1441,4 +1434,43 @@
     <string name="home_scenario_timing_late">%1$s · mainly later</string>
     <string name="home_scenario_timing_throughout">%1$s · across the period</string>
     <string name="home_scenario_fog_windows">Possible fog: %1$s</string>
+
+    <!-- Convergence explanation dashboard -->
+    <string name="explain_dimensions_available">%1$d/%2$d computable dimensions</string>
+    <string name="explain_dimensions">Agreement by dimension</string>
+    <string name="explain_occurrence">Precipitation occurrence</string>
+    <string name="explain_amount">Precipitation amount</string>
+    <string name="explain_wet_type">Maximum wet WMO type</string>
+    <string name="explain_missing" formatted="false">—: agreement unavailable, for example when fewer than two independent families contribute. Does not mean 0%.</string>
+    <string name="explain_models_families">%1$d models · %2$d families</string>
+    <string name="explain_hourly">Hourly agreement</string>
+    <string name="explain_hourly_guide">Scroll horizontally. Each cell shows agreement at a local hour. The hourly overall score uses temperature, occurrence, wind and condition; amounts and clouds are supplementary.</string>
+    <string name="explain_condition">Weather conditions</string>
+    <string name="explain_native_pop">Native maximum probabilities by model</string>
+    <string name="explain_native_type_guide">The daily WMO code represents the maximum wet phenomenon supplied by the model, not the dominant condition of the day. Only wet codes contribute.</string>
+    <string name="explain_coverage">Coverage: %1$s</string>
+    <string name="explain_sky">Sky agreement</string>
+    <string name="explain_phase">Phase agreement</string>
+    <string name="explain_other">Other data and spread</string>
+    <string name="explain_ranges_only">Min–max ranges describe available values, not an overall score or a probability interval. Each variable has its own scale.</string>
+    <string name="explain_uv_history">UV comes from a separate forecast without inter-model agreement. Local historical confidence measures past day-ahead performance, not agreement for this day.</string>
+    <string name="convergence_intensity_dimension">Intensity (amounts and gusts): %1$d %%</string>
+    <string name="help_status_diagnostics">The five statuses below are technical diagnostics. ✓ and ≈ are not added to ordinary weather icons. ≠ and ◔ may indicate alternatives or partial coverage; simplified weather wording may replace these markers. — means no usable forecast.</string>
+    <string name="help_calc_engines_title">How the four engines calculate the central value</string>
+    <string name="help_calc_engines_body" formatted="false">Related models share their weight: with equal local weights, two siblings together count as much as one model from another family. Multi-consensus starts from a weighted median, reduces the influence of distant values and then takes a weighted mean.\n\nCalibration adjusts certain biases for Tmax, maximum wind and rain at leads D+1…D+7, with at least 14 samples per profile, sufficient coverage and at least two calibrated families. Scenarios looks for two distinct groups; a dominant group must carry at least 55 %. Adaptive combines engines according to available evidence. Insufficient evidence may trigger a fallback to Multi-consensus. Agreement uses raw values, not the adjusted central value.</string>
+    <string name="help_calc_conditions_title">How the weather icon is chosen</string>
+    <string name="help_calc_conditions_body" formatted="false">Each model is interpreted separately: native WMO code or a deduction from available data. Consensus first examines dry/wet, then sky or precipitation phase/type. Families share weights; alternatives and coverage are retained. Day, night and full-day conditions use actual slot durations, not raw row counts. Coverage below 75 % may produce an incomplete diagnostic. Hazards and secondary events may remain visible even when the central amount is zero.</string>
+    <string name="help_calc_scores_title">How agreement scores are calculated</string>
+    <string name="help_calc_scores_body" formatted="false">Weighted standard deviation σ measures raw values around their mean. At least two families are needed. Score is 100 % up to tight threshold a, 0 % from wide threshold b, and between them: 100 × (b − σ) / (b − a), rounded.\n\nThresholds a → b: temperature and feels-like 0.5 → 3 °C; wind and gusts 2 → 12 km/h; hourly clouds 10 → 50 percentage points; daily amounts 1 → 8 mm, hourly 0.5 → 4 mm; occurrence 5 → 30 percentage points. Example: σ = 1.5 °C gives 60 %. Wet WMO type is the weighted share of the dominant type, excluding dry sky and fog. Daily overall is the mean of the available scores among the seven (integer part). Hourly overall averages available temperature, occurrence, wind and condition scores (rounded); amount and clouds remain separate. For occurrence, σ is calculated across family-mean probabilities, not rainfall amounts.</string>
+    <string name="help_calc_rain_title">How rain is calculated</string>
+    <string name="help_calc_rain_body" formatted="false">Risk = weighted mean of native probabilities; if absent, 100 % when amount exceeds 0.1 mm, otherwise 0 %. Daily native probability is the supplied daily maximum, not a product of hourly risks. The engine may adjust risk using history.\n\nAmount if wet = engine central value among wet amounts only; amount agreement = spread of all known amounts, including zero. If unrounded risk reaches 50 %, central amount is the available conditional amount; otherwise 0 mm (if amounts are known). Expected amount = risk × conditional amount. Example: risk 40 %, amount if wet 10 mm → central 0 mm, expected 4 mm. Three families all giving 40 % have 100 % occurrence agreement. This is not a probability of correctness.</string>
+    <string name="help_calc_other_title">How other variables are calculated</string>
+    <string name="help_calc_other_body" formatted="false">Feels-like: supplied hourly values, model extrema, then engine without calibration. Pressure: daily mean per model, then engine; humidity and dew point: daily means then family-balanced median. These aggregates require at least half the valid local hours.\n\nClouds: daily mean per model (at least 75 % of hours, distributed across the day), then engine; layers can overlap and do not add up. Wind direction: circular mean of valid directions with nonzero wind (359° and 1° give north). CAPE: model median each hour, then daily peak of that median; instability alone does not predict a storm. UV: separate forecast, no consensus. Min–max ranges describe available values, not a guarantee.</string>
+    <string name="help_calc_history_title">How historical reliability is calculated</string>
+    <string name="help_calc_history_body" formatted="false">Past forecasts are compared with historical references for Tmax, rain total and maximum wind, separately at leads D+1…D+7. Error = forecast − reference; bias = signed mean; MAE = mean absolute error. The descriptive score combines accuracy (42 %), bias (20 %), consistency (16 %), closeness within tolerance (17 %) and coverage (5 %). The first three components decay exponentially with error, absolute bias and standard deviation. At least 14 samples are required. This is not current agreement.</string>
+    <string name="help_calc_sun_title">How sunshine duration is aggregated</string>
+    <string name="help_calc_sun_body">For each slot, native duration comes first, then direct radiation, then cloud-based estimation. Duration is capped at the daylight portion of the slot. Example: sunrise at 7:40 means at most 20 minutes of sun in the 7–8 am slot. The engine takes the median within each family, then the median across families; a majority of expected families is required. Daily total sums daylight slots without filling gaps. Bounds come from assumptions and families, not a confidence interval.</string>
+    <string name="help_calc_evolution_title">Forecast evolution, climate and marine data</string>
+    <string name="help_calc_evolution_body" formatted="false">Evolution: compare the same models for the same date about 24, 48 and 72 hours apart. The median of model-by-model differences gives the revision; at least two common models are required. A direction needs at least 60 % of models, with stable bands ±0.5 °C, ±1 mm or ±3 km/h.\n\nClimate: roughly ten years of ERA5 for the same calendar day, not an official thirty-year normal. Temperature anomaly is the median of forecast extrema minus the matching reference; indicative thresholds are ±3 and ±5 °C.\n\nMarine: sea-level heights come from a separate forecast. Hourly peaks and troughs give estimated tides; 24-hour range is max − min. These are not official navigation tide times.</string>
+    <string name="convergence_expand_hint">Tap a card to show or hide its details. Main values remain visible.</string>
 </resources>

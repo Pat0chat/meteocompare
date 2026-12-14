@@ -31,6 +31,36 @@ class HelpExplainerContractTest(unittest.TestCase):
                 for key in REQUIRED:
                     self.assertTrue(values[key] and len(values[key]) > 6, (locale, key))
 
+    def test_optional_calculation_details_are_localized_and_percent_literals_safe(self):
+        code = SCREEN.read_text(encoding='utf-8')
+        topics = ('engines', 'conditions', 'scores', 'rain', 'other', 'history', 'sun', 'evolution')
+        for topic in topics:
+            self.assertIn(f'CalculationDetail(R.string.help_calc_{topic}_title, R.string.help_calc_{topic}_body', code)
+        self.assertIn('rememberSaveable { mutableStateOf(false) }', code)
+        for locale in LOCALES:
+            values = {node.attrib['name']: node for node in ET.parse(RES / locale / 'strings.xml').findall('./string')}
+            self.assertTrue(values['help_status_diagnostics'].text)
+            for topic in topics:
+                self.assertTrue(values[f'help_calc_{topic}_title'].text)
+                body = values[f'help_calc_{topic}_body']
+                self.assertGreater(len(body.text), 100)
+                if '%' in body.text:
+                    self.assertEqual('false', body.get('formatted'))
+
+    def test_convergence_cards_reuse_accessible_header_and_preserve_summary(self):
+        source = (SCREEN.parent.parent / 'citydetail/confidence/ConfidenceExplanationScreen.kt').read_text(encoding='utf-8')
+        self.assertIn('private fun ExpandablePanel(', source)
+        self.assertIn('rememberSaveable { mutableStateOf(false) }', source)
+        self.assertIn('CollapsibleSectionHeader(', source)
+        self.assertIn('subtitle = summary', source)
+        for tag in ('convergence_precipitation', 'convergence_conditions', 'convergence_var_',
+                    'convergence_felt_', 'convergence_cloud', 'convergence_pressure', 'convergence_humidity',
+                    'convergence_dew', 'convergence_cape', 'convergence_sunshine'):
+            self.assertIn(tag, source)
+        self.assertIn('item("header") { HeaderCard(state) }', source)
+        self.assertIn('item("scores") { ScoreOverview(state.dayConfidence) }', source)
+        self.assertIn('item("hours") { HourlyOverview(state) }', source)
+
     def test_description_is_preserved_and_sections_present(self):
         code = SCREEN.read_text(encoding='utf-8')
         self.assertIn('stringResource(R.string.help_subtitle)', code)

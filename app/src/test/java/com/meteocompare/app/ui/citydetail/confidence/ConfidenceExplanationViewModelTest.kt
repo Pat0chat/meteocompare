@@ -14,6 +14,8 @@ import com.meteocompare.app.domain.model.WeatherModel
 import com.meteocompare.app.domain.repository.CityRepository
 import com.meteocompare.app.domain.repository.ForecastRepository
 import com.meteocompare.app.domain.repository.UserPreferencesRepository
+import com.meteocompare.app.domain.model.ForecastEngine
+import com.meteocompare.app.domain.usecase.ForecastEngineContextProvider
 import com.meteocompare.app.domain.usecase.ConfidenceCalculator
 import com.meteocompare.app.domain.usecase.EqualWeighting
 import com.meteocompare.app.ui.navigation.Destinations
@@ -55,6 +57,7 @@ class ConfidenceExplanationViewModelTest {
     private val favorites = MutableStateFlow(listOf(paris))
     private val enabledModels = MutableStateFlow(listOf(WeatherModel.GFS, WeatherModel.ICON_EU))
     private val refreshInterval = MutableStateFlow(RefreshInterval.DEFAULT)
+    private val engine = MutableStateFlow(ForecastEngine.DEFAULT)
     private val forecastResults = MutableStateFlow<ApiResult<CityForecast>>(ApiResult.Success(forecast()))
     private val forecastUpdates = MutableSharedFlow<CityForecast>(extraBufferCapacity = 1)
 
@@ -71,6 +74,7 @@ class ConfidenceExplanationViewModelTest {
     private val preferences: UserPreferencesRepository = mockk(relaxed = true) {
         every { observeEnabledModels() } returns enabledModels
         every { observeRefreshInterval() } returns refreshInterval
+        every { observeForecastEngine() } returns engine
     }
     private val calculator = ConfidenceCalculator(EqualWeighting())
 
@@ -80,6 +84,7 @@ class ConfidenceExplanationViewModelTest {
         favorites.value = listOf(paris)
         enabledModels.value = listOf(WeatherModel.GFS, WeatherModel.ICON_EU)
         refreshInterval.value = RefreshInterval.DEFAULT
+        engine.value = ForecastEngine.DEFAULT
         forecastResults.value = ApiResult.Success(forecast())
     }
 
@@ -134,6 +139,28 @@ class ConfidenceExplanationViewModelTest {
         )
         assertEquals(WeatherCondition.RAIN, loaded.currentCondition)
         assertTrue(loaded.dayConfidence.tempMax != null)
+    }
+
+    @Test
+    fun `selected day has a complete local clock grid with missing hours kept missing`() = runTest(dispatcher) {
+        val loaded = viewModel().state.value as ConfidenceExplanationUiState.Loaded
+        assertEquals(24, loaded.hours.size)
+        assertEquals(date, loaded.hours.first().instant.atZone(java.time.ZoneId.of(paris.timezone)).toLocalDate())
+        assertTrue(loaded.hours.first().point == null)
+        assertTrue(loaded.hours.any { it.point != null })
+        assertTrue(loaded.hours.first().cloudAgreement == null)
+    }
+
+    @Test
+    fun `engine preference updates explanation without a new forecast request`() = runTest(dispatcher) {
+        val vm = viewModel()
+        val initial = vm.state.value as ConfidenceExplanationUiState.Loaded
+        engine.value = ForecastEngine.SCENARIOS
+        testScheduler.runCurrent()
+        val updated = vm.state.value as ConfidenceExplanationUiState.Loaded
+        assertEquals(ForecastEngine.SCENARIOS, updated.engine)
+        assertEquals(initial.dayConfidence.comprehensiveConvergencePercent, updated.dayConfidence.comprehensiveConvergencePercent)
+        verify(exactly = 1) { forecastRepository.getCityForecastStream(any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -366,6 +393,7 @@ class ConfidenceExplanationViewModelTest {
         forecastRepository = forecastRepository,
         userPreferences = preferences,
         confidenceCalculator = calculator,
+        engineContextProvider = ForecastEngineContextProvider(mockk(relaxed = true)),
         computationDispatcher = dispatcher,
         clock = Clock.fixed(Instant.parse("2026-07-15T12:00:00Z"), ZoneOffset.UTC)
     )

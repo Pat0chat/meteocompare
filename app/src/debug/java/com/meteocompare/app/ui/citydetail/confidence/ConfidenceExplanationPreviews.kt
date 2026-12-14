@@ -1,7 +1,13 @@
 package com.meteocompare.app.ui.citydetail.confidence
 
 import androidx.compose.runtime.Composable
-import com.meteocompare.app.domain.model.WeatherModel
+import com.meteocompare.app.domain.model.WeatherCondition
+import com.meteocompare.app.domain.usecase.ConfidenceCalculator
+import com.meteocompare.app.domain.usecase.EqualWeighting
+import com.meteocompare.app.ui.citydetail.DisplayMode
+import com.meteocompare.app.ui.citydetail.buildSimplifiedTimeline
+import com.meteocompare.app.ui.citydetail.buildCloudLayersTimeline
+import com.meteocompare.app.core.util.resolveZoneOrUtc
 import com.meteocompare.app.ui.preview.MeteoPreviewSurface
 import com.meteocompare.app.ui.preview.MeteoScreenPreview
 import com.meteocompare.app.ui.preview.PreviewFixtures
@@ -9,52 +15,41 @@ import com.meteocompare.app.ui.preview.PreviewFixtures
 @MeteoScreenPreview
 @Composable
 private fun ConfidenceExplanationLoadedPreview() {
-    val breakdowns = listOf(
-        VariableBreakdown(
-            VariableKind.TEMP_MAX,
-            listOf(
-                ModelValue(WeatherModel.AROME_FRANCE_HD, 25.1),
-                ModelValue(WeatherModel.ICON_EU, 25.8),
-                ModelValue(WeatherModel.ECMWF, 26.0),
-                ModelValue(WeatherModel.GFS, 26.5)
-            )
-        ),
-        VariableBreakdown(
-            VariableKind.TEMP_MIN,
-            listOf(
-                ModelValue(WeatherModel.AROME_FRANCE_HD, 15.3),
-                ModelValue(WeatherModel.ICON_EU, 16.0),
-                ModelValue(WeatherModel.ECMWF, 16.2),
-                ModelValue(WeatherModel.GFS, 16.7)
-            )
-        ),
-        VariableBreakdown(
-            VariableKind.PRECIPITATION,
-            listOf(
-                ModelValue(WeatherModel.AROME_FRANCE_HD, 2.1),
-                ModelValue(WeatherModel.ICON_EU, 1.4),
-                ModelValue(WeatherModel.ECMWF, 3.0),
-                ModelValue(WeatherModel.GFS, 0.3)
-            )
-        ),
-        VariableBreakdown(
-            VariableKind.WIND_MAX,
-            listOf(
-                ModelValue(WeatherModel.AROME_FRANCE_HD, 20.0),
-                ModelValue(WeatherModel.ICON_EU, 23.0),
-                ModelValue(WeatherModel.ECMWF, 22.0),
-                ModelValue(WeatherModel.GFS, 26.0)
-            )
-        )
-    )
+    val forecast = PreviewFixtures.forecast()
+    val date = PreviewFixtures.today
+    val start = date.atStartOfDay(resolveZoneOrUtc(forecast.city.timezone)).toInstant()
+    val calculator = ConfidenceCalculator(EqualWeighting())
+    val hourly = buildSimplifiedTimeline(forecast, DisplayMode.HOURLY, start, hourlyHorizonHours = 24).associateBy { it.instant }
+    val cloud = calculator.hourlyCloudConfidence(forecast).associateBy { it.timestamp }
+    val breakdowns = VariableKind.entries.map { kind ->
+        VariableBreakdown(kind, forecast.seriesByModel.mapNotNull { (model, series) ->
+            val values = when (kind) {
+                VariableKind.TEMP_MAX -> series.daily.tempMax
+                VariableKind.TEMP_MIN -> series.daily.tempMin
+                VariableKind.PRECIPITATION -> series.daily.precipitationSum
+                VariableKind.WIND_MAX -> series.daily.windSpeedMax
+                VariableKind.GUST_MAX -> series.daily.windGustsMax
+            }
+            values.firstOrNull()?.let { ModelValue(model, it) }
+        })
+    }
     MeteoPreviewSurface {
         ConfidenceExplanationContent(
             state = ConfidenceExplanationUiState.Loaded(
                 city = PreviewFixtures.city,
                 date = PreviewFixtures.today,
-                dayConfidence = PreviewFixtures.dayConfidence(),
+                dayConfidence = calculator.dayConfidence(forecast, date),
                 variableBreakdowns = breakdowns,
-                contributingModels = PreviewFixtures.models
+                contributingModels = PreviewFixtures.models,
+                daily = buildSimplifiedTimeline(forecast, DisplayMode.DAILY, start, dailyHorizonDays = 1).firstOrNull(),
+                hours = List(24) { index ->
+                    val instant = start.plusSeconds(index * 3600L)
+                    ExplanationHour(instant, hourly[instant], cloud[instant]?.percent)
+                },
+                wetTypes = forecast.availableModels.associateWith { WeatherCondition.RAIN },
+                nativeRainProbabilities = forecast.availableModels.associateWith { 78 },
+                cloudLayers = buildCloudLayersTimeline(forecast, start, 24),
+                failedModels = forecast.errors.keys.toList()
             ),
             onBack = {}
         )

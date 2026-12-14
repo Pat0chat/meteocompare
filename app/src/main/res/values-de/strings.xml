@@ -124,7 +124,7 @@
 
     <string name="models_analysed_one">%d Modell analysiert</string>
     <string name="models_analysed_many">%d Modelle analysiert</string>
-    <string name="confidence_badge_percent">%d%% Konvergenz</string>
+
     <string name="models_unavailable">Modelle nicht verfügbar</string>
     <string name="no_daily_data">Keine Tagesdaten</string>
     <string name="forecast_error_no_today">Keine Vorhersagedaten für heute</string>
@@ -352,23 +352,16 @@ Daten</string>
     <string name="confidence_verdict_medium">Die Modellkonvergenz ist nur teilweise gegeben. Exakte Werte bleiben unsicher.</string>
     <string name="confidence_verdict_low">Die Modelle weichen stark voneinander ab. Exakte Werte sollten mit Vorsicht betrachtet werden.</string>
 
-    <string name="confidence_summary_converged">Alle Modelle liegen nahe bei %1$s%2$s</string>
 
-    <string name="confidence_summary_spread">Zwischen %1$s und %2$s%3$s (Streuung %4$s%3$s)</string>
-    <string name="confidence_precip_all_dry">Alle Modelle sagen trockenes Wetter voraus</string>
 
     <string name="confidence_precip_all_rain">Alle erwarten Regen: zwischen %1$s und %2$s %3$s</string>
 
-    <string name="confidence_precip_divided">%1$d/%2$d Modelle erwarten Regen</string>
 
-    <string name="confidence_model_resolution">Auflösung %s</string>
 
-    <string name="confidence_interp_high">Hohe Konvergenz zwischen Modellen: Die Szenarien liegen bei diesem Vorhersagehorizont nah beieinander.</string>
-    <string name="confidence_interp_medium">Mittlere Konvergenz: Die Szenarien unterscheiden sich; der gewichtete Median bleibt nur eine zentrale Referenz.</string>
-    <string name="confidence_interp_low">Geringe Konvergenz: Die verfügbaren Szenarien sind bei diesem Vorhersagehorizont deutlich gestreut.</string>
-    <string name="confidence_interp_precip_dry">Kein verfügbares Modell sagt für diesen Vorhersagehorizont Niederschlag voraus.</string>
-    <string name="confidence_interp_precip_rain">Alle verfügbaren Modelle sagen Regen voraus, jedoch mit unterschiedlicher Intensität.</string>
-    <string name="confidence_interp_precip_divided">Typische Divergenz in Übergangslagen (Fronten, einzelne Schauer). Den nächsten Lauf beobachten.</string>
+
+
+
+
 
     <string name="confidence_section_why">Warum Modelle voneinander abweichen</string>
     <string name="confidence_why_resolution_body">Die Auflösung eines Modells entspricht der Größe einer Zelle seines Rechengitters. Je feiner das Gitter, desto besser kann das Modell lokale Phänomene wie konvektive Schauer, Geländeeffekte oder Seewind erfassen. Das hat jedoch seinen Preis: Modelle mit sehr hoher Auflösung sind rechenintensiv und haben einen kurzen Vorhersagehorizont.</string>
@@ -875,11 +868,11 @@ Daten</string>
     <string name="help_hierarchical_precip_body">Regen- oder Wintersituationen werden zunächst gruppiert und dann zwischen Regen, Nieselregen, Schnee, gefrierendem Regen, Schauern oder Gewitter aufgelöst.</string>
     <string name="help_hierarchical_note" formatted="false">Schematisches Beispiel für Familien-Stimmen (72 % / 28 %), keine Regenwahrscheinlichkeit. Ein täglicher WMO-Code kann das schwerste Ereignis statt der vorherrschenden Bedingung beschreiben.</string>
     <string name="help_section_4_title">Übereinstimmung der Modelle</string>
-    <string name="help_section_4_body">Konvergenz zeigt, ob Modelle ähnliche Bedingungen vorhersagen. Die Bereiche zeigen die Streuung der Vorhersagen, nicht automatisch Wahrscheinlichkeitsintervalle. Auch starke Übereinstimmung kann falsch sein.</string>
+    <string name="help_section_4_body">Konvergenz misst die Übereinstimmung der Modelle, nicht die Wahrscheinlichkeit einer richtigen Vorhersage. Tippen Sie in den Tagesdetails auf die Konvergenzanzeige, um die Erklärung zu öffnen. Der Gesamtwert ist der Mittelwert der verfügbaren von sieben Dimensionen: Höchst- und Tiefsttemperatur, Auftreten und Menge von Niederschlag, maximaler mittlerer Wind, maximale Böen und maximaler WMO-Niederschlagstyp (ohne Trockenwetter).\n\nScrollen Sie durch die Stundenmatrix und wählen Sie eine Stunde aus, um Werte und Wolkenschichten anzuzeigen. Die Diagramme vergleichen die Modelle mit dem Zentralwert des gewählten Rechenverfahrens. Die Regenwahrscheinlichkeit ist von der Übereinstimmung über Auftreten oder Menge zu unterscheiden.\n\nMin–Max-Bereiche (Luftdruck, Feuchte, Taupunkt, Wolken usw.) beschreiben die Streuung, keine Wahrscheinlichkeitsintervalle. Gefühlte Temperatur, Wetterzustand, CAPE und Sonnenschein liefern Zusatzinformationen. UV und historische Zuverlässigkeit haben eine andere Herkunft oder Bedeutung. Ein Strich bedeutet, dass die Übereinstimmung nicht berechenbar ist, nicht den Wert null.</string>
     <string name="help_convergence_strong_title">Starke Konvergenz</string>
-    <string name="help_convergence_strong_body">Wenn die Modelle eine ähnliche Geschichte erzählen, zeigt MeteoCompare engere Bereiche und höheres Vertrauen.</string>
+    <string name="help_convergence_strong_body">Die Modelle liegen bei der betrachteten Dimension nahe beieinander. Auch starke Übereinstimmung garantiert keine richtige Vorhersage.</string>
     <string name="help_convergence_uncertain_title">Divergenz / Unsicherheit</string>
-    <string name="help_convergence_uncertain_body">Wenn die Modelle auseinanderlaufen, macht die App die Unterschiede sichtbar und weist auf Unsicherheit hin.</string>
+    <string name="help_convergence_uncertain_body">Die Modelle weichen bei der betrachteten Dimension voneinander ab. Geringe Übereinstimmung bei der Regenmenge kann mit hoher Übereinstimmung beim Auftreten einhergehen.</string>
     <string name="help_footer_note">MeteoCompare ist ein Hilfsmittel für die Wetteranalyse. Es hebt Konvergenzen und Divergenzen zwischen Modellen hervor, ersetzt aber keine menschliche Expertise.</string>
 
     <string name="help_condition_step_native">Zuerst der stündliche WMO-Code des Modells: Himmel, Regen, Schnee, Nebel, Gewitter…</string>
@@ -898,7 +891,7 @@ Daten</string>
     <string name="help_sunshine_clouds_body">Tiefe, mittlere, hohe und gesamte Bewölkung erlauben eine vorsichtige optische Schätzung. Fehlende Werte gelten nie als null.</string>
     <string name="help_sunshine_note">Die Stunden werden ihren tatsächlichen Intervallen zugeordnet. Eine Tagesschätzung erfordert Daten für alle Tageslichtstunden und eine Mehrheit der Modellfamilien. Strahlung und Wolken liefern nur Näherungen, auch bei bedecktem Himmel. Es ist keine Bodenmessung.</string>
     <string name="help_section_6_title">Vorhersagen verstehen</string>
-    <string name="help_section_6_body">Normale Wettersymbole tragen keine Schätzmarkierung mehr. Ein Zeichen kann auf deutliche Unterschiede oder unvollständige Daten hinweisen. Ein zweites Symbol zeigt ein zusätzliches Wetterereignis. Tippen Sie auf ein Symbol für eine einfache Erklärung.</string>
+    <string name="help_section_6_body">Symbole beschreiben die Darstellung der Vorhersage und die Datenqualität. Tippen Sie auf ein Wettersymbol für die Diagnose. Ein zweites Symbol kann ein zusätzliches Ereignis statt einer konkurrierenden Vorhersage zeigen.</string>
     <string name="help_engines_compute_variables">Diese Motoren berechnen anschließend die Variablen</string>
     <plurals name="home_scenario_hidden_variants">
         <item quantity="one">+ %1$d weitere Variante nicht angezeigt · %2$d/%3$d Modelle</item>
@@ -1325,9 +1318,9 @@ Daten</string>
     <string name="weather_precip_type_uncertain">Niederschlag</string>
     <string name="condition_episode_summary">Erwartete Wetterereignisse</string>
     <string name="condition_variable_sky">Wechselnde Bewölkung (abweichende Szenarien)</string>
-    <string name="convergence_occurrence_dimension">Niederschlagsauftreten: %1$d %%</string>
-    <string name="convergence_intensity_dimension">Intensität (Mengen und Böen): %1$d %%</string>
-    <string name="convergence_type_dimension">Maximaler nasser WMO-Typ: %1$d %%</string>
+
+
+
     <string name="convergence_comprehensive_explanation">Gesamtwert: Mittel der verfügbaren Übereinstimmungen für Temperaturen, Auftreten, Mengen, Wind, Böen und maximalen nassen WMO-Typ. Keine Trefferwahrscheinlichkeiten.</string>
     <string name="condition_episode_icon">Episode: %1$s</string>
 
@@ -1424,4 +1417,43 @@ Daten</string>
     <string name="home_scenario_timing_late">%1$s · vor allem später</string>
     <string name="home_scenario_timing_throughout">%1$s · über den Zeitraum</string>
     <string name="home_scenario_fog_windows">Nebel möglich: %1$s</string>
+
+    <!-- Convergence explanation dashboard -->
+    <string name="explain_dimensions_available">%1$d/%2$d berechenbare Dimensionen</string>
+    <string name="explain_dimensions">Übereinstimmung je Dimension</string>
+    <string name="explain_occurrence">Niederschlagsauftreten</string>
+    <string name="explain_amount">Niederschlagsmenge</string>
+    <string name="explain_wet_type">Maximaler WMO-Niederschlagstyp</string>
+    <string name="explain_missing" formatted="false">—: Übereinstimmung nicht berechenbar, etwa bei weniger als zwei unabhängigen Familien. Bedeutet nicht 0 %.</string>
+    <string name="explain_models_families">%1$d Modelle · %2$d Familien</string>
+    <string name="explain_hourly">Stündliche Übereinstimmung</string>
+    <string name="explain_hourly_guide">Horizontal scrollen. Jede Zelle zeigt die Übereinstimmung zur Ortszeit. Der stündliche Gesamtwert nutzt Temperatur, Auftreten, Wind und Wetterzustand; Mengen und Wolken ergänzen ihn.</string>
+    <string name="explain_condition">Wetterzustände</string>
+    <string name="explain_native_pop">Native maximale Wahrscheinlichkeiten je Modell</string>
+    <string name="explain_native_type_guide">Der tägliche WMO-Code steht für das maximale Niederschlagsphänomen des Modells, nicht für den vorherrschenden Tageszustand. Nur Niederschlagscodes zählen.</string>
+    <string name="explain_coverage">Abdeckung: %1$s</string>
+    <string name="explain_sky">Übereinstimmung beim Himmel</string>
+    <string name="explain_phase">Übereinstimmung der Phase</string>
+    <string name="explain_other">Weitere Daten und Streuung</string>
+    <string name="explain_ranges_only">Min–Max-Spannen beschreiben verfügbare Werte, keinen Gesamtwert oder Wahrscheinlichkeitsbereich. Jede Variable hat eine eigene Skala.</string>
+    <string name="explain_uv_history">UV stammt aus einer separaten Vorhersage ohne Modellvergleich. Die lokale historische Zuverlässigkeit misst vergangene Vorhersagen für den Folgetag, nicht die heutige Übereinstimmung.</string>
+    <string name="convergence_intensity_dimension">Intensität (Mengen und Böen): %1$d %%</string>
+    <string name="help_status_diagnostics">Die fünf Status sind technische Diagnosen. ✓ und ≈ erscheinen nicht auf gewöhnlichen Wettersymbolen. ≠ und ◔ können Alternativen oder Teildaten anzeigen; eine vereinfachte Wetterdarstellung kann sie ersetzen. — bedeutet keine nutzbare Vorhersage.</string>
+    <string name="help_calc_engines_title">Wie die vier Verfahren den Zentralwert berechnen</string>
+    <string name="help_calc_engines_body" formatted="false">Verwandte Modelle teilen ihr Gewicht: Bei gleichen lokalen Gewichten zählen zwei verwandte Modelle zusammen so viel wie ein Modell einer anderen Familie. Multi-Konsens beginnt mit dem gewichteten Median, dämpft entfernte Werte und bildet das gewichtete Mittel.\n\nKalibrierung korrigiert bestimmte Fehler bei Tmax, maximalem Wind und Regen für D+1…D+7, ab 14 Stichproben je Profil, ausreichender Abdeckung und zwei kalibrierten Familien. Szenarien sucht zwei Gruppen; die dominante Gruppe benötigt mindestens 55 %. Adaptiv kombiniert Verfahren nach Datenlage. Bei unzureichenden Daten ist ein Rückfall auf Multi-Konsens möglich. Die Übereinstimmung nutzt Rohwerte.</string>
+    <string name="help_calc_conditions_title">Wie das Wettersymbol gewählt wird</string>
+    <string name="help_calc_conditions_body" formatted="false">Jedes Modell wird separat interpretiert: nativer WMO-Code oder Ableitung aus Daten. Zuerst wird trocken/nass geprüft, dann Himmel oder Niederschlagsphase/-art. Familien teilen Gewichte; Alternativen und Abdeckung bleiben erhalten. Tag, Nacht und Gesamttag nutzen die tatsächliche Dauer der Zeitfenster. Unter 75 % Abdeckung kann die Diagnose unvollständig sein. Gefahren und Nebenereignisse können trotz zentraler Nullmenge sichtbar bleiben.</string>
+    <string name="help_calc_scores_title">Wie Übereinstimmungswerte entstehen</string>
+    <string name="help_calc_scores_body" formatted="false">Die gewichtete Standardabweichung σ misst die Streuung der Rohwerte. Mindestens zwei Familien sind nötig. Bis Schwelle a gilt 100 %, ab b 0 %, dazwischen gerundet: 100 × (b − σ) / (b − a).\n\nSchwellen a → b: Temperatur und gefühlte Temperatur 0,5 → 3 °C; Wind und Böen 2 → 12 km/h; stündliche Wolken 10 → 50 Prozentpunkte; Tagesniederschlag 1 → 8 mm, stündlich 0,5 → 4 mm; Auftreten 5 → 30 Prozentpunkte. σ = 1,5 °C ergibt 60 %. Nasser WMO-Typ: gewichteter Anteil des häufigsten Typs ohne trockenen Himmel und Nebel. Tagesgesamtwert: Mittel der verfügbaren Werte aus den sieben (Ganzzahlanteil). Stundenwert: gerundetes Mittel aus Temperatur, Auftreten, Wind und Wetterzustand; Menge und Wolken separat. Beim Auftreten wird σ aus mittleren Familienwahrscheinlichkeiten statt Niederschlagsmengen berechnet.</string>
+    <string name="help_calc_rain_title">Wie Regen berechnet wird</string>
+    <string name="help_calc_rain_body" formatted="false">Risiko = gewichtetes Mittel nativer Wahrscheinlichkeiten; fehlen sie, 100 % bei mehr als 0,1 mm, sonst 0 %. Tageswert ist das gelieferte Tagesmaximum, kein Produkt der Stundenrisiken. Historie kann das Risiko anpassen.\n\nMenge bei Regen = Zentralwert nur nasser Modelle; Mengenübereinstimmung umfasst alle bekannten Mengen einschließlich null. Ab ungerundet 50 % Risiko wird die verfügbare bedingte Menge zur Zentralmenge, sonst 0 mm (wenn Mengen bekannt sind). Erwartungswert = Risiko × bedingte Menge. Beispiel: 40 %, 10 mm → zentral 0 mm, erwartet 4 mm. Drei Familien mit je 40 % ergeben 100 % Übereinstimmung beim Auftreten, keine Trefferwahrscheinlichkeit.</string>
+    <string name="help_calc_other_title">Wie weitere Größen berechnet werden</string>
+    <string name="help_calc_other_body" formatted="false">Gefühlte Temperatur: gelieferte Stundenwerte, Extreme je Modell, dann Verfahren ohne Kalibrierung. Druck: Tagesmittel je Modell, dann Verfahren; Feuchte und Taupunkt: Tagesmittel, dann familiengewichteter Median. Mindestens die Hälfte der lokalen Stunden muss gültig sein.\n\nWolken: Tagesmittel je Modell (mindestens 75 % der Stunden, über den Tag verteilt), dann Verfahren; Schichten überlappen. Windrichtung: Kreismittel gültiger Richtungen bei Wind ungleich null (359° und 1° ergeben Nord). CAPE: stündlicher Modellmedian, dann dessen Tagesmaximum; Instabilität allein sagt kein Gewitter voraus. UV: separate Vorhersage ohne Konsens. Min–Max ist keine Garantie.</string>
+    <string name="help_calc_history_title">Wie historische Zuverlässigkeit berechnet wird</string>
+    <string name="help_calc_history_body" formatted="false">Vergleich früherer Vorhersagen mit historischen Referenzen für Tmax, Regenmenge und maximalen Wind getrennt nach D+1…D+7. Fehler = Vorhersage − Referenz; Bias = vorzeichenbehaftetes Mittel; MAE = mittlerer absoluter Fehler. Score: Genauigkeit (42 %), Bias (20 %), Konstanz (16 %), Toleranztreffer (17 %) und Abdeckung (5 %). Die ersten drei sinken exponentiell mit Fehler, absolutem Bias und Standardabweichung. Mindestens 14 Stichproben. Kein aktueller Konsens.</string>
+    <string name="help_calc_sun_title">Wie Sonnenscheindauer aggregiert wird</string>
+    <string name="help_calc_sun_body">Pro Zeitfenster zuerst native Dauer, dann direkte Strahlung, dann Wolkenschätzung. Begrenzung auf den Tageslichtanteil. Bei Sonnenaufgang 7:40 sind von 7–8 Uhr höchstens 20 Minuten Sonne möglich. Median je Familie, dann Median der Familien; Mehrheit erwarteter Familien nötig. Tagesdauer summiert Tageslichtfenster ohne Lücken zu füllen. Grenzen beruhen auf Annahmen und Familien, nicht auf einem Konfidenzintervall.</string>
+    <string name="help_calc_evolution_title">Vorhersageentwicklung, Klima und Meeresdaten</string>
+    <string name="help_calc_evolution_body" formatted="false">Entwicklung: dieselben Modelle für dasselbe Datum etwa 24, 48 und 72 Stunden auseinander vergleichen. Median der Modelldifferenzen ergibt die Revision; mindestens zwei gemeinsame Modelle. Eine Richtung braucht mindestens 60 % der Modelle, mit stabilen Bereichen ±0,5 °C, ±1 mm oder ±3 km/h.\n\nKlima: etwa zehn Jahre ERA5 für denselben Kalendertag, keine offizielle 30-Jahres-Norm. Temperaturanomalie = Median der vorhergesagten Extreme minus Referenz; Richtwerte ±3 und ±5 °C.\n\nMeer: Meeresspiegel aus separater Vorhersage. Stündliche Hoch- und Tiefpunkte ergeben geschätzte Gezeiten; 24-Stunden-Spanne = Max − Min. Keine offiziellen Gezeitenzeiten zur Navigation.</string>
+    <string name="convergence_expand_hint">Tippen Sie auf eine Karte, um Details ein- oder auszublenden. Hauptwerte bleiben sichtbar.</string>
 </resources>

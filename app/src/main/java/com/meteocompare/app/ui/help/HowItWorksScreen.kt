@@ -50,6 +50,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -74,12 +76,14 @@ import androidx.compose.ui.unit.dp
 import com.meteocompare.app.R
 import com.meteocompare.app.domain.model.WeatherCondition
 import com.meteocompare.app.domain.util.ConditionStatus
+import com.meteocompare.app.ui.components.CollapsibleSectionHeader
 import com.meteocompare.app.ui.components.WeatherIconDecorative
 import com.meteocompare.app.ui.components.semanticTint
 import com.meteocompare.app.ui.components.statusAccent
 import com.meteocompare.app.ui.components.statusSymbol
 import com.meteocompare.app.ui.components.statusLabelRes
 import com.meteocompare.app.ui.components.statusDescriptionRes
+import com.meteocompare.app.ui.theme.confidenceColor
 import kotlinx.coroutines.launch
 
 private data class HelpSection(
@@ -142,7 +146,8 @@ private fun HowItWorksContent(modifier: Modifier = Modifier) {
             body = stringResource(R.string.help_section_2_body),
             menuTitle = stringResource(R.string.help_menu_engines),
             menuIcon = Icons.Outlined.Layers,
-            illustration = { EngineModesIllustration() }
+            illustration = { EngineModesIllustration() },
+            footer = { CalculationDetail(R.string.help_calc_engines_title, R.string.help_calc_engines_body) }
         ),
         HelpSection(
             step = 3,
@@ -160,6 +165,7 @@ private fun HowItWorksContent(modifier: Modifier = Modifier) {
                     modifier = Modifier.fillMaxWidth(),
                     textAlign = TextAlign.Start
                 )
+                CalculationDetail(R.string.help_calc_conditions_title, R.string.help_calc_conditions_body)
             }
         ),
         HelpSection(
@@ -178,7 +184,15 @@ private fun HowItWorksContent(modifier: Modifier = Modifier) {
             menuTitle = stringResource(R.string.help_menu_agreement),
             menuIcon = Icons.Outlined.TrackChanges,
             illustration = { ConvergenceIllustration() },
-            footer = { HelpFootnote(R.string.help_convergence_example_note) }
+            footer = {
+                HelpFootnote(R.string.help_convergence_example_note)
+                HelpFootnote(R.string.convergence_expand_hint)
+                CalculationDetail(R.string.help_calc_scores_title, R.string.help_calc_scores_body, showScoreExample = true)
+                CalculationDetail(R.string.help_calc_rain_title, R.string.help_calc_rain_body)
+                CalculationDetail(R.string.help_calc_other_title, R.string.help_calc_other_body)
+                CalculationDetail(R.string.help_calc_history_title, R.string.help_calc_history_body)
+                CalculationDetail(R.string.help_calc_evolution_title, R.string.help_calc_evolution_body)
+            }
         ),
         HelpSection(
             step = 6,
@@ -187,7 +201,10 @@ private fun HowItWorksContent(modifier: Modifier = Modifier) {
             menuTitle = stringResource(R.string.help_menu_sunshine),
             menuIcon = Icons.Outlined.WbSunny,
             illustration = { SunshineMethodIllustration() },
-            footer = { HelpFootnote(R.string.help_sunshine_note) }
+            footer = {
+                HelpFootnote(R.string.help_sunshine_note)
+                CalculationDetail(R.string.help_calc_sun_title, R.string.help_calc_sun_body)
+            }
         )
     )
 
@@ -807,7 +824,7 @@ private fun ConvergenceIllustration() {
             title = stringResource(R.string.help_convergence_strong_title),
             body = stringResource(R.string.help_convergence_strong_body),
             percentage = 86,
-            accent = MaterialTheme.colorScheme.secondary,
+            accent = confidenceColor(86),
             container = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.40f),
             positive = true
         )
@@ -815,7 +832,7 @@ private fun ConvergenceIllustration() {
             title = stringResource(R.string.help_convergence_uncertain_title),
             body = stringResource(R.string.help_convergence_uncertain_body),
             percentage = 43,
-            accent = MaterialTheme.colorScheme.error,
+            accent = confidenceColor(43),
             container = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.34f),
             positive = false
         )
@@ -1028,6 +1045,32 @@ private fun TakeawaySurface() {
 
 
 /** These diagrams explain the production engine; their percentages are illustrative only. */
+/** Optional second reading level: worked examples and calculation rules. */
+@Composable
+private fun CalculationDetail(titleRes: Int, bodyRes: Int, showScoreExample: Boolean = false) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest) {
+        Column(Modifier.fillMaxWidth()) {
+            CollapsibleSectionHeader(text = stringResource(titleRes), expanded = expanded,
+                onToggle = { expanded = !expanded }, titleMaxLines = 3,
+                modifier = Modifier.testTag("help_calculation_${titleRes}_toggle"))
+            if (expanded) {
+                Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(stringResource(bodyRes), style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (showScoreExample) {
+                        val tone = confidenceColor(60)
+                        Text("60 %", style = MaterialTheme.typography.titleLarge,
+                            color = tone, fontWeight = FontWeight.Bold)
+                        ProgressTrack(0.6f, tone)
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun HelpFootnote(textRes: Int) {
     Text(
@@ -1159,6 +1202,9 @@ internal fun ConditionStatusesIllustration() {
         color = MaterialTheme.colorScheme.surfaceContainerLowest
     ) {
         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
+            Text(stringResource(R.string.help_status_diagnostics),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 8.dp))
             ConditionStatus.entries.forEachIndexed { index, status ->
                 if (index != 0) HelpSeparator()
                 Row(
@@ -1171,10 +1217,14 @@ internal fun ConditionStatusesIllustration() {
                     Surface(shape = CircleShape,
                         color = statusAccent(status).copy(alpha = 0.12f)) {
                         Box(Modifier.size(43.dp), contentAlignment = Alignment.Center) {
-                            Text(statusSymbol(status),
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = statusAccent(status))
+                            if (status == ConditionStatus.RELIABLE || status == ConditionStatus.ESTIMATED) {
+                                WeatherIconDecorative(WeatherCondition.PARTLY_CLOUDY, size = 27.dp)
+                            } else {
+                                Text(statusSymbol(status),
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = statusAccent(status))
+                            }
                         }
                     }
                     Column(modifier = Modifier.weight(1f),
@@ -1186,6 +1236,16 @@ internal fun ConditionStatusesIllustration() {
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                }
+            }
+            HelpSeparator()
+            listOf("↗" to R.string.solar_slot_sunrise, "↘" to R.string.solar_slot_sunset,
+                "↕" to R.string.solar_slot_both).forEach { (symbol, label) ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(symbol, Modifier.width(43.dp), textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                 }
             }
         }

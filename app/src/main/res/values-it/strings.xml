@@ -124,7 +124,7 @@
 
     <string name="models_analysed_one">%d modello analizzato</string>
     <string name="models_analysed_many">%d modelli analizzati</string>
-    <string name="confidence_badge_percent">%d%% di convergenza</string>
+
     <string name="models_unavailable">Modelli non disponibili</string>
     <string name="no_daily_data">Nessun dato giornaliero</string>
     <string name="forecast_error_no_today">Nessun dato di previsione per oggi</string>
@@ -353,23 +353,16 @@ dato</string>
     <string name="confidence_verdict_medium">La convergenza dei modelli è parziale. I valori esatti restano incerti.</string>
     <string name="confidence_verdict_low">I modelli divergono nettamente. Interpreta i valori esatti con cautela.</string>
 
-    <string name="confidence_summary_converged">Tutti i modelli si concentrano intorno a %1$s%2$s</string>
 
-    <string name="confidence_summary_spread">Tra %1$s e %2$s%3$s (dispersione %4$s%3$s)</string>
-    <string name="confidence_precip_all_dry">Tutti i modelli prevedono tempo asciutto</string>
 
     <string name="confidence_precip_all_rain">Tutti prevedono pioggia: tra %1$s e %2$s %3$s</string>
 
-    <string name="confidence_precip_divided">%1$d/%2$d modelli prevedono pioggia</string>
 
-    <string name="confidence_model_resolution">risoluzione %s</string>
 
-    <string name="confidence_interp_high">Convergenza elevata tra modelli: gli scenari sono vicini a questa scadenza.</string>
-    <string name="confidence_interp_medium">Convergenza moderata: gli scenari differiscono; la mediana ponderata resta solo un riferimento centrale.</string>
-    <string name="confidence_interp_low">Convergenza bassa: gli scenari disponibili sono dispersi a questa scadenza.</string>
-    <string name="confidence_interp_precip_dry">Nessun modello disponibile prevede precipitazioni a questa scadenza.</string>
-    <string name="confidence_interp_precip_rain">Tutti i modelli disponibili prevedono pioggia, con intensità diverse.</string>
-    <string name="confidence_interp_precip_divided">Divergenza tipica delle situazioni di transizione (fronti, rovesci sparsi). Controlla il prossimo run.</string>
+
+
+
+
 
     <string name="confidence_section_why">Perché i modelli differiscono</string>
     <string name="confidence_why_resolution_body">La risoluzione di un modello è la dimensione di ogni cella della griglia di calcolo. Più è fine, meglio il modello può rappresentare fenomeni locali come rovesci convettivi, effetti del rilievo o brezze marine. Ma ha un costo: i modelli ad altissima risoluzione richiedono molte risorse e hanno un orizzonte di previsione più breve.</string>
@@ -879,11 +872,11 @@ dato</string>
     <string name="help_hierarchical_precip_body">Le situazioni piovose o invernali vengono prima raggruppate e poi risolte tra pioggia, pioviggine, neve, pioggia gelata, rovesci o temporali.</string>
     <string name="help_hierarchical_note" formatted="false">Esempio schematico di voti tra famiglie (72% / 28%), non una probabilità di pioggia. Un codice WMO giornaliero può indicare il fenomeno più intenso e non quello dominante.</string>
     <string name="help_section_4_title">Accordo tra modelli</string>
-    <string name="help_section_4_body">La convergenza mostra se i modelli prevedono situazioni simili. Gli intervalli descrivono la dispersione, non necessariamente probabilità. Anche un forte accordo può essere errato.</string>
+    <string name="help_section_4_body">La convergenza misura l’accordo tra modelli, non la probabilità di una previsione corretta. Tocca l’indicatore di convergenza nei dettagli del giorno per aprire la spiegazione. Il punteggio globale è la media delle dimensioni disponibili tra sette: temperature massima e minima, presenza e quantità di precipitazioni, vento medio massimo, raffiche massime e tipo massimo di precipitazione WMO (escluso il tempo asciutto).\n\nScorri la matrice oraria e seleziona un’ora per consultare i valori e gli strati nuvolosi. I grafici confrontano i modelli con il valore centrale del motore scelto. La probabilità di pioggia è distinta dall’accordo sulla presenza o quantità.\n\nGli intervalli min–max (pressione, umidità, punto di rugiada, nubi, ecc.) descrivono la dispersione, non intervalli di probabilità. Temperatura percepita, condizioni, CAPE e soleggiamento aggiungono informazioni. Gli UV e l’affidabilità storica hanno origine o significato diversi. Un trattino indica un accordo non calcolabile, non un valore nullo.</string>
     <string name="help_convergence_strong_title">Convergenza forte</string>
-    <string name="help_convergence_strong_body">Quando i modelli raccontano una storia simile, MeteoCompare mostra intervalli più stretti e maggiore fiducia.</string>
+    <string name="help_convergence_strong_body">I modelli sono vicini per la dimensione considerata. Anche un forte accordo non garantisce una previsione corretta.</string>
     <string name="help_convergence_uncertain_title">Divergenza / incertezza</string>
-    <string name="help_convergence_uncertain_body">Quando i modelli si separano, l’app rende visibili le differenze e richiama l’attenzione sull’incertezza.</string>
+    <string name="help_convergence_uncertain_body">I modelli divergono per la dimensione considerata. Un basso accordo sulla quantità di pioggia può coesistere con un alto accordo sulla presenza.</string>
     <string name="help_footer_note">MeteoCompare è uno strumento di supporto all’analisi meteo. Evidenzia convergenze e divergenze tra modelli, ma non sostituisce l’esperienza umana.</string>
 
     <string name="help_condition_step_native">Prima si usa il codice WMO orario del modello: cielo, pioggia, neve, nebbia, temporale…</string>
@@ -902,7 +895,7 @@ dato</string>
     <string name="help_sunshine_clouds_body">Nubi basse, medie, alte e copertura totale permettono una stima ottica prudente. Un dato mancante non equivale mai a zero.</string>
     <string name="help_sunshine_note">Le ore sono allineate ai loro intervalli reali. Una stima giornaliera richiede dati per tutte le ore di luce e una maggioranza delle famiglie di modelli. Radiazione e nuvole offrono solo approssimazioni, anche con cielo coperto. Non è una misura al suolo.</string>
     <string name="help_section_6_title">Comprendere le previsioni</string>
-    <string name="help_section_6_body">Le normali icone meteo non mostrano più il simbolo di stima. Un simbolo può indicare un forte disaccordo o dati parziali. Una seconda icona indica un fenomeno aggiuntivo. Tocca una icona per leggere una spiegazione semplice.</string>
+    <string name="help_section_6_body">I simboli descrivono la presentazione della previsione e la qualità dei dati. Tocca un’icona per leggere la diagnosi. Una seconda icona può indicare un evento aggiuntivo, non una previsione concorrente.</string>
     <string name="help_engines_compute_variables">Questi motori calcolano poi le variabili</string>
     <plurals name="home_scenario_hidden_variants">
         <item quantity="one">+ %1$d altra variante non mostrata · %2$d/%3$d modelli</item>
@@ -1330,9 +1323,9 @@ dato</string>
     <string name="weather_precip_type_uncertain">Precipitazioni</string>
     <string name="condition_episode_summary">Episodi previsti</string>
     <string name="condition_variable_sky">Cielo variabile (scenari divergenti)</string>
-    <string name="convergence_occurrence_dimension">Occorrenza delle precipitazioni: %1$d %%</string>
-    <string name="convergence_intensity_dimension">Intensità (accumuli e raffiche): %1$d %%</string>
-    <string name="convergence_type_dimension">Tipo WMO umido massimo: %1$d %%</string>
+
+
+
     <string name="convergence_comprehensive_explanation">Punteggio globale: media degli accordi disponibili su temperature, occorrenza, accumuli, vento, raffiche e tipo WMO umido massimo. Non sono probabilità di accuratezza.</string>
     <string name="condition_episode_icon">Episodio: %1$s</string>
 
@@ -1429,4 +1422,43 @@ dato</string>
     <string name="home_scenario_timing_late">%1$s · soprattutto più tardi</string>
     <string name="home_scenario_timing_throughout">%1$s · nel corso del periodo</string>
     <string name="home_scenario_fog_windows">Possibile nebbia: %1$s</string>
+
+    <!-- Convergence explanation dashboard -->
+    <string name="explain_dimensions_available">%1$d/%2$d dimensioni calcolabili</string>
+    <string name="explain_dimensions">Accordo per dimensione</string>
+    <string name="explain_occurrence">Occorrenza delle precipitazioni</string>
+    <string name="explain_amount">Quantità di precipitazioni</string>
+    <string name="explain_wet_type">Tipo WMO umido massimo</string>
+    <string name="explain_missing" formatted="false">—: accordo non calcolabile, ad esempio con meno di due famiglie indipendenti. Non significa 0%.</string>
+    <string name="explain_models_families">%1$d modelli · %2$d famiglie</string>
+    <string name="explain_hourly">Accordo ora per ora</string>
+    <string name="explain_hourly_guide">Scorri orizzontalmente. Ogni cella indica l’accordo a un’ora locale. Il punteggio orario globale usa temperatura, occorrenza, vento e condizioni; quantità e nuvole sono complementari.</string>
+    <string name="explain_condition">Condizioni meteorologiche</string>
+    <string name="explain_native_pop">Probabilità massime native per modello</string>
+    <string name="explain_native_type_guide">Il codice WMO giornaliero rappresenta il fenomeno umido massimo del modello, non la condizione dominante del giorno. Contano solo i codici umidi.</string>
+    <string name="explain_coverage">Copertura: %1$s</string>
+    <string name="explain_sky">Accordo sul cielo</string>
+    <string name="explain_phase">Accordo sulla fase</string>
+    <string name="explain_other">Altri dati e dispersione</string>
+    <string name="explain_ranges_only">Gli intervalli min–max descrivono i valori disponibili, non un punteggio globale o un intervallo probabilistico. Ogni variabile ha una propria scala.</string>
+    <string name="explain_uv_history">Gli UV provengono da una previsione separata senza accordo tra modelli. La fiducia storica locale misura le prestazioni passate a un giorno, non l’accordo di questa giornata.</string>
+    <string name="convergence_intensity_dimension">Intensità (accumuli e raffiche): %1$d %%</string>
+    <string name="help_status_diagnostics">I cinque stati sono diagnosi tecniche. ✓ e ≈ non sono aggiunti alle icone meteo ordinarie. ≠ e ◔ possono indicare alternative o copertura parziale; una descrizione semplificata può sostituirli. — indica assenza di previsioni utilizzabili.</string>
+    <string name="help_calc_engines_title">Come i quattro motori calcolano il valore centrale</string>
+    <string name="help_calc_engines_body" formatted="false">I modelli affini condividono il peso: a parità di pesi locali, due modelli della stessa famiglia valgono insieme uno di un’altra famiglia. Multi-consenso parte dalla mediana ponderata, attenua i valori lontani e calcola la media ponderata.\n\nCalibrazione corregge alcuni bias di Tmax, vento massimo e pioggia a D+1…D+7 con almeno 14 campioni per profilo, copertura sufficiente e due famiglie calibrate. Scenari cerca due gruppi; quello dominante deve pesare almeno 55 %. Adattivo combina i motori secondo i dati. Se insufficienti, può tornare al multi-consenso. L’accordo usa i dati grezzi.</string>
+    <string name="help_calc_conditions_title">Come viene scelta l’icona meteo</string>
+    <string name="help_calc_conditions_body" formatted="false">Ogni modello è interpretato separatamente: codice WMO nativo o deduzione dai dati. Si valuta prima asciutto/umido, poi cielo o fase/tipo di precipitazione. Le famiglie condividono i pesi; alternative e copertura sono conservate. Giorno, notte e giornata intera usano la durata reale degli intervalli. Copertura sotto 75 % può dare diagnosi incompleta. Pericoli ed eventi secondari possono restare visibili con quantità centrale zero.</string>
+    <string name="help_calc_scores_title">Come si calcolano i punteggi</string>
+    <string name="help_calc_scores_body" formatted="false">La deviazione standard ponderata σ misura la dispersione dei valori grezzi. Servono due famiglie. Fino alla soglia a: 100 %; da b: 0 %; fra le due, arrotondato: 100 × (b − σ) / (b − a).\n\nSoglie a → b: temperatura e percepita 0,5 → 3 °C; vento e raffiche 2 → 12 km/h; nuvole orarie 10 → 50 punti percentuali; cumuli giornalieri 1 → 8 mm, orari 0,5 → 4 mm; occorrenza 5 → 30 punti. σ = 1,5 °C dà 60 %. Tipo WMO umido: quota ponderata del tipo dominante, esclusi cielo asciutto e nebbia. Globale giornaliero: media dei punteggi disponibili fra i sette (parte intera). Globale orario: media arrotondata di temperatura, occorrenza, vento e condizione; quantità e nuvole separate. Per l’occorrenza, σ si calcola sulle probabilità medie delle famiglie, non sui cumuli.</string>
+    <string name="help_calc_rain_title">Come si calcola la pioggia</string>
+    <string name="help_calc_rain_body" formatted="false">Rischio = media ponderata delle probabilità native; se mancano, 100 % oltre 0,1 mm, altrimenti 0 %. Il dato giornaliero nativo è il massimo fornito, non il prodotto dei rischi orari. Il motore può correggere il rischio con lo storico.\n\nQuantità se piove = centrale dei soli cumuli umidi; accordo quantità include tutti i cumuli noti, anche zero. Se il rischio non arrotondato raggiunge 50 %, centrale = quantità condizionale disponibile; altrimenti 0 mm (se le quantità sono note). Attesa = rischio × quantità condizionale. Esempio: 40 %, 10 mm → centrale 0 mm, attesa 4 mm. Tre famiglie con 40 % danno accordo di occorrenza 100 %, non probabilità di correttezza.</string>
+    <string name="help_calc_other_title">Come si calcolano le altre variabili</string>
+    <string name="help_calc_other_body" formatted="false">Percepita: valori orari, estremi per modello e motore senza calibrazione. Pressione: media giornaliera per modello, poi motore; umidità e rugiada: medie giornaliere poi mediana bilanciata per famiglia. Serve almeno metà delle ore locali valide.\n\nNuvole: media giornaliera per modello (almeno 75 % delle ore distribuite nella giornata) poi motore; gli strati si sovrappongono. Direzione vento: media circolare delle direzioni valide con vento non nullo (359° e 1° danno nord). CAPE: mediana oraria dei modelli, poi picco giornaliero; instabilità da sola non prevede temporali. UV: previsione separata senza consenso. Min–max non è una garanzia.</string>
+    <string name="help_calc_history_title">Come si calcola l’affidabilità storica</string>
+    <string name="help_calc_history_body" formatted="false">Confronto fra previsioni passate e riferimenti storici per Tmax, pioggia e vento massimo a D+1…D+7. Errore = previsione − riferimento; bias = media con segno; MAE = errore assoluto medio. Punteggio: accuratezza (42 %), bias (20 %), regolarità (16 %), vicinanza entro tolleranza (17 %) e copertura (5 %). Le prime tre diminuiscono esponenzialmente con errore, bias assoluto e deviazione standard. Minimo 14 campioni. Non misura l’accordo attuale.</string>
+    <string name="help_calc_sun_title">Come si aggrega la durata del sole</string>
+    <string name="help_calc_sun_body">Per intervallo: durata nativa, poi radiazione diretta, poi stima da nubi. Limitata alla parte diurna. Alba alle 7:40: tra 7 e 8 al massimo 20 minuti di sole. Mediana in ogni famiglia e fra famiglie; serve la maggioranza delle famiglie attese. Il totale somma gli intervalli diurni senza colmare lacune. I limiti riflettono ipotesi e famiglie, non un intervallo di confidenza.</string>
+    <string name="help_calc_evolution_title">Evoluzione, clima e dati marini</string>
+    <string name="help_calc_evolution_body" formatted="false">Evoluzione: stessi modelli e stessa data a circa 24, 48 e 72 ore di distanza. Mediana delle differenze per modello = revisione; almeno due modelli comuni. Una direzione richiede il 60 % dei modelli, con fasce stabili ±0,5 °C, ±1 mm o ±3 km/h.\n\nClima: circa dieci anni ERA5 per lo stesso giorno, non normale ufficiale trentennale. Anomalia termica = mediana degli estremi previsti meno riferimento; soglie indicative ±3 e ±5 °C.\n\nMare: livello marino da previsione separata. Picchi e minimi orari danno maree stimate; escursione 24 h = max − min. Non sono orari ufficiali per la navigazione.</string>
+    <string name="convergence_expand_hint">Tocca una scheda per mostrare o nascondere i dettagli. I valori principali restano visibili.</string>
 </resources>
