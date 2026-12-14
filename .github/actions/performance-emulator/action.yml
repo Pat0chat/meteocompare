@@ -7,6 +7,20 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Ensure emulator host audio library is available
+      shell: bash
+      env:
+        GROUP: ${{ inputs.group }}
+      run: |
+        set -euo pipefail
+        mkdir -p "performance-ci/$GROUP"
+        {
+          if ! ldconfig -p | grep -F 'libpulse.so.0' >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends libpulse0
+          fi
+          ldconfig -p | grep -F 'libpulse.so.0'
+        } 2>&1 | tee "performance-ci/$GROUP/emulator-host-dependencies.log"
     - name: First clean emulator
       id: first
       continue-on-error: true
@@ -20,7 +34,7 @@ runs:
         force-avd-creation: true
         emulator-boot-timeout: 600
         disable-linux-hw-accel: false
-        emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -accel on
+        emulator-options: -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio -no-boot-anim -accel on
         disable-animations: true
         pre-emulator-launch-script: bash scripts/performance_preboot.sh ${{ inputs.group }} 1
         script: bash scripts/run_performance_attempt.sh ${{ inputs.group }} 1
@@ -57,7 +71,7 @@ runs:
         force-avd-creation: true
         emulator-boot-timeout: 600
         disable-linux-hw-accel: false
-        emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -accel on
+        emulator-options: -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio -no-boot-anim -accel on
         disable-animations: true
         pre-emulator-launch-script: bash scripts/performance_preboot.sh ${{ inputs.group }} 2
         script: bash scripts/run_performance_attempt.sh ${{ inputs.group }} 2
@@ -94,7 +108,7 @@ runs:
         force-avd-creation: true
         emulator-boot-timeout: 600
         disable-linux-hw-accel: false
-        emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -accel on
+        emulator-options: -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio -no-boot-anim -accel on
         disable-animations: true
         pre-emulator-launch-script: bash scripts/performance_preboot.sh ${{ inputs.group }} 3
         script: bash scripts/run_performance_attempt.sh ${{ inputs.group }} 3

@@ -4,6 +4,10 @@ mc_perf_emulator_version() {
   local sdk
   for sdk in "${ANDROID_SDK_ROOT:-}" "${ANDROID_HOME:-}"; do
     if [[ -n "$sdk" && -x "$sdk/emulator/emulator" ]]; then
+      # SDK package metadata remains readable even if the native binary cannot load.
+      if [[ -r "$sdk/emulator/source.properties" ]]; then
+        grep -E '^Pkg\.(Revision|BuildId)[[:space:]]*=' "$sdk/emulator/source.properties" || true
+      fi
       timeout 15s "$sdk/emulator/emulator" -version
       return $?
     fi
@@ -24,7 +28,30 @@ mc_perf_host_sample() {
   # Include emulator and adb processes even if their RSS falls out of the top 15.
   echo 'Emulator/ADB process state (STAT, RSS KiB, wait channel):'
   ps -eo pid,ppid,stat,comm,rss,wchan:32 | awk 'NR == 1 || $4 ~ /^(qemu-system|emulator|adb$)/' || true
-  local kind
+  # Record the kernel's raw wait status when an exiting task is still visible.
+  # A zero value before termination is not evidence of a successful exit.
+  local pid stat tail cgroup dir kind
+  local -a fields
+  while read -r pid; do
+    if IFS= read -r stat 2>/dev/null < "/proc/$pid/stat"; then
+      tail="${stat##*) }"
+      read -r -a fields <<< "$tail"
+      if (( ${#fields[@]} >= 50 )); then
+        printf 'QEMU pid=%s state=%s raw_exit_status=%s\n' "$pid" "${fields[0]}" "${fields[49]}"
+      fi
+    fi
+    # A cgroup limit can kill a process even when host RAM is plentiful.
+    cgroup="$(awk -F: '$1 == "0" {print $3; exit}' "/proc/$pid/cgroup" 2>/dev/null || true)"
+    if [[ "$cgroup" == /* ]]; then
+      dir="/sys/fs/cgroup$cgroup"
+      for kind in memory.events memory.max memory.current; do
+        if [[ -r "$dir/$kind" ]]; then
+          printf 'QEMU pid=%s cgroup %s:\n' "$pid" "$kind"
+          cat "$dir/$kind" 2>/dev/null || true
+        fi
+      done
+    fi
+  done < <(ps -eo pid=,comm= | awk '$2 ~ /^qemu-system/ {print $1}')
   for kind in memory io cpu; do
     echo "PSI $kind:"
     cat "/proc/pressure/$kind" 2>/dev/null || true

@@ -538,6 +538,14 @@ et la pression mémoire de chaque émulateur :
   sans snapshot ; trois groupes au maximum sont planifiés en parallèle, sur
   des machines distinctes, sans `fail-fast`. Les treize tests gardent leurs
   huit itérations (104 au total). Aucune désactivation des parcours lourds.
+- Pour le profil et tous les groupes, la bibliothèque hôte `libpulse.so.0`
+  est vérifiée et `libpulse0` installé si nécessaire avant le premier AVD.
+  Le rendu utilise `-gpu swiftshader -feature -Vulkan` (rendu logiciel GLES,
+  Vulkan désactivé), à la place du mode `swiftshader_indirect` déprécié.
+  Cette configuration homogène est une mesure de stabilisation expérimentale
+  après des arrêts QEMU répétitifs. KVM reste obligatoire. Les mesures de la
+  nouvelle configuration graphique constituent une nouvelle référence : ne
+  pas comparer directement leurs temps aux anciennes campagnes.
 - Une installation propre est vérifiée avant instrumentation. Pendant la
   présence de l'AVD, Gradle est limité à deux workers, sans build parallèle.
   Un délai maximal borne chaque tentative (25 min de macro, 30 min de profil),
@@ -563,7 +571,11 @@ Pour chaque tentative, les journaux ADB avant/après, Logcat crash et système
 et journal kernel/KVM sont archivés. Les compteurs disque, les PSI mémoire/I/O/CPU
 identifiés et l’état des processus QEMU/ADB (dont le canal d’attente) sont
 également conservés, même hors des 15 processus les plus gourmands. Les
-versions de l’émulateur sont lues directement depuis le SDK si nécessaire.
+versions de l’émulateur sont lues directement depuis le SDK si nécessaire,
+avec `source.properties` en complément si le binaire ne se charge pas. Le
+statut de sortie brut de QEMU est échantillonné lorsqu'il est encore lisible,
+ainsi que les compteurs mémoire du cgroup v2 du processus. Un statut nul
+avant l'arrêt ne prouve pas une sortie réussie.
 Pas de sondage ADB pendant les mesures (lecture continue du buffer crash et
 des avertissements des buffers main/system seulement). Ces avertissements
 sont des diagnostics, pas des critères automatiques de validation. À la fin
@@ -780,8 +792,8 @@ udev, charge les modules correspondant au processeur lorsque le périphérique m
 corrige directement les permissions du périphérique existant. Les commandes et sondages
 sont bornés ; un runner sans virtualisation utilisable échoue avant les préparations coûteuses.
 Il n'y a pas de création artificielle de périphérique ni de bascule vers l'émulation CPU
-logicielle (`disable-linux-hw-accel: false`, `-accel on`). La configuration graphique
-SwiftShader reste inchangée. Aucun contrôle de tests ou de preuve n'est contourné.
+logicielle (`disable-linux-hw-accel: false`, `-accel on`). La configuration graphique des tests qualité reste inchangée ; celle des
+mesures de performance utilise le mode SwiftShader direct décrit plus haut. Aucun contrôle de tests ou de preuve n'est contourné.
 
 Le journal `kvm.log` est conservé dans `androidTest-reports-api35/36` ou dans l'artefact
 `perf-ci-<run>-<attempt>-<group>` même si aucun AVD n'a démarré. Si la réparation ne suffit
