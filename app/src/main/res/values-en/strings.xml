@@ -884,7 +884,7 @@
     <string name="help_hierarchical_precip_body">Rainy or wintry situations are grouped first, then resolved between rain, drizzle, snow, freezing rain, showers, or thunderstorms.</string>
     <string name="help_hierarchical_note" formatted="false">Schematic example of family votes (72% / 28%), not a chance of rain. A daily WMO code may describe the most severe event rather than the predominant condition.</string>
     <string name="help_section_4_title">Model agreement</string>
-    <string name="help_section_4_body">Convergence measures agreement between models, not the probability of a correct forecast. Tap the convergence badge in the daily details to open “Why this convergence?”. The overall score averages the available dimensions among seven: maximum and minimum temperatures, precipitation occurrence and amount, maximum mean wind, maximum gusts and maximum wet WMO precipitation type.\n\nScroll through the hourly matrix and select an hour to inspect values and cloud layers. Charts compare models with the central value of the selected engine. Rain probability is distinct from agreement on its occurrence or amount.\n\nMin–max ranges (pressure, humidity, dew point, clouds, etc.) describe spread, not probability intervals. Apparent temperature, conditions, CAPE and sunshine provide complementary information. UV and historical confidence have a different source or meaning. A dash means agreement cannot be calculated, not a zero score.</string>
+    <string name="help_section_4_body">Convergence measures agreement between models, not the probability of a correct forecast. Tap the circular convergence gauge in the daily details to open “Why this convergence?”. The overall score averages the available dimensions among seven: maximum and minimum temperatures, precipitation occurrence and amount, maximum mean wind, maximum gusts and maximum wet WMO precipitation type.\n\nScroll through the hourly matrix and select an hour to inspect values and cloud layers. Charts compare models with the central value of the selected engine. Rain probability is distinct from agreement on its occurrence or amount.\n\nMin–max ranges (pressure, humidity, dew point, clouds, etc.) describe spread, not probability intervals. Apparent temperature, conditions, CAPE and sunshine provide complementary information. UV and historical confidence have a different source or meaning. A dash means agreement cannot be calculated, not a zero score.</string>
     <string name="help_convergence_strong_title">Strong convergence</string>
     <string name="help_convergence_strong_body">Models are close on the dimension considered. Even strong agreement does not guarantee a correct forecast.</string>
     <string name="help_convergence_uncertain_title">Divergence / uncertainty</string>
@@ -905,7 +905,7 @@
     <string name="help_sunshine_irradiance_body">When duration is unavailable, hourly direct normal irradiance provides only an approximation; an hourly mean cannot reveal exact sunny minutes.</string>
     <string name="help_sunshine_clouds_title">Cloud cover as a last resort</string>
     <string name="help_sunshine_clouds_body">Low, middle, high and total clouds support a cautious optical estimate. Missing cloud data is never treated as zero.</string>
-    <string name="help_sunshine_note">Hours are aligned to their real intervals. A daily estimate requires data for all daylight hours and a majority of model families. Radiation and clouds are only proxies, even under overcast skies. This is not a ground measurement.</string>
+    <string name="help_sunshine_note">Hours are aligned to their real intervals. A daily estimate requires data for all daylight hours and a majority of model families. Radiation and clouds are only proxies, even under overcast skies. This is not a ground measurement. Tap the sunshine duration in today’s summary to open its charts and calculation methods.</string>
     <string name="help_section_6_title">Understanding forecasts</string>
     <string name="help_section_6_body">Symbols describe forecast presentation and data quality. Tap a weather icon to read its diagnostic. A second icon may represent an additional event, not a competing forecast.</string>
     <string name="help_engines_compute_variables">These engines then compute the variables</string>
@@ -1330,7 +1330,6 @@
     <string name="forecast_export_error">Unable to save forecast data.</string>
 
     <string name="condition_weak_amount_wet_signal">Precipitation possible; measurable amounts lack majority support.</string>
-    <string name="sunshine_family_dispersion">Spread of central estimates: %1$d–%2$d min (%3$d complete families).</string>
     <string name="condition_wet_zero_central">A wet scenario is possible despite zero central accumulation. The central amount does not represent every scenario.</string>
     <string name="weather_precip_type_uncertain">Precipitation</string>
     <string name="condition_episode_summary">Expected episodes</string>

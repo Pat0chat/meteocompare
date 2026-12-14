@@ -158,6 +158,19 @@ class CityCardTest {
     }
 
     @Test
+    fun expanded_home_uses_comprehensive_convergence_ring() {
+        val day = DayConfidence(
+            date = TestFixtures.today,
+            tempMax = ConfidenceScore(96, 21.0, 24.0, 22.5, 0.8, 5),
+            tempMin = null, precipitation = null, windMax = null,
+            windGustMax = ConfidenceScore(50, 30.0, 38.0, 34.0, 2.8, 5)
+        )
+        render(ForecastState.Loaded(today = day, currentTemp = 22.0))
+        composeRule.onNodeWithTag("convergence_ring", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText("73%", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
     fun expanded_home_shows_dew_point_directly_below_max_temperature() {
         render(
             ForecastState.Loaded(

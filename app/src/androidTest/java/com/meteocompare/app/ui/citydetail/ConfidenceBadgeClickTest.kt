@@ -2,6 +2,7 @@ package com.meteocompare.app.ui.citydetail
 
 import androidx.compose.material3.Surface
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -39,6 +40,8 @@ class ConfidenceBadgeClickTest {
                 }
             }
         }
+        composeRule.onNodeWithTag("convergence_ring", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("${sampleDay.comprehensiveConvergencePercent}%", useUnmergedTree = true).assertExists()
         composeRule.onNodeWithTag(TAG_CONFIDENCE_BADGE, useUnmergedTree = true)
             .assertHasClickAction()
             .performClick()

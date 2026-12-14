@@ -319,36 +319,35 @@ class TodaySummaryCardTest {
     }
 
     @Test
-    fun sunshineExplanationIsHiddenUntilTheSunshineCardIsTapped() {
+    fun sunshineOpensAndClosesSharedDailyDetailsDialog() {
         render(
             DayConfidence(TestFixtures.today, null, null, null, null),
             forecast = forecastWithSunshine()
         )
         val sunshine = composeRule.onNodeWithTag(TAG_TODAY_SUMMARY_SUNSHINE, useUnmergedTree = true)
-        val explanation = composeRule.onNodeWithTag(
-            TAG_TODAY_SUMMARY_SUNSHINE_EXPLANATION, useUnmergedTree = true
-        )
+        val dialog = composeRule.onNodeWithTag("sunshine_details_dialog", useUnmergedTree = true)
         sunshine.assertExists().assertHasClickAction()
-        explanation.assertDoesNotExist()
-        composeRule.onNodeWithText(context.getString(R.string.compare_sunshine_disclaimer), useUnmergedTree = true)
-            .assertDoesNotExist()
+        dialog.assertDoesNotExist()
 
         sunshine.performClick()
-        explanation.assertIsDisplayed()
+        dialog.assertIsDisplayed()
+        composeRule.onNodeWithTag("sunshine_evidence_chart", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithTag("sunshine_methods_toggle", useUnmergedTree = true).performScrollTo().performClick()
         composeRule.onNodeWithText(context.getString(R.string.sunshine_source_total),
             substring = true, useUnmergedTree = true).assertExists()
         composeRule.onNodeWithText(context.getString(R.string.sunshine_source_model),
             substring = true, useUnmergedTree = true).assertDoesNotExist()
 
-        sunshine.performClick()
-        explanation.assertDoesNotExist()
-        // La valeur journalière, elle, n'a pas disparu avec le détail.
+        composeRule.onNodeWithText(context.getString(R.string.condition_explanation_close)).performClick()
+        dialog.assertDoesNotExist()
         sunshine.assertExists()
         composeRule.onNodeWithText(
             "${context.getString(R.string.compare_sunshine)} · " +
                 context.getString(R.string.sunshine_duration_hours, "6") + " ⓘ",
             useUnmergedTree = true
         ).assertExists()
+        sunshine.performClick()
+        dialog.assertIsDisplayed()
     }
 
     @Test

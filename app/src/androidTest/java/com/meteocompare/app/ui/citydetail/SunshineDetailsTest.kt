@@ -1,5 +1,6 @@
 package com.meteocompare.app.ui.citydetail
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -7,6 +8,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.assertTextEquals
+import com.meteocompare.app.R
+import androidx.test.platform.app.InstrumentationRegistry
 import com.meteocompare.app.domain.model.WeatherCondition
 import com.meteocompare.app.domain.model.WeatherModel
 import com.meteocompare.app.domain.usecase.SunshineCloudContext
@@ -54,4 +57,21 @@ class SunshineDetailsTest {
         composeRule.onNodeWithTag("sunshine_methods_toggle").performScrollTo().performClick()
         composeRule.onNodeWithTag("sunshine_methods_body").assertDoesNotExist()
     }
+
+    @Test fun standaloneDailyPillOpensSharedDialogWithoutSolarWindow() {
+        val estimate = SunshineEstimate(0.0, setOf(SunshineSource.MODEL_DURATION))
+        composeRule.setContent {
+            MeteoCompareTheme {
+                EstimatedSunshineSolarPill("0 h", MaterialTheme.colorScheme.primary, estimate)
+            }
+        }
+        composeRule.onNodeWithTag(TAG_TODAY_SUMMARY_SUNSHINE).performClick()
+        composeRule.onNodeWithTag("sunshine_details_dialog").assertExists()
+        composeRule.onNodeWithTag("sunshine_estimate_meter").assertExists()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        composeRule.onNodeWithText(context.getString(R.string.condition_explanation_close)).performClick()
+        composeRule.onNodeWithTag("sunshine_details_dialog").assertDoesNotExist()
+        composeRule.onNodeWithTag(TAG_TODAY_SUMMARY_SUNSHINE).assertExists()
+    }
+
 }

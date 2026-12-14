@@ -246,3 +246,19 @@ private fun VigilanceCardsPreview() {
         }
     }
 }
+
+@MeteoComponentPreview
+@Composable
+private fun ConvergenceRingPreview() {
+    MeteoPreviewSurface {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ConvergenceRing(0, compact = true)
+                ConvergenceRing(52, compact = true)
+                ConvergenceRing(100, compact = true)
+                ConvergenceRing(null, compact = true)
+            }
+            ConvergenceRing(73)
+        }
+    }
+}

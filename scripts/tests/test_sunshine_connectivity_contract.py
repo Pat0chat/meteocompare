@@ -43,6 +43,30 @@ class SunshineConnectivityContractTest(unittest.TestCase):
         self.assertIn('estimate.modelCloudContext', popup)
         self.assertNotIn('Repository', popup)
 
+    def test_today_summary_uses_shared_sunshine_popup(self):
+        solar = code('ui/citydetail/DetailSolarCard.kt')
+        today = code('ui/citydetail/CityDetailScreen.kt')
+        self.assertIn('SunshineDetailsDialog(estimate, hourly = false', solar)
+        self.assertIn('onClick = { showDetails = true }', solar)
+        self.assertNotIn('SunshineExplanation(', solar)
+        self.assertNotIn('sunshineExplanationExpanded', today)
+        self.assertIn('if (sunshineEstimate != null)', today)
+
+    def test_global_convergence_ring_is_shared_by_the_three_surfaces(self):
+        home = code('ui/citylist/CityListScreen.kt')
+        today = code('ui/citydetail/CityDetailScreen.kt')
+        explanation = code('ui/citydetail/confidence/ConfidenceExplanationScreen.kt')
+        self.assertIn('ConvergenceRing(percent, compact = true)', home)
+        self.assertIn('ConvergenceRing(percent, compact = true)', today)
+        self.assertIn('ConvergenceRing(overall)', explanation)
+        self.assertIn('agreementPercent = today.comprehensiveConvergencePercent', home)
+        self.assertIn('today.comprehensiveConvergencePercent?.let', today)
+        self.assertIn('val overall = state.dayConfidence.comprehensiveConvergencePercent', explanation)
+        ring = code('ui/components/ConvergenceRing.kt')
+        self.assertIn('score * 3.6f', ring)
+        self.assertIn('confidenceColor(it)', ring)
+        self.assertIn('score != null && score > 0', ring)
+
     def test_sunshine_information_marker_is_shared_across_surfaces(self):
         helper = code('ui/components/SunshineDuration.kt')
         self.assertIn('ⓘ', helper)

@@ -83,6 +83,7 @@ import com.meteocompare.app.ui.components.statusLabelRes
 import kotlin.math.roundToInt
 import com.meteocompare.app.ui.theme.WeatherAccentTheme
 import com.meteocompare.app.ui.theme.color
+import com.meteocompare.app.ui.components.ConvergenceRing
 import com.meteocompare.app.ui.theme.confidenceColor
 import java.time.format.DateTimeFormatter
 
@@ -243,16 +244,7 @@ private fun HeaderCard(state: ConfidenceExplanationUiState.Loaded) {
         CityLocationDetails(city = state.city)
         Note(state.date.format(dateFmt))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            val track = MaterialTheme.colorScheme.surfaceVariant
-            val tone = overall?.let { confidenceColor(it) } ?: track
-            Box(Modifier.size(92.dp), contentAlignment = Alignment.Center) {
-                Canvas(Modifier.fillMaxSize().padding(7.dp)) {
-                    drawArc(track, -90f, 360f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(8.dp.toPx(), cap = StrokeCap.Round))
-                    if (overall != null && overall > 0) drawArc(tone, -90f, overall.coerceIn(0,100) * 3.6f, false,
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(8.dp.toPx(), cap = StrokeCap.Round))
-                }
-                Text(percentText(overall), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            }
+            ConvergenceRing(overall)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(stringResource(R.string.confidence_overall_label), fontWeight = FontWeight.SemiBold)
                 Note(if (overall == null) stringResource(R.string.bias_reliability_not_available) else overallVerdict(overall))

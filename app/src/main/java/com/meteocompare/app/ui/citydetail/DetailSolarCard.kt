@@ -13,18 +13,20 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bedtime
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -35,8 +37,6 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import com.meteocompare.app.R
 import com.meteocompare.app.core.units.weatherStringResource as stringResource
 import com.meteocompare.app.domain.model.CityForecast
+import com.meteocompare.app.domain.usecase.SunshineEstimate
 import com.meteocompare.app.domain.usecase.isUncertain
 import com.meteocompare.app.domain.util.forecastSolarWindow
 import java.time.Duration
@@ -81,9 +82,7 @@ internal fun DetailSolarCard(
     modifier: Modifier = Modifier,
     uvIndex: Double? = null,
     sunshineText: String? = null,
-    sunshineEstimate: com.meteocompare.app.domain.usecase.SunshineEstimate? = null,
-    sunshineExplanationExpanded: Boolean = false,
-    onSunshineExplanationToggle: () -> Unit = {}
+    sunshineEstimate: SunshineEstimate? = null
 ) {
     val locale = LocalConfiguration.current.locales[0]
     val formatter = WeatherTimeFormat.clock(locale, LocalClockFormatPreference.current)
@@ -110,18 +109,16 @@ internal fun DetailSolarCard(
             title = stringResource(R.string.detail_solar_title),
             icon = Icons.Filled.WbSunny,
             accent = sunriseColor,
-            trailingContent = if (sunshineText != null) {
+            trailingContent = if (sunshineText != null && sunshineEstimate != null) {
                 {
                     EstimatedSunshineValuePill(
                         text = sunshineText,
-                        expanded = sunshineExplanationExpanded,
-                        onToggle = onSunshineExplanationToggle,
+                        estimate = sunshineEstimate,
                         accent = sunriseColor
                     )
                 }
             } else null
         )
-        SunshineExplanation(expanded = sunshineExplanationExpanded && sunshineText != null, estimate = sunshineEstimate)
 
         Spacer(Modifier.height(3.dp))
         Canvas(modifier = Modifier.fillMaxWidth().height(40.dp).testTag(TAG_DETAIL_SOLAR_CURVE)) {
@@ -224,57 +221,26 @@ internal fun DetailSolarCard(
     }
 }
 
-/** Pastille compacte à droite du titre Sun ; conserve l'explication au toucher. */
+/** Pastille solaire : ouvre le même diagnostic que les chronologies. */
 @Composable
 private fun EstimatedSunshineValuePill(
     text: String,
-    expanded: Boolean,
-    onToggle: () -> Unit,
+    estimate: SunshineEstimate,
     accent: androidx.compose.ui.graphics.Color
 ) {
-    val expansionState = stringResource(
-        if (expanded) R.string.section_state_expanded else R.string.section_state_collapsed
-    )
+    var showDetails by remember(estimate) { mutableStateOf(false) }
     SummaryMetricTrailingPill(
         text = "${stringResource(R.string.compare_sunshine)} · $text",
         accent = accent,
-        onClick = onToggle,
-        trailingIcon = if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+        onClick = { showDetails = true },
+        // The uncertain value already contains the shared ⓘ marker.
+        trailingIcon = if (estimate.isUncertain(false)) null else Icons.Outlined.Info,
         modifier = Modifier.testTag(TAG_TODAY_SUMMARY_SUNSHINE)
-            .semantics { stateDescription = expansionState }
     )
-}
-
-@Composable
-private fun SunshineExplanation(expanded: Boolean, estimate: com.meteocompare.app.domain.usecase.SunshineEstimate?) {
-    if (expanded) {
-        Text(
-            text = if (estimate == null) stringResource(R.string.compare_sunshine_disclaimer) else {
-                val methods = estimate.sources.sortedBy { it.ordinal }.map { source ->
-                    stringResource(when (source) {
-                        com.meteocompare.app.domain.usecase.SunshineSource.MODEL_DURATION -> R.string.sunshine_source_model
-                        com.meteocompare.app.domain.usecase.SunshineSource.DIRECT_RADIATION -> R.string.sunshine_source_radiation
-                        com.meteocompare.app.domain.usecase.SunshineSource.CLOUD_LAYERS -> R.string.sunshine_source_layers
-                        com.meteocompare.app.domain.usecase.SunshineSource.TOTAL_CLOUD -> R.string.sunshine_source_total
-                    })
-                }.joinToString("\n• ", prefix = "• ")
-                val range = stringResource(R.string.sunshine_evidence_range,
-                    kotlin.math.floor(estimate.lowerHours * 60).toInt(),
-                    kotlin.math.ceil(estimate.upperHours * 60).toInt(),
-                    kotlin.math.round(estimate.familyCoverage * 100).toInt())
-                val dispersion = if (estimate.familyMinHours != null && estimate.familyMaxHours != null)
-                    "\n" + stringResource(R.string.sunshine_family_dispersion,
-                        kotlin.math.round(estimate.familyMinHours * 60).toInt(),
-                        kotlin.math.round(estimate.familyMaxHours * 60).toInt(), estimate.dispersionFamilyCount) else ""
-                (if (estimate.isUncertain(false)) stringResource(R.string.sunshine_uncertain) + "\n" else "") +
-                    stringResource(R.string.sunshine_actual_sources, methods) + dispersion + "\n" + range +
-                    if (estimate.extrapolated) "\n" + stringResource(R.string.sunshine_extrapolated) else ""
-            },
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 3.dp)
-                .testTag(TAG_TODAY_SUMMARY_SUNSHINE_EXPLANATION)
-        )
+    if (showDetails) {
+        SunshineDetailsDialog(estimate, hourly = false, cloudPercent = null, sky = null) {
+            showDetails = false
+        }
     }
 }
 
@@ -282,15 +248,12 @@ private fun SunshineExplanation(expanded: Boolean, estimate: com.meteocompare.ap
 @Composable
 internal fun EstimatedSunshineSolarPill(
     text: String,
-    expanded: Boolean,
-    onToggle: () -> Unit,
     accent: androidx.compose.ui.graphics.Color,
-    sunshineEstimate: com.meteocompare.app.domain.usecase.SunshineEstimate? = null
+    sunshineEstimate: SunshineEstimate
 ) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-        EstimatedSunshineValuePill(text, expanded, onToggle, accent)
+        EstimatedSunshineValuePill(text, sunshineEstimate, accent)
     }
-    SunshineExplanation(expanded, sunshineEstimate)
 }
 
 @Composable

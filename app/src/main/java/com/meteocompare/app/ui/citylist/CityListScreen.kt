@@ -31,7 +31,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -166,6 +165,7 @@ import com.meteocompare.app.ui.components.rememberFormattedLastUpdated
 import com.meteocompare.app.ui.settings.DonationDialog
 import com.meteocompare.app.ui.theme.WeatherAccent
 import com.meteocompare.app.ui.theme.WeatherAccentTheme
+import com.meteocompare.app.ui.components.ConvergenceRing
 import com.meteocompare.app.ui.theme.confidenceColor
 import com.meteocompare.app.ui.theme.precipitationMetricAccent
 import com.meteocompare.app.ui.theme.temperatureMetricAccent
@@ -1739,28 +1739,13 @@ private fun HomeTemperatureTrendChip(trend: HomeTemperatureTrend, units: Weather
 
 @Composable
 private fun HomeAgreementBadge(percent: Int) {
-    val color = confidenceColor(percent)
-    Surface(
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, color.copy(alpha = 0.28f))
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = stringResource(R.string.home_agreement_label),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = "$percent%",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = color
-            )
-        }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        ConvergenceRing(percent, compact = true)
+        Text(
+            text = stringResource(R.string.home_agreement_label),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 

@@ -76,9 +76,11 @@ class TodayCloudSummaryLayoutTest(unittest.TestCase):
 
     def test_sunshine_disclaimer_is_not_in_daily_timeline(self):
         self.assertNotIn('compare_sunshine_disclaimer', TIMELINE.read_text(encoding='utf-8'))
-        self.assertIn('compare_sunshine_disclaimer',
-                      (ROOT / 'app/src/main/java/com/meteocompare/app/ui/citydetail/DetailSolarCard.kt')
-                      .read_text(encoding='utf-8'))
+        solar = (CITY.parent / 'DetailSolarCard.kt').read_text(encoding='utf-8')
+        popup = (CITY.parent / 'SunshineDetails.kt').read_text(encoding='utf-8')
+        self.assertNotIn('compare_sunshine_disclaimer', solar)
+        self.assertIn('SunshineDetailsDialog(estimate, hourly = false', solar)
+        self.assertIn('compare_sunshine_disclaimer', popup.split('if (showMethods) {', 1)[1])
 
 if __name__ == '__main__':
     unittest.main()

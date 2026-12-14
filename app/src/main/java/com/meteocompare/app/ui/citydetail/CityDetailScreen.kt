@@ -60,7 +60,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.CompareArrows
 import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.Info
@@ -166,6 +165,7 @@ import com.meteocompare.app.ui.components.VigilanceDetailCard
 import com.meteocompare.app.ui.components.rememberFormattedLastUpdated
 import com.meteocompare.app.ui.theme.WeatherAccent
 import com.meteocompare.app.ui.theme.WeatherAccentTheme
+import com.meteocompare.app.ui.components.ConvergenceRing
 import com.meteocompare.app.ui.theme.confidenceColor
 import com.meteocompare.app.ui.theme.precipitationMetricAccent
 import com.meteocompare.app.ui.theme.temperatureMetricAccent
@@ -1799,9 +1799,6 @@ internal fun TodaySummaryCard(
     val sunshineText = formatSunshineDuration(
         sunshineHours, hourly = false, units, LocalConfiguration.current.locales[0], localizedSunshineDurationFormats()
     ).let { sunshineInfoLabel(it, sunshineEstimate?.isUncertain(false) == true) }
-    // La méthode de calcul reste disponible sur demande, sans occuper
-    // d'espace vertical tant que l'utilisateur n'ouvre pas cette sous-carte.
-    var sunshineExplanationExpanded by rememberSaveable(today.date) { mutableStateOf(false) }
     val solarZone = remember(forecast?.city?.timezone) {
         resolveCityZone(forecast?.city?.timezone)
     }
@@ -2006,9 +2003,7 @@ internal fun TodaySummaryCard(
                             now = now,
                             uvIndex = uvIndex,
                             sunshineText = sunshineText.takeIf { sunshineHours != null },
-                            sunshineEstimate = sunshineEstimate,
-                            sunshineExplanationExpanded = sunshineExplanationExpanded,
-                            onSunshineExplanationToggle = { sunshineExplanationExpanded = !sunshineExplanationExpanded }
+                            sunshineEstimate = sunshineEstimate
                         )
                         if (today.tempMin != null || today.tempMax != null ||
                             today.precipitation != null || today.windMax != null ||
@@ -2020,12 +2015,10 @@ internal fun TodaySummaryCard(
                     } else {
                         // Cas rare sans fenêtre solaire : l'estimation disponible
                         // doit rester visible même si Daylight ne peut être calculé.
-                        if (sunshineHours != null) {
+                        if (sunshineEstimate != null) {
                             EstimatedSunshineSolarPill(
                                 text = sunshineText,
                                 sunshineEstimate = sunshineEstimate,
-                                expanded = sunshineExplanationExpanded,
-                                onToggle = { sunshineExplanationExpanded = !sunshineExplanationExpanded },
                                 accent = MaterialTheme.colorScheme.primary
                             )
                         }
@@ -3970,43 +3963,22 @@ private fun formatDispersionValue(
 
 @Composable
 private fun ConfidenceBadge(percent: Int, onClick: () -> Unit = {}) {
-    val color = confidenceColor(percent)
     val a11yLabel = stringResource(R.string.a11y_open_confidence_explanation, percent)
-    val shape = RoundedCornerShape(14.dp)
     Surface(
         onClick = onClick,
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
-        shape = shape,
+        color = Color.Transparent,
+        shape = RoundedCornerShape(14.dp),
         modifier = Modifier
             .semantics { contentDescription = a11yLabel }
-            .testTag(TAG_CONFIDENCE_BADGE),
-        border = BorderStroke(1.dp, color.copy(alpha = 0.28f))
-    ){
-        Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
+            .testTag(TAG_CONFIDENCE_BADGE)
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            ConvergenceRing(percent, compact = true)
             Text(
                 text = stringResource(R.string.home_agreement_label),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "$percent%",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = color
-                )
-                Spacer(Modifier.width(2.dp))
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(12.dp)
-                )
-            }
         }
     }
 }
@@ -4059,7 +4031,6 @@ internal const val TAG_TODAY_SUMMARY_SECTION_DIVIDER = "today_summary_section_di
 internal const val TAG_TODAY_SUMMARY_TEMP_PANEL = "today_summary_temp_panel"
 internal const val TAG_TODAY_SUMMARY_APPARENT = "today_summary_apparent"
 internal const val TAG_TODAY_SUMMARY_SUNSHINE = "today_summary_sunshine"
-internal const val TAG_TODAY_SUMMARY_SUNSHINE_EXPLANATION = "today_summary_sunshine_explanation"
 internal const val TAG_TODAY_SUMMARY_PRECIP_PANEL = "today_summary_precip_panel"
 internal const val TAG_TODAY_SUMMARY_WIND_PANEL = "today_summary_wind_panel"
 internal const val TAG_TODAY_SUMMARY_TEMP_MIN_CENTRAL = "today_summary_temp_min_central"

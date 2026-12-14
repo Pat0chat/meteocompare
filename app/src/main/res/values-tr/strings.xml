@@ -882,7 +882,7 @@
     <string name="help_hierarchical_precip_body">Yağmurlu veya kışlık durumlar önce gruplanır, sonra yağmur, çisenti, kar, donan yağmur, sağanak veya gök gürültülü fırtına arasında ayırt edilir.</string>
     <string name="help_hierarchical_note" formatted="false">Aile oylarına ilişkin şematik örnek (%72 / %28); yağmur olasılığı değildir. Günlük WMO kodu baskın koşul yerine en şiddetli olayı anlatabilir.</string>
     <string name="help_section_4_title">Model uyumu</string>
-    <string name="help_section_4_body">Yakınsama, doğru tahmin olasılığını değil, modeller arasındaki uyumu ölçer. Açıklamayı açmak için gün ayrıntılarındaki yakınsama göstergesine dokunun. Genel puan yedi boyuttan hesaplanabilenlerin ortalamasıdır: en yüksek ve en düşük sıcaklık, yağışın gerçekleşmesi ve miktarı, en yüksek ortalama rüzgâr, en yüksek hamleler ve en yüksek WMO yağış türü (kuru hava hariç).\n\nSaatlik matrisi kaydırın ve değerleri ve bulut katmanlarını incelemek için bir saat seçin. Grafikler modelleri seçilen motorun merkezi değeriyle karşılaştırır. Yağış olasılığı, yağışın gerçekleşmesi veya miktarı konusundaki uyumdan farklıdır.\n\nMin–maks aralıkları (basınç, nem, çiy noktası, bulutlar vb.) olasılık aralığını değil, dağılımı gösterir. Hissedilen sıcaklık, hava koşulları, CAPE ve güneşlenme ek bilgi sağlar. UV ve geçmiş güvenilirlik farklı bir kaynağa veya anlama sahiptir. Tire, uyumun hesaplanamadığını gösterir; sıfır puan anlamına gelmez.</string>
+    <string name="help_section_4_body">Yakınsama, doğru tahmin olasılığını değil, modeller arasındaki uyumu ölçer. Açıklamayı açmak için gün ayrıntılarındaki dairesel yakınsama göstergesine dokunun. Genel puan yedi boyuttan hesaplanabilenlerin ortalamasıdır: en yüksek ve en düşük sıcaklık, yağışın gerçekleşmesi ve miktarı, en yüksek ortalama rüzgâr, en yüksek hamleler ve en yüksek WMO yağış türü (kuru hava hariç).\n\nSaatlik matrisi kaydırın ve değerleri ve bulut katmanlarını incelemek için bir saat seçin. Grafikler modelleri seçilen motorun merkezi değeriyle karşılaştırır. Yağış olasılığı, yağışın gerçekleşmesi veya miktarı konusundaki uyumdan farklıdır.\n\nMin–maks aralıkları (basınç, nem, çiy noktası, bulutlar vb.) olasılık aralığını değil, dağılımı gösterir. Hissedilen sıcaklık, hava koşulları, CAPE ve güneşlenme ek bilgi sağlar. UV ve geçmiş güvenilirlik farklı bir kaynağa veya anlama sahiptir. Tire, uyumun hesaplanamadığını gösterir; sıfır puan anlamına gelmez.</string>
     <string name="help_convergence_strong_title">Güçlü uyum</string>
     <string name="help_convergence_strong_body">Modeller ilgili boyutta birbirine yakındır. Güçlü uyum bile doğru tahmini garanti etmez.</string>
     <string name="help_convergence_uncertain_title">Farklılaşma / belirsizlik</string>
@@ -903,7 +903,7 @@
     <string name="help_sunshine_irradiance_body">Süre yoksa saatlik doğrudan normal ışınım yalnızca yaklaşık bilgi verir; saatlik ortalama kesin güneşli dakikaları göstermez.</string>
     <string name="help_sunshine_clouds_title">Son seçenek: bulutluluk</string>
     <string name="help_sunshine_clouds_body">Alçak, orta, yüksek ve toplam bulut örtüsüyle temkinli optik tahmin yapılır. Eksik veri asla sıfır sayılmaz.</string>
-    <string name="help_sunshine_note">Saatler gerçek zaman aralıklarına hizalanır. Günlük tahmin için tüm gündüz saatlerinden ve model ailelerinin çoğunluğundan veri gerekir. Radyasyon ve bulutlar, kapalı havada bile yalnızca yaklaşık değerler sunar. Bu bir yer ölçümü değildir.</string>
+    <string name="help_sunshine_note">Saatler gerçek zaman aralıklarına hizalanır. Günlük tahmin için tüm gündüz saatlerinden ve model ailelerinin çoğunluğundan veri gerekir. Radyasyon ve bulutlar, kapalı havada bile yalnızca yaklaşık değerler sunar. Bu bir yer ölçümü değildir. Grafikleri ve hesaplama yöntemlerini açmak için bugünün özetindeki güneşlenme süresine dokunun.</string>
     <string name="help_section_6_title">Tahminleri anlamak</string>
     <string name="help_section_6_body">Simgeler tahminin sunumunu ve veri kalitesini açıklar. Tanıyı görmek için hava simgesine dokunun. İkinci simge rakip tahmini değil, ek bir olayı gösterebilir.</string>
     <string name="help_engines_compute_variables">Bu motorlar daha sonra şu değişkenleri hesaplar</string>
@@ -1327,7 +1327,6 @@
     <string name="forecast_export_error">Tahmin verileri kaydedilemedi.</string>
 
     <string name="condition_weak_amount_wet_signal">Yağış mümkün; ölçülebilir miktarlar çoğunluk desteğine sahip değil.</string>
-    <string name="sunshine_family_dispersion">Merkezi tahminlerin dağılımı: %1$d–%2$d dk (%3$d tam aile).</string>
     <string name="condition_wet_zero_central">Merkezi birikim sıfır olsa da yağış senaryosu mümkündür. Merkezi miktar tüm senaryoları temsil etmez.</string>
     <string name="weather_precip_type_uncertain">Yağış</string>
     <string name="condition_episode_summary">Beklenen olaylar</string>

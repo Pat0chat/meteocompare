@@ -152,6 +152,8 @@ internal fun SunshineDetailsDialog(
                         solar, Modifier.testTag("sunshine_evidence_chart"))
                     SunshineScale(duration(0.0), duration(maximum))
                     Text(stringResource(R.string.sunshine_visual_range_note), style = MaterialTheme.typography.bodySmall)
+                    if (estimate.extrapolated) Text(stringResource(R.string.sunshine_extrapolated),
+                        style = MaterialTheme.typography.bodySmall)
                     val coverage = (estimate.familyCoverage * 100).roundToInt()
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween) {
@@ -237,6 +239,7 @@ internal fun SunshineDetailsDialog(
                     }.joinToString("\n• ", prefix = "• ")
                     Text(stringResource(R.string.sunshine_actual_sources, sources),
                         modifier = Modifier.testTag("sunshine_methods_body"), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.compare_sunshine_disclaimer), style = MaterialTheme.typography.bodySmall)
                 }
             }
         },
