@@ -1,12 +1,15 @@
 package com.meteocompare.app.ui.citydetail.confidence
 
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.meteocompare.app.domain.usecase.ConfidenceCalculator
 import com.meteocompare.app.domain.usecase.EqualWeighting
 import com.meteocompare.app.testutil.TestFixtures
@@ -60,26 +63,42 @@ class ConfidenceExplanationContentTest {
         }
         composeRule.onNodeWithTag("convergence_scroll").performScrollToNode(hasTestTag("convergence_dimensions"))
         composeRule.onNodeWithTag("convergence_dimensions").assertIsDisplayed()
-        composeRule.onNodeWithTag("convergence_scroll").performScrollToNode(hasTestTag("convergence_precipitation"))
-        composeRule.onNodeWithTag("convergence_precipitation").assertIsDisplayed()
         val rain = "convergence_precipitation"
         val temp = "convergence_var_TEMP_MAX"
+        scrollToHeader(rain)
         composeRule.onNodeWithTag("${rain}_details").assertDoesNotExist()
-        composeRule.onNodeWithTag("${rain}_toggle").performClick()
+        clickHeader(rain)
         composeRule.onNodeWithTag("${rain}_details").assertExists()
-        composeRule.onNodeWithTag("convergence_scroll").performScrollToNode(hasTestTag("${temp}_toggle"))
+        scrollToHeader(temp)
         composeRule.onNodeWithTag("${temp}_details").assertDoesNotExist()
-        composeRule.onNodeWithTag("${temp}_toggle").performClick()
+        clickHeader(temp)
         composeRule.onNodeWithTag("${temp}_details").assertExists()
-        composeRule.onNodeWithTag("${temp}_toggle").performClick()
+        clickHeader(temp)
         composeRule.onNodeWithTag("${temp}_details").assertDoesNotExist()
         // Opening and closing temperature must not reset the precipitation card.
-        composeRule.onNodeWithTag("convergence_scroll").performScrollToNode(hasTestTag("${rain}_toggle"))
+        scrollToHeader(rain)
         composeRule.onNodeWithTag("${rain}_details").assertExists()
-        composeRule.onNodeWithTag("${rain}_toggle").performClick()
+        clickHeader(rain)
         composeRule.onNodeWithTag("${rain}_details").assertDoesNotExist()
         composeRule.onNodeWithTag(TAG_CONFIDENCE_EXPLANATION_BACK).performClick()
-        assertTrue(backed)
+        composeRule.runOnIdle { assertTrue(backed) }
+    }
+
+    private fun scrollToHeader(tag: String) {
+        val toggle = "${tag}_toggle"
+        // A lazy item can be taller than the viewport. Locate the header, then
+        // scroll the header itself fully into view before injecting a touch.
+        composeRule.onNodeWithTag("convergence_scroll").performScrollToNode(hasTestTag(toggle))
+        val header = composeRule.onNodeWithTag(toggle)
+            .performScrollTo().assertIsDisplayed().assertHasClickAction()
+        val back = composeRule.onNodeWithTag(TAG_CONFIDENCE_EXPLANATION_BACK).getUnclippedBoundsInRoot()
+        assertTrue("The header must not be hidden behind the top bar: $toggle",
+            header.getUnclippedBoundsInRoot().top >= back.bottom)
+    }
+
+    private fun clickHeader(tag: String) {
+        scrollToHeader(tag)
+        composeRule.onNodeWithTag("${tag}_toggle").performClick()
     }
 
     @Test

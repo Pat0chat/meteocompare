@@ -53,7 +53,7 @@ class ConfidenceBadgeClickTest {
         composeRule.onNodeWithTag(TAG_CONFIDENCE_BADGE, useUnmergedTree = true)
             .assertHasClickAction()
             .performClick()
-        assertTrue(clicked)
+        composeRule.runOnIdle { assertTrue(clicked) }
     }
 
     @Test
@@ -90,7 +90,13 @@ class ConfidenceBadgeClickTest {
         val layouts = mutableListOf<TextLayoutResult>()
         val action = label.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action
         assertTrue(action?.invoke(layouts) == true)
-        assertTrue("The full label must fit", !layouts.single().hasVisualOverflow)
+        val layout = layouts.single()
+        val diagnostic = "text=${layout.layoutInput.text}, size=${layout.size}, " +
+            "constraints=${layout.layoutInput.constraints}, fontScale=${layout.layoutInput.density.fontScale}, " +
+            "widthOverflow=${layout.didOverflowWidth}, heightOverflow=${layout.didOverflowHeight}"
+        assertTrue("The full label must fit: $diagnostic", !layout.hasVisualOverflow)
+        assertTrue(diagnostic, (0 until layout.lineCount).none { layout.isLineEllipsized(it) })
+        assertEquals(diagnostic, layout.layoutInput.text.length, layout.getLineEnd(layout.lineCount - 1))
     }
 
 }

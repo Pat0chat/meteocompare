@@ -81,7 +81,12 @@ class SunshineConnectivityContractTest(unittest.TestCase):
         indicator = shared.split('internal fun CompactConvergenceIndicator(', 1)[1]
         self.assertNotIn('Surface(', indicator)
         self.assertNotIn('.clip(', indicator)
-        self.assertNotIn('maxLines', indicator)
+        displayed_label = indicator.split('ConvergenceRing(percent, compact = true)', 1)[1]
+        self.assertNotIn('maxLines', displayed_label)
+        self.assertIn('softWrap = true', displayed_label)
+        self.assertIn('Modifier.fillMaxWidth()', displayed_label)
+        self.assertIn('measurer.measure(label', indicator)
+        self.assertIn('density.fontScale.coerceIn', indicator)
         self.assertIn('TextAlign.Center', indicator)
         self.assertIn('R.string.home_agreement_label', indicator)
         self.assertIn('.clickable(role = Role.Button, onClick = onClick)', indicator)

@@ -60,6 +60,9 @@ class HelpExplainerContractTest(unittest.TestCase):
         self.assertIn('item("header") { HeaderCard(state) }', source)
         self.assertIn('item("scores") { ScoreOverview(state.dayConfidence) }', source)
         self.assertIn('item("hours") { HourlyOverview(state) }', source)
+        # Scaffold insets must constrain the viewport rather than scroll away.
+        self.assertIn('Modifier.padding(padding).consumeWindowInsets(padding)', source)
+        self.assertIn('contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)', source)
 
     def test_description_is_preserved_and_sections_present(self):
         code = SCREEN.read_text(encoding='utf-8')

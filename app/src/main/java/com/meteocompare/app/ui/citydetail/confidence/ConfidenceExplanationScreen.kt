@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.Canvas
@@ -168,9 +169,10 @@ private fun ErrorView(message: String, padding: PaddingValues) {
 @Composable
 private fun LoadedView(state: ConfidenceExplanationUiState.Loaded, padding: PaddingValues) {
     LazyColumn(
-        modifier = Modifier.fillMaxSize().testTag("convergence_scroll"),
-        contentPadding = PaddingValues(top = padding.calculateTopPadding() + 8.dp,
-            bottom = padding.calculateBottomPadding() + 24.dp),
+        // Keep interactive headers inside the viewport, never behind the Scaffold top bar.
+        modifier = Modifier.padding(padding).consumeWindowInsets(padding)
+            .fillMaxSize().testTag("convergence_scroll"),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item("header") { HeaderCard(state) }

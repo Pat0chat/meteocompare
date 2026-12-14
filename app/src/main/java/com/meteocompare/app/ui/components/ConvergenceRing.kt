@@ -5,9 +5,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -15,12 +16,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.meteocompare.app.R
@@ -74,17 +77,30 @@ internal fun CompactConvergenceIndicator(
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description }
     } else Modifier
+    val label = stringResource(R.string.home_agreement_label)
+    val labelStyle = MaterialTheme.typography.labelSmall.copy(textAlign = TextAlign.Center)
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    // Measure the translated label at the actual font scale, including rounding slack.
+    // Cap the column so the weather reading retains space; the label may wrap if needed.
+    val labelWidth = with(density) {
+        measurer.measure(label, style = labelStyle, softWrap = false, maxLines = 1).size.width.toDp()
+    }
+    val indicatorWidth = (labelWidth + 8.dp).coerceIn(
+        CompactWeatherVisualSize,
+        104.dp * density.fontScale.coerceIn(1f, 1.25f)
+    )
     Column(
-        modifier = modifier.then(interaction).widthIn(max = 104.dp),
+        modifier = modifier.then(interaction).width(indicatorWidth),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         ConvergenceRing(percent, compact = true)
         Text(
-            text = stringResource(R.string.home_agreement_label),
-            style = MaterialTheme.typography.labelSmall,
+            text = label,
+            style = labelStyle,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp)
+            softWrap = true,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp)
                 .testTag("convergence_label")
         )
     }
