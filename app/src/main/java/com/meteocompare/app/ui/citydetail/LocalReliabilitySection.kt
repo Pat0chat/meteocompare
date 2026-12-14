@@ -95,7 +95,6 @@ internal fun LocalReliabilitySection(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 0.dp)
             .testTag(TAG_LOCAL_RELIABILITY_CARD),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(

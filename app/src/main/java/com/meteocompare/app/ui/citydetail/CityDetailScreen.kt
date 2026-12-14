@@ -165,7 +165,8 @@ import com.meteocompare.app.ui.components.VigilanceDetailCard
 import com.meteocompare.app.ui.components.rememberFormattedLastUpdated
 import com.meteocompare.app.ui.theme.WeatherAccent
 import com.meteocompare.app.ui.theme.WeatherAccentTheme
-import com.meteocompare.app.ui.components.ConvergenceRing
+import com.meteocompare.app.ui.components.CompactConvergenceIndicator
+import com.meteocompare.app.ui.components.CompactWeatherVisualSize
 import com.meteocompare.app.ui.theme.confidenceColor
 import com.meteocompare.app.ui.theme.precipitationMetricAccent
 import com.meteocompare.app.ui.theme.temperatureMetricAccent
@@ -920,7 +921,7 @@ private fun LoadedView(
                 VigilanceDetailCard(
                     vigilance = alertForecast,
                     timezone = forecast.city.timezone,
-                    modifier = Modifier.padding(horizontal = 0.dp)
+                    modifier = Modifier
                 )
             }
         }
@@ -1118,8 +1119,7 @@ private fun LoadedView(
         item("open_meteo_attribution") {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 0.dp),
+                    .fillMaxWidth(),
                 contentAlignment = Alignment.Center
             ) {
                 OpenMeteoAttribution(home = false)
@@ -1223,8 +1223,7 @@ private fun DetailedForecastSection(
 ) {
     Surface(
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 0.dp),
+            .fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.55f),
         tonalElevation = 0.dp,
@@ -1883,7 +1882,6 @@ internal fun TodaySummaryCard(
         shape = RoundedCornerShape(16.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 0.dp)
             .semantics(mergeDescendants = true) {
                 contentDescription = a11yDescription
             }
@@ -1907,11 +1905,12 @@ internal fun TodaySummaryCard(
                 Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 7.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.Top
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(64.dp)
+                                .size(CompactWeatherVisualSize)
+                                .testTag("summary_condition_icon")
                                 .background(
                                     weatherAccent.copy(alpha = if (isDark) 0.14f else 0.08f),
                                     RoundedCornerShape(14.dp)
@@ -1928,7 +1927,10 @@ internal fun TodaySummaryCard(
 
                         Spacer(Modifier.width(16.dp))
 
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(
+                            modifier = Modifier.weight(1f).heightIn(min = CompactWeatherVisualSize),
+                            verticalArrangement = Arrangement.Center
+                        ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     text = currentTemp?.let { units.temp(it) } ?: "—",
@@ -1965,7 +1967,11 @@ internal fun TodaySummaryCard(
                         }
 
                         today.comprehensiveConvergencePercent?.let { percent ->
-                            ConfidenceBadge(percent, onClick = onConfidenceClick)
+                            CompactConvergenceIndicator(
+                                percent = percent,
+                                modifier = Modifier.padding(start = 4.dp).testTag(TAG_CONFIDENCE_BADGE),
+                                onClick = onConfidenceClick
+                            )
                         }
                     }
 
@@ -3959,28 +3965,6 @@ private fun formatDispersionValue(
     units: WeatherUnits
 ): String {
     return units.format(value, unit, digits, locale)
-}
-
-@Composable
-private fun ConfidenceBadge(percent: Int, onClick: () -> Unit = {}) {
-    val a11yLabel = stringResource(R.string.a11y_open_confidence_explanation, percent)
-    Surface(
-        onClick = onClick,
-        color = Color.Transparent,
-        shape = RoundedCornerShape(14.dp),
-        modifier = Modifier
-            .semantics { contentDescription = a11yLabel }
-            .testTag(TAG_CONFIDENCE_BADGE)
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            ConvergenceRing(percent, compact = true)
-            Text(
-                text = stringResource(R.string.home_agreement_label),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
 }
 
 @Composable

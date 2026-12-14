@@ -6,6 +6,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -166,7 +167,15 @@ class CityCardTest {
             windGustMax = ConfidenceScore(50, 30.0, 38.0, 34.0, 2.8, 5)
         )
         render(ForecastState.Loaded(today = day, currentTemp = 22.0))
-        composeRule.onNodeWithTag("convergence_ring", useUnmergedTree = true).assertIsDisplayed()
+        val ring = composeRule.onNodeWithTag("convergence_ring", useUnmergedTree = true)
+            .assertIsDisplayed().getUnclippedBoundsInRoot()
+        val icon = composeRule.onNodeWithTag("summary_condition_icon", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        val label = composeRule.onNodeWithTag("convergence_label", useUnmergedTree = true)
+            .assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertEquals(icon.top, ring.top)
+        assertEquals(icon.bottom, ring.bottom)
+        assertTrue(label.top >= ring.bottom)
         composeRule.onNodeWithText("73%", useUnmergedTree = true).assertExists()
     }
 

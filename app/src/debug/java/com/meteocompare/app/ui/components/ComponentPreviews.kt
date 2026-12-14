@@ -259,6 +259,7 @@ private fun ConvergenceRingPreview() {
                 ConvergenceRing(null, compact = true)
             }
             ConvergenceRing(73)
+            CompactConvergenceIndicator(91, onClick = {})
         }
     }
 }

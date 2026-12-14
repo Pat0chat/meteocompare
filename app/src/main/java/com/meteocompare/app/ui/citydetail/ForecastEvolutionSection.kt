@@ -143,7 +143,6 @@ internal fun ForecastEvolutionSection(
             Card(
                 modifier = modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 0.dp)
                     .testTag(TAG_FORECAST_EVOLUTION_CARD),
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(
@@ -231,7 +230,6 @@ private fun EvolutionBuildingHistoryCard(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 0.dp)
             .testTag(TAG_FORECAST_EVOLUTION_CARD),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
@@ -270,7 +268,6 @@ private fun EvolutionLoadingCard(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 0.dp)
             .testTag(TAG_FORECAST_EVOLUTION_CARD),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(

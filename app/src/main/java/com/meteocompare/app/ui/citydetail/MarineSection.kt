@@ -104,7 +104,7 @@ internal fun MarineSection(
     val distance = loaded?.data?.grid?.distanceKm
 
     Surface(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 0.dp),
+        modifier = modifier.fillMaxWidth(),
         shape = MarineSectionShape,
         color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.55f),
         tonalElevation = 0.dp,

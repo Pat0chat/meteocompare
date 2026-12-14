@@ -43,6 +43,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -165,7 +166,8 @@ import com.meteocompare.app.ui.components.rememberFormattedLastUpdated
 import com.meteocompare.app.ui.settings.DonationDialog
 import com.meteocompare.app.ui.theme.WeatherAccent
 import com.meteocompare.app.ui.theme.WeatherAccentTheme
-import com.meteocompare.app.ui.components.ConvergenceRing
+import com.meteocompare.app.ui.components.CompactConvergenceIndicator
+import com.meteocompare.app.ui.components.CompactWeatherVisualSize
 import com.meteocompare.app.ui.theme.confidenceColor
 import com.meteocompare.app.ui.theme.precipitationMetricAccent
 import com.meteocompare.app.ui.theme.temperatureMetricAccent
@@ -1590,11 +1592,12 @@ private fun CurrentWeatherHero(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.Top
         ) {
             Box(
                 modifier = Modifier
-                    .size(62.dp)
+                    .size(CompactWeatherVisualSize)
+                    .testTag("summary_condition_icon")
                     .background(
                         accentColor.copy(
                             alpha = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) 0.14f else 0.08f
@@ -1613,7 +1616,10 @@ private fun CurrentWeatherHero(
 
             Spacer(Modifier.width(10.dp))
 
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier.weight(1f).heightIn(min = CompactWeatherVisualSize),
+                verticalArrangement = Arrangement.Center
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = currentTemp?.let { units.temp(it) } ?: "—",
@@ -1664,7 +1670,10 @@ private fun CurrentWeatherHero(
             }
 
             if (agreementPercent != null) {
-                HomeAgreementBadge(percent = agreementPercent)
+                CompactConvergenceIndicator(
+                    percent = agreementPercent,
+                    modifier = Modifier.padding(start = 4.dp)
+                )
             }
         }
     }
@@ -1733,18 +1742,6 @@ private fun HomeTemperatureTrendChip(trend: HomeTemperatureTrend, units: Weather
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
             color = color
-        )
-    }
-}
-
-@Composable
-private fun HomeAgreementBadge(percent: Int) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        ConvergenceRing(percent, compact = true)
-        Text(
-            text = stringResource(R.string.home_agreement_label),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }

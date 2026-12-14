@@ -76,7 +76,6 @@ internal fun ForecastInsightsSection(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 0.dp)
             .testTag(TAG_FORECAST_INSIGHTS_SECTION),
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.55f)

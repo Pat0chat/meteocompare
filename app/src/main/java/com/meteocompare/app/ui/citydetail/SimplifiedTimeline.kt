@@ -224,7 +224,6 @@ internal fun SimplifiedTimelineCard(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 0.dp)
             .testTag(TAG_SIMPLIFIED_TIMELINE),
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.55f),

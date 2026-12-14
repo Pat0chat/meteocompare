@@ -56,16 +56,35 @@ class SunshineConnectivityContractTest(unittest.TestCase):
         home = code('ui/citylist/CityListScreen.kt')
         today = code('ui/citydetail/CityDetailScreen.kt')
         explanation = code('ui/citydetail/confidence/ConfidenceExplanationScreen.kt')
-        self.assertIn('ConvergenceRing(percent, compact = true)', home)
-        self.assertIn('ConvergenceRing(percent, compact = true)', today)
+        self.assertIn('CompactConvergenceIndicator(', home)
+        self.assertIn('CompactConvergenceIndicator(', today)
         self.assertIn('ConvergenceRing(overall)', explanation)
         self.assertIn('agreementPercent = today.comprehensiveConvergencePercent', home)
         self.assertIn('today.comprehensiveConvergencePercent?.let', today)
         self.assertIn('val overall = state.dayConfidence.comprehensiveConvergencePercent', explanation)
         ring = code('ui/components/ConvergenceRing.kt')
+        self.assertIn('ConvergenceRing(percent, compact = true)', ring)
         self.assertIn('score * 3.6f', ring)
         self.assertIn('confidenceColor(it)', ring)
         self.assertIn('score != null && score > 0', ring)
+
+    def test_summary_ring_and_condition_share_top_alignment_and_visual_size(self):
+        home = code('ui/citylist/CityListScreen.kt').split('private fun CurrentWeatherHero(', 1)[1].split('private const val HOME_TEMPERATURE_TREND', 1)[0]
+        today = code('ui/citydetail/CityDetailScreen.kt').split('internal fun TodaySummaryCard(', 1)[1].split('ForecastDivergenceSummary(today)', 1)[0]
+        for section in (home, today):
+            self.assertIn('verticalAlignment = Alignment.Top', section)
+            self.assertIn('.size(CompactWeatherVisualSize)', section)
+            self.assertIn('.heightIn(min = CompactWeatherVisualSize)', section)
+            self.assertIn('CompactConvergenceIndicator(', section)
+        shared = code('ui/components/ConvergenceRing.kt')
+        self.assertIn('if (compact) CompactWeatherVisualSize else', shared)
+        indicator = shared.split('internal fun CompactConvergenceIndicator(', 1)[1]
+        self.assertNotIn('Surface(', indicator)
+        self.assertNotIn('.clip(', indicator)
+        self.assertNotIn('maxLines', indicator)
+        self.assertIn('TextAlign.Center', indicator)
+        self.assertIn('R.string.home_agreement_label', indicator)
+        self.assertIn('.clickable(role = Role.Button, onClick = onClick)', indicator)
 
     def test_sunshine_information_marker_is_shared_across_surfaces(self):
         helper = code('ui/components/SunshineDuration.kt')
