@@ -17,7 +17,7 @@ class PerformanceDiagnosticsTest(unittest.TestCase):
             sdk = Path(temp) / 'sdk with spaces'
             emulator = sdk / 'emulator/emulator'
             emulator.parent.mkdir(parents=True)
-            emulator.write_text('#!/bin/sh\nprintf "mock emulator %s\\n" "$1"\n')
+            emulator.write_text('#!/bin/sh\nprintf "mock emulator %s\\n" "$1"\n', encoding="utf-8")
             emulator.chmod(0o755)
             for variable in ('ANDROID_SDK_ROOT', 'ANDROID_HOME'):
                 with self.subTest(variable=variable):
@@ -29,10 +29,10 @@ class PerformanceDiagnosticsTest(unittest.TestCase):
                     self.assertEqual('mock emulator -version', result.stdout.strip())
 
     def test_warning_stream_and_host_diagnostics_are_independent_of_validation(self):
-        runner = (ROOT / 'scripts/run_performance_attempt.sh').read_text()
-        preboot = (ROOT / 'scripts/performance_preboot.sh').read_text()
-        helper = HELPER.read_text()
-        verdict = (ROOT / 'scripts/performance_shards.py').read_text()
+        runner = (ROOT / 'scripts/run_performance_attempt.sh').read_text(encoding="utf-8")
+        preboot = (ROOT / 'scripts/performance_preboot.sh').read_text(encoding="utf-8")
+        helper = HELPER.read_text(encoding="utf-8")
+        verdict = (ROOT / 'scripts/performance_shards.py').read_text(encoding="utf-8")
         self.assertIn('mc_perf_emulator_version', preboot)
         self.assertIn('mc_perf_emulator_version', runner)
         self.assertIn('mc_perf_host_sample', runner)

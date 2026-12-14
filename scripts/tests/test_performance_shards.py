@@ -164,7 +164,7 @@ class PerformanceShardsTest(unittest.TestCase):
         self.write_attempt('home50', 3)
         self.assertEqual('success', self.adjudicate('home50', 3))
         self.assertEqual(0, self.selected('home50'))
-        self.assertEqual(3, json.loads((self.incoming / 'home50/selected.json').read_text())['attempt'])
+        self.assertEqual(3, json.loads((self.incoming / 'home50/selected.json').read_text(encoding="utf-8"))['attempt'])
         for group in ('profile', *shards.GROUPS):
             if group != 'home50':
                 self.write_attempt(group)
@@ -172,8 +172,8 @@ class PerformanceShardsTest(unittest.TestCase):
                 self.selected(group)
         dest = self.root / 'selected'
         self.assertEqual(0, shards.aggregate(self.incoming, dest))
-        self.assertEqual(3, json.loads((dest / 'metadata.json').read_text())['shards']['home50']['attempt'])
-        self.assertIn('Tentative 3', (dest / 'shards-report.md').read_text())
+        self.assertEqual(3, json.loads((dest / 'metadata.json').read_text(encoding="utf-8"))['shards']['home50']['attempt'])
+        self.assertIn('Tentative 3', (dest / 'shards-report.md').read_text(encoding="utf-8"))
         # A later assertion or a falsified retry verdict invalidates the chain.
         (self.incoming / 'home50/attempt-2/run.log').write_text('AssertionError: wrong UI\nadb: device offline')
         self.assertEqual(1, shards.aggregate(self.incoming, dest))

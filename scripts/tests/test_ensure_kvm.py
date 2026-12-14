@@ -111,8 +111,15 @@ class KvmPreflightTest(unittest.TestCase):
         self.assertIn('androidTest-results/', device)
         self.assertIn('disable-linux-hw-accel: false', device)
         self.assertIn('-accel on', device)
-        self.assertEqual(2, action.count('disable-linux-hw-accel: false'))
-        self.assertEqual(2, action.count('-accel on'))
+        # All three isolated attempts must explicitly require hardware acceleration.
+        attempts = action.split('uses: reactivecircus/android-emulator-runner@v2')[1:]
+        self.assertEqual(3, len(attempts))
+        for number, attempt in enumerate(attempts, start=1):
+            with self.subTest(attempt=number):
+                settings = attempt.split('\n    - name:', 1)[0]
+                self.assertIn(f'avd-name: mc-${{{{ inputs.group }}}}-{number}', settings)
+                self.assertIn('disable-linux-hw-accel: false', settings)
+                self.assertIn('-accel on', settings)
         self.assertNotIn('-accel off', action + device)
 
 
