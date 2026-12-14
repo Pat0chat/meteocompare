@@ -87,7 +87,7 @@ jobs:
     needs: quality-gate
     name: Generate Baseline Profile (isolated API 35)
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 160
     steps:
       - uses: actions/checkout@v7
         with:
@@ -123,7 +123,7 @@ jobs:
         run: |
           mkdir -p performance-ci/profile
           if [[ -f performance-profile-build.log ]]; then cp performance-profile-build.log performance-ci/profile/; fi
-      - name: Preserve profile and both attempts
+      - name: Preserve profile and all attempts
         if: always()
         uses: actions/upload-artifact@v7
         with:
@@ -193,7 +193,7 @@ jobs:
     needs: [quality-gate, profile, prepare-benchmark-apks]
     name: Macrobenchmark API 35 (${{ matrix.group }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 70
+    timeout-minutes: 125
     env:
       MC_PERF_PREBUILT_REQUIRED: '1'
     strategy:
@@ -300,7 +300,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/performance_shards.py aggregate performance-ci performance-selected --sha "$GITHUB_SHA"
-      - name: Verify all twelve journeys and summarize metrics
+      - name: Verify all thirteen benchmarks and summarize metrics
         if: always()
         env:
           BASELINE_RUN_ID: ${{ inputs.baseline_run_id }}

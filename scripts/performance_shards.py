@@ -24,6 +24,9 @@ except ModuleNotFoundError:
     from performance_environment import metadata
     from require_successful_quality import gh_json
 
+MAX_ATTEMPTS = 3
+ATTEMPTS = tuple(range(1, MAX_ATTEMPTS + 1))
+
 GROUPS = {
     'startup': report.METHODS,
     'history': ('openHistoricalDay',),
@@ -98,6 +101,9 @@ def classify(group, attempt, outcome):
         return {'status': 'failed', 'reason': 'Unreadable JUnit; cannot exclude an application failure', 'errors': errors}
     logs = '\n'.join(text(attempt / f) for f in ('run.log', 'adb-before.log', 'adb-after.log'))
     crash = text(attempt / 'crash.log')
+    # A terminal test failure in the raw protocol is conclusive even if XML is incomplete.
+    if re.search(r'^INSTRUMENTATION_STATUS_CODE: -(?:1|2|3|4)\s*$', logs, re.M):
+        return {'status': 'failed', 'reason': 'Explicit instrumentation failure/skip; no automatic retry', 'errors': errors}
     if APP_FAILURE.search(logs) or APP_FAILURE.search(crash) or re.search(
             r'^e: |Compilation error|Could not resolve all|Execution failed for task .*:(?:compile|package|minify|assemble)', logs, re.M):
         return {'status': 'failed', 'reason': 'Crash/assertion/OOM signature; no automatic retry', 'errors': errors}
@@ -120,22 +126,29 @@ def adjudicate(group, root, attempt_number, outcome):
     return result
 
 
+def validated_attempt(group, root):
+    """The first complete success, reached only through retryable incidents."""
+    for number in ATTEMPTS:
+        attempt = root / f'attempt-{number}'
+        verdict = json.loads((attempt / 'verdict.json').read_text(encoding='utf-8'))
+        if verdict['status'] == 'retryable':
+            # Recheck the raw incident as well as the recorded classification.
+            if classify(group, attempt, 'failure')['status'] != 'retryable':
+                return None
+            continue
+        if verdict['status'] == 'success' and classify(group, attempt, 'success')['status'] == 'success':
+            return number
+        return None
+    return None
+
+
 def select(group, root):
     (root / 'selected.json').unlink(missing_ok=True)
     try:
-        first = json.loads((root / 'attempt-1/verdict.json').read_text(encoding='utf-8'))
-    except (OSError, ValueError):
-        print(f'{group}: missing/invalid first attempt verdict', file=sys.stderr)
-        return 1
-    chosen = 1
-    if first['status'] == 'retryable':
-        chosen = 2
-    try:
-        result = json.loads((root / f'attempt-{chosen}/verdict.json').read_text(encoding='utf-8'))
-    except (OSError, ValueError):
-        print(f'{group}: missing/invalid selected attempt verdict', file=sys.stderr)
-        return 1
-    if result['status'] != 'success' or classify(group, root / f'attempt-{chosen}', 'success')['status'] != 'success':
+        chosen = validated_attempt(group, root)
+    except (OSError, ValueError, TypeError, KeyError):
+        chosen = None
+    if chosen is None:
         print(f'{group}: no validated attempt', file=sys.stderr)
         return 1
     write_json(root / 'selected.json', {'group': group, 'attempt': chosen})
@@ -150,11 +163,13 @@ def aggregate(incoming, dest, expected_sha=None, expected_repo=None, expected_ru
     shared_apk_identity = None
     for sub in ('results', 'outputs'):
         shutil.rmtree(dest / sub, ignore_errors=True)
-    lines = ['## Exécution par groupe', '', '| Groupe | Tentative 1 | Tentative 2 | Retenue |', '|---|---|---|---|']
+    lines = ['## Exécution par groupe', '',
+             '| Groupe | ' + ' | '.join(f'Tentative {n}' for n in ATTEMPTS) + ' | Retenue |',
+             '|' + '---|' * (len(ATTEMPTS) + 2)]
     for group in ('profile', *GROUPS):
         root = incoming / group
         statuses = []
-        for n in (1, 2):
+        for n in ATTEMPTS:
             p = root / f'attempt-{n}/verdict.json'
             if p.is_file():
                 try:
@@ -170,13 +185,10 @@ def aggregate(incoming, dest, expected_sha=None, expected_repo=None, expected_ru
             if selected.is_file():
                 entry = json.loads(selected.read_text(encoding='utf-8'))
                 n = entry.get('attempt')
-                if entry.get('group') == group and type(n) is int and n in (1, 2):
+                if entry.get('group') == group and type(n) is int and n in ATTEMPTS:
                     # Revalidate selection policy as well as raw evidence.
-                    first = json.loads((root / 'attempt-1/verdict.json').read_text(encoding='utf-8'))
                     attempt = root / f'attempt-{n}'
-                    verdict = json.loads((attempt / 'verdict.json').read_text(encoding='utf-8'))
-                    allowed = (n == 1 and first['status'] == 'success') or (n == 2 and first['status'] == 'retryable')
-                    if verdict['status'] == 'success' and allowed and classify(group, attempt, 'success')['status'] == 'success':
+                    if validated_attempt(group, root) == n:
                         if expected_sha and metadata(attempt / 'environment.log')['host'].get('commit') != expected_sha:
                             raise ValueError('Commit SHA does not match the workflow')
                         chosen = n
@@ -219,7 +231,7 @@ def aggregate(incoming, dest, expected_sha=None, expected_repo=None, expected_ru
             shard_meta.pop(group, None)
         if chosen is None:
             errors.append(f'{group}: no validated attempt')
-        lines.append(f'| {group} | {statuses[0]} | {statuses[1]} | {chosen or "—"} |')
+        lines.append(f'| {group} | ' + ' | '.join(statuses) + f' | {chosen or "—"} |')
     lines += ['', 'Les mesures brutes de toutes les tentatives, y compris les résultats individuels incomplets, sont conservées dans les artefacts. Seules les tentatives validées alimentent les métriques officielles.', '']
     dest.mkdir(parents=True, exist_ok=True)
     (dest / 'shards-report.md').write_text('\n'.join(lines + [f'- {e}' for e in errors]) + '\n', encoding='utf-8')
@@ -310,7 +322,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='command', required=True)
     p = sub.add_parser('filter'); p.add_argument('group', choices=GROUPS)
-    p = sub.add_parser('adjudicate'); p.add_argument('group', choices=('profile', *GROUPS)); p.add_argument('root', type=Path); p.add_argument('attempt', type=int, choices=(1, 2)); p.add_argument('outcome'); p.add_argument('--github-output', type=Path)
+    p = sub.add_parser('adjudicate'); p.add_argument('group', choices=('profile', *GROUPS)); p.add_argument('root', type=Path); p.add_argument('attempt', type=int, choices=ATTEMPTS); p.add_argument('outcome'); p.add_argument('--github-output', type=Path)
     p = sub.add_parser('select'); p.add_argument('group', choices=('profile', *GROUPS)); p.add_argument('root', type=Path)
     p = sub.add_parser('download'); p.add_argument('downloads', type=Path); p.add_argument('--profile-only', action='store_true')
     p = sub.add_parser('organize'); p.add_argument('downloads', type=Path); p.add_argument('dest', type=Path); p.add_argument('run_id')
@@ -322,7 +334,7 @@ def main():
         v = adjudicate(a.group, a.root, a.attempt, a.outcome)
         if a.github_output:
             with a.github_output.open('a') as f:
-                f.write(f'retry={str(v["status"] == "retryable" and a.attempt == 1).lower()}\n')
+                f.write(f'retry={str(v["status"] == "retryable" and a.attempt < MAX_ATTEMPTS).lower()}\n')
         return 0
     if a.command == 'select':
         return select(a.group, a.root)

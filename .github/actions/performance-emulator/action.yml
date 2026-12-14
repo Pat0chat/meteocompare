@@ -1,5 +1,5 @@
 name: Run isolated performance group
-description: Fresh API 35 emulator, one retry only for proven transport/setup failures
+description: Fresh API 35 emulator, up to two retries only for proven transport/setup failures
 inputs:
   group:
     description: Profile or macrobenchmark group
@@ -40,8 +40,10 @@ runs:
       shell: bash
       env:
         GROUP: ${{ inputs.group }}
-      run: python3 scripts/performance_retry_cleanup.py "$GROUP" 2>&1 | tee "performance-ci/$GROUP/attempt-1/cleanup.log"
-    - name: Retry once on another clean emulator
+      run: |
+        set -o pipefail
+        python3 scripts/performance_retry_cleanup.py "$GROUP" 1 2>&1 | tee "performance-ci/$GROUP/attempt-1/cleanup.log"
+    - name: Retry on another clean emulator
       id: retry
       if: steps.classify.outputs.retry == 'true'
       continue-on-error: true
@@ -59,7 +61,8 @@ runs:
         disable-animations: true
         pre-emulator-launch-script: bash scripts/performance_preboot.sh ${{ inputs.group }} 2
         script: bash scripts/run_performance_attempt.sh ${{ inputs.group }} 2
-    - name: Validate retry
+    - name: Validate second attempt
+      id: classify_second
       if: always() && !cancelled() && steps.classify.outputs.retry == 'true'
       shell: bash
       env:
@@ -68,7 +71,43 @@ runs:
       run: |
         mkdir -p "performance-ci/$GROUP/attempt-2"
         timeout 15s sudo -n dmesg -T > "performance-ci/$GROUP/attempt-2/kernel-after-action.log" 2>&1 || true
-        python3 scripts/performance_shards.py adjudicate "$GROUP" "performance-ci/$GROUP" 2 "$OUTCOME"
+        python3 scripts/performance_shards.py adjudicate "$GROUP" "performance-ci/$GROUP" 2 "$OUTCOME" --github-output "$GITHUB_OUTPUT"
+    - name: Clean up second emulator and reset ADB before final retry
+      if: steps.classify_second.outputs.retry == 'true'
+      shell: bash
+      env:
+        GROUP: ${{ inputs.group }}
+      run: |
+        set -o pipefail
+        python3 scripts/performance_retry_cleanup.py "$GROUP" 2 2>&1 | tee "performance-ci/$GROUP/attempt-2/cleanup.log"
+    - name: Final retry on another clean emulator
+      id: retry_final
+      if: steps.classify_second.outputs.retry == 'true'
+      continue-on-error: true
+      uses: reactivecircus/android-emulator-runner@v2
+      with:
+        api-level: 35
+        target: google_apis
+        arch: x86_64
+        profile: pixel_5
+        avd-name: mc-${{ inputs.group }}-3
+        force-avd-creation: true
+        emulator-boot-timeout: 600
+        disable-linux-hw-accel: false
+        emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -accel on
+        disable-animations: true
+        pre-emulator-launch-script: bash scripts/performance_preboot.sh ${{ inputs.group }} 3
+        script: bash scripts/run_performance_attempt.sh ${{ inputs.group }} 3
+    - name: Validate final retry
+      if: always() && !cancelled() && steps.classify_second.outputs.retry == 'true'
+      shell: bash
+      env:
+        GROUP: ${{ inputs.group }}
+        OUTCOME: ${{ steps.retry_final.outcome }}
+      run: |
+        mkdir -p "performance-ci/$GROUP/attempt-3"
+        timeout 15s sudo -n dmesg -T > "performance-ci/$GROUP/attempt-3/kernel-after-action.log" 2>&1 || true
+        python3 scripts/performance_shards.py adjudicate "$GROUP" "performance-ci/$GROUP" 3 "$OUTCOME"
     - name: Require one complete selected attempt
       if: always() && !cancelled()
       shell: bash

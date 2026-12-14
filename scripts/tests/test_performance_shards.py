@@ -90,7 +90,7 @@ class PerformanceShardsTest(unittest.TestCase):
         self.assertEqual(('heterogeneousHome25',), shards.GROUPS['home25'])
         self.assertEqual(report.METHODS, shards.GROUPS['startup'])
 
-    def test_actual_offline_signature_empty_failure_retries_once(self):
+    def test_actual_offline_signature_empty_failure_retries(self):
         attempt = self.write_attempt('home50')
         self.failure(attempt)
         self.assertEqual('retryable', self.adjudicate('home50', outcome='failure'))
@@ -147,12 +147,55 @@ class PerformanceShardsTest(unittest.TestCase):
         self.assertTrue(shards.verify('startup', attempt))
 
     def test_retry_exhausted_stays_failed(self):
-        for number in (1, 2):
+        for number in shards.ATTEMPTS:
             attempt = self.write_attempt('home50', number)
             self.failure(attempt)
             self.assertEqual('retryable', self.adjudicate('home50', number, 'failure'))
         self.assertEqual(1, self.selected('home50'))
         self.assertFalse((self.incoming / 'home50/selected.json').exists())
+
+    def test_third_attempt_after_two_transport_failures(self):
+        for number in (1, 2):
+            attempt = self.write_attempt('home50', number, complete=False)
+            # Reproduce the reported interrupted protocol, without terminal case.
+            (attempt / 'results/TEST.xml').write_text('<testsuite tests="0"/>')
+            (attempt / 'run.log').write_text('INSTRUMENTATION_STATUS_CODE: 1\nIncomplete tests\nadb: error: device offline\n')
+            self.assertEqual('retryable', self.adjudicate('home50', number, 'failure'))
+        self.write_attempt('home50', 3)
+        self.assertEqual('success', self.adjudicate('home50', 3))
+        self.assertEqual(0, self.selected('home50'))
+        self.assertEqual(3, json.loads((self.incoming / 'home50/selected.json').read_text())['attempt'])
+        for group in ('profile', *shards.GROUPS):
+            if group != 'home50':
+                self.write_attempt(group)
+                self.adjudicate(group)
+                self.selected(group)
+        dest = self.root / 'selected'
+        self.assertEqual(0, shards.aggregate(self.incoming, dest))
+        self.assertEqual(3, json.loads((dest / 'metadata.json').read_text())['shards']['home50']['attempt'])
+        self.assertIn('Tentative 3', (dest / 'shards-report.md').read_text())
+        # A later assertion or a falsified retry verdict invalidates the chain.
+        (self.incoming / 'home50/attempt-2/run.log').write_text('AssertionError: wrong UI\nadb: device offline')
+        self.assertEqual(1, shards.aggregate(self.incoming, dest))
+        self.assertEqual(1, self.selected('home50'))
+
+    def test_second_non_retryable_failure_blocks_third(self):
+        first = self.write_attempt('home50')
+        self.failure(first)
+        self.adjudicate('home50', outcome='failure')
+        second = self.write_attempt('home50', 2)
+        self.failure(second, 'java.lang.AssertionError: wrong UI')
+        self.assertEqual('failed', self.adjudicate('home50', 2, 'failure'))
+        self.write_attempt('home50', 3)
+        self.adjudicate('home50', 3)
+        self.assertEqual(1, self.selected('home50'))
+
+    def test_raw_terminal_failure_blocks_retry_even_without_xml(self):
+        attempt = self.write_attempt('home50', complete=False)
+        (attempt / 'results/TEST.xml').unlink()
+        for code in (-1, -2, -3, -4):
+            (attempt / 'run.log').write_text(f'INSTRUMENTATION_STATUS_CODE: {code}\nadb: device offline\n')
+            self.assertEqual('failed', shards.classify('home50', attempt, 'failure')['status'])
 
     def test_selects_first_success_and_never_cherry_picks(self):
         self.write_attempt('home50')

@@ -534,29 +534,41 @@ et la pression mémoire de chaque émulateur :
   (SHA-256 vérifié à la consolidation). Les APK sont assemblés et signés avant
   de démarrer leur AVD ; les deux modes de démarrage utilisent le même APK.
 - Groupes : `startup` (2 tests), `home25` (1), `home50` (1), `detail` (4) et
-  `events` (4). Chaque groupe dispose d'un AVD Pixel 5 API 35 x86_64 neuf,
+  `events` (4) et `history` (1). Chaque groupe dispose d'un AVD Pixel 5 API 35 x86_64 neuf,
   sans snapshot ; trois groupes au maximum sont planifiés en parallèle, sur
-  des machines distinctes, sans `fail-fast`. Les douze tests gardent leurs
-  huit itérations (96 au total). Aucune désactivation des parcours lourds.
+  des machines distinctes, sans `fail-fast`. Les treize tests gardent leurs
+  huit itérations (104 au total). Aucune désactivation des parcours lourds.
 - Une installation propre est vérifiée avant instrumentation. Pendant la
   présence de l'AVD, Gradle est limité à deux workers, sans build parallèle.
   Un délai maximal borne chaque tentative (25 min de macro, 30 min de profil),
   sans réduire le nombre d'itérations ; un timeout inexpliqué reste un échec.
 
-La relance automatique est limitée à **une** seconde tentative sur un nouvel
-AVD, après échec de démarrage/setup avant le script ou incident ADB démontré
+La relance automatique est limitée à **deux** nouvelles tentatives (trois
+au total), chacune sur un AVD neuf, après échec de démarrage/setup avant
+le script ou incident ADB démontré
 (`device offline`, disparition/rupture de transport). Une erreur JUnit explicite,
 un skip, un crash, une erreur de compilation ou un OOM applicatif ne sont
 jamais retentés automatiquement. Un échec non classifiable reste rouge.
 L'ancien AVD est nettoyé de manière ciblée sur le runner GitHub-hosted et son
 serveur ADB redémarré. Aucune fusion des tentatives, aucune sélection au temps
-mesuré : seul le premier succès complet ou la relance autorisée est retenu.
+mesuré : seul le premier succès complet est retenu, et chaque tentative
+précédente doit avoir un incident récupérable vérifié. Avant toute mesure,
+trois contrôles ADB et de démarrage consécutifs doivent réussir, espacés
+de cinq secondes, dans une fenêtre bornée. Aucun sondage additionnel
+pendant les mesures.
 
 Pour chaque tentative, les journaux ADB avant/après, Logcat crash et système
 (si disponibles), configuration AVD, version de l'émulateur et des outils,
 échantillons mémoire/espace disque/pression hôte toutes les 30 s, processus
-et journal kernel/KVM sont archivés. Pas de sondage ADB pendant les mesures
-(lecture continue du buffer crash seulement). Les logs de lancement de
+et journal kernel/KVM sont archivés. Les compteurs disque, les PSI mémoire/I/O/CPU
+identifiés et l’état des processus QEMU/ADB (dont le canal d’attente) sont
+également conservés, même hors des 15 processus les plus gourmands. Les
+versions de l’émulateur sont lues directement depuis le SDK si nécessaire.
+Pas de sondage ADB pendant les mesures (lecture continue du buffer crash et
+des avertissements des buffers main/system seulement). Ces avertissements
+sont des diagnostics, pas des critères automatiques de validation. À la fin
+de la tentative, un inventaire des fichiers du rapporteur de crash de
+l’émulateur (horodatage, taille et chemin, sans contenu des dumps) est ajouté. Les logs de lancement de
 l'émulateur restent également visibles dans le job GitHub. Les rapports et
 traces sont copiés avant la fermeture de l'AVD, même en cas d'échec. Si l'hôte
 est tué brutalement, les derniers fichiers peuvent être incomplets : le gate

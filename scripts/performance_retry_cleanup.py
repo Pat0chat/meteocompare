@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Clean up only a leftover first-attempt emulator on a disposable hosted CI runner."""
+"""Clean up only a leftover previous-attempt emulator on a disposable hosted CI runner."""
 import os
 from pathlib import Path
 import signal
@@ -8,9 +8,9 @@ import sys
 import time
 
 try:
-    from scripts.performance_shards import GROUPS
+    from scripts.performance_shards import GROUPS, MAX_ATTEMPTS
 except ModuleNotFoundError:
-    from performance_shards import GROUPS
+    from performance_shards import GROUPS, MAX_ATTEMPTS
 
 
 def matching_processes(avd, proc=Path('/proc')):
@@ -35,7 +35,9 @@ def adb(*args, check=True):
     return subprocess.run(['adb', *args], text=True, capture_output=True, timeout=15, check=check)
 
 
-def main(group):
+def main(group, number):
+    if not 1 <= number < MAX_ATTEMPTS:
+        raise ValueError('Invalid previous attempt')
     if group not in ('profile', *GROUPS) or os.environ.get('GITHUB_ACTIONS') != 'true' or os.environ.get('RUNNER_ENVIRONMENT') != 'github-hosted':
         raise ValueError('Retry cleanup is restricted to this workflow on GitHub-hosted runners')
     listing = adb('devices').stdout
@@ -47,7 +49,7 @@ def main(group):
             adb('-s', 'emulator-5554', 'emu', 'kill', check=False)
         except subprocess.TimeoutExpired:
             pass
-    avd = f'mc-{group}-1'
+    avd = f'mc-{group}-{number}'
     for sig in (signal.SIGTERM, signal.SIGKILL):
         for pid in matching_processes(avd):
             try:
@@ -58,13 +60,13 @@ def main(group):
         if matching_processes(avd):
             time.sleep(3)
     if matching_processes(avd):
-        raise RuntimeError('First emulator process is still alive')
+        raise RuntimeError('Previous emulator process is still alive')
     adb('kill-server')
     adb('start-server')
     if any(line.strip() for line in adb('devices').stdout.splitlines()[1:]):
         raise RuntimeError('Device still connected after cleanup')
-    print('First emulator cleaned up; local ADB server restarted')
+    print('Previous emulator cleaned up; local ADB server restarted')
 
 
 if __name__ == '__main__':
-    main(sys.argv[1])
+    main(sys.argv[1], int(sys.argv[2]))

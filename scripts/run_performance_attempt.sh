@@ -2,9 +2,10 @@
 # A single attempt, inside a fresh disposable emulator. No retries in this script.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
+source scripts/performance_diagnostics.sh
 group="${1:?group required}"
 number="${2:?attempt required}"
-[[ "$number" == 1 || "$number" == 2 ]]
+[[ "$number" =~ ^[123]$ ]]
 if [[ "$group" != profile ]]; then
   filter="$(python3 scripts/performance_shards.py filter "$group")"
 fi
@@ -30,13 +31,7 @@ else
 fi
 monitor_pid=''
 crash_pid=''
-host_sample() {
-  date -u +%FT%TZ
-  free -m
-  df -h "$PWD" /tmp
-  ps -eo pid,ppid,comm,rss,%cpu --sort=-rss | head -n 16 || true
-  cat /proc/pressure/memory /proc/pressure/io 2>/dev/null || true
-}
+warning_pid=''
 health() {
   timeout 15s adb devices -l
   local state boot
@@ -51,6 +46,7 @@ finish() {
   set +e
   if [[ -n "$monitor_pid" ]]; then kill "$monitor_pid" 2>/dev/null; wait "$monitor_pid" 2>/dev/null; fi
   if [[ -n "$crash_pid" ]]; then kill "$crash_pid" 2>/dev/null; wait "$crash_pid" 2>/dev/null; fi
+  if [[ -n "$warning_pid" ]]; then kill "$warning_pid" 2>/dev/null; wait "$warning_pid" 2>/dev/null; fi
   if ! health > "$out/adb-after.log" 2>&1; then
     echo 1 > "$out/device-lost"
     # A missing transport is not success even if Gradle returned zero.
@@ -59,7 +55,8 @@ finish() {
   timeout 15s adb -s "$serial" logcat -d -b crash >> "$out/crash.log" 2>&1
   timeout 15s adb -s "$serial" logcat -d -b system -t 1000 > "$out/system-logcat.log" 2>&1
   timeout 15s adb -s "$serial" shell cat /proc/meminfo > "$out/android-memory-after.log" 2>&1
-  host_sample > "$out/host-after.log" 2>&1
+  mc_perf_host_sample > "$out/host-after.log" 2>&1
+  mc_perf_crash_inventory > "$out/emulator-crash-inventory.log" 2>&1
   timeout 15s sudo -n dmesg -T > "$out/kernel.log" 2>&1
   # Copy results before the action tears down the device, including partial outputs.
   for pair in 'androidTest-results/connected:results' 'connected_android_test_additional_output:outputs'; do
@@ -84,18 +81,34 @@ if [[ "$group" == profile ]]; then
 fi
 trap finish EXIT
 { echo "Commit: ${GITHUB_SHA:-unknown}"; echo "Runner image: ${ImageOS:-unknown} ${ImageVersion:-unknown}"; java -version; lscpu; } > "$out/environment.log" 2>&1
-{ uname -a; timeout 15s emulator -version; adb version; } > "$out/tools.log" 2>&1 || true
-host_sample > "$out/host-before.log" 2>&1
-if ! health > "$out/adb-before.log" 2>&1; then
+{ uname -a; mc_perf_emulator_version; adb version; } > "$out/tools.log" 2>&1 || true
+mc_perf_host_sample > "$out/host-before.log" 2>&1
+# Require three consecutive healthy samples before installing/starting tests.
+# Only this preflight polls ADB; actual measurements remain untouched.
+stable_health() {
+  local consecutive=0 i
+  for ((i=0; i<6; i++)); do
+    if health; then
+      consecutive=$((consecutive + 1))
+      if [[ "$consecutive" == 3 ]]; then return 0; fi
+    else
+      consecutive=0
+    fi
+    if [[ "$i" != 5 ]]; then sleep 5; fi
+  done
+  return 1
+}
+if ! stable_health > "$out/adb-before.log" 2>&1; then
   echo 1 > "$out/device-lost"
   exit 1
 fi
 # Protect both profile and macro paths against accidental multi-device execution.
 [[ "$(timeout 15s adb devices | awk 'NR > 1 && NF >= 2 {n++} END {print n+0}')" == 1 ]]
 timeout 15s adb -s "$serial" shell cat /proc/meminfo > "$out/android-memory-before.log" 2>&1 || true
-# Sample host only (lightweight); stream the dedicated crash buffer to keep crash evidence if ADB dies.
-(while :; do host_sample; sleep 30; done) >> "$out/host-samples.log" 2>&1 & monitor_pid=$!
+# Sample host only; stream dedicated crash and warning logs to preserve evidence if ADB dies.
+(while :; do mc_perf_host_sample; sleep 30; done) >> "$out/host-samples.log" 2>&1 & monitor_pid=$!
 adb -s "$serial" logcat -b crash -v threadtime > "$out/crash.log" 2>&1 & crash_pid=$!
+adb -s "$serial" logcat -b main -b system -v threadtime '*:W' > "$out/android-warnings.log" 2>&1 & warning_pid=$!
 export MC_PERF_CI=1
 export MC_PERF_GRADLE_LIMITS="--max-workers=2 -Dorg.gradle.parallel=false"
 if [[ "$group" == profile ]]; then
