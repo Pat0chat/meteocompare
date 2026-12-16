@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""Summarize independent Home diagnostic jobs without treating them as release proof."""
+import argparse
+import json
+from pathlib import Path
+import re
+
+
+def read(path):
+    return path.read_text(encoding='utf-8', errors='replace') if path.is_file() else ''
+
+
+def result(root):
+    verdict = read(root / 'verdict.txt').splitlines()
+    if not verdict:
+        return 'Missing evidence'
+    if (root / 'device-lost').exists() or 'ADB lost' in verdict:
+        return 'ADB lost'
+    if 'Emulator action: success' in verdict and 'Script exit: 0' in verdict:
+        return 'Passed'
+    if not any(line.startswith('Script exit: ') for line in verdict):
+        return 'Incomplete (boot/setup/runner)'
+    return 'Failed (see logs)'
+
+
+def comparison(states):
+    static, scroll, macro = (states.get(k) for k in ('static', 'scroll', 'macro'))
+    if 'Missing evidence' in (static, scroll, macro) or None in (static, scroll, macro):
+        return 'Incomplete comparison; inspect the available evidence.'
+    if static == scroll == macro == 'Passed':
+        return 'All three scenarios passed on this campaign.'
+    if static == scroll == 'Passed' and macro != 'Passed':
+        return 'Investigate Macrobenchmark, Perfetto, compilation/setup and emulator interaction.'
+    if static == 'Passed' and scroll != 'Passed':
+        return 'Investigate scrolling, card rendering, accessibility and gesture behavior.'
+    if static != 'Passed':
+        return 'Inspect static launch/render and emulator evidence before attributing the failure.'
+    return 'Inspect all three logs; outcomes alone do not identify a root cause.'
+
+
+def summarize(root, matrix, run_id, attempt):
+    states = {}
+    print('## Home diagnostic comparison (not performance certification)\n')
+    print('| Home | Scenario | Result | Completed UI iterations |')
+    print('|---|---|---|---:|')
+    for item in matrix['include']:
+        group, scenario = item['group'], item['scenario']
+        if group not in ('home25', 'home50') or scenario not in ('static', 'scroll', 'macro'):
+            raise ValueError('Unexpected diagnostic matrix')
+        # download-artifact uses named folders for multiple matches. One match
+        # may be extracted flat (e.g. a manually selected single scenario).
+        path = root / f'home-diagnostic-{run_id}-{attempt}-{group}-{scenario}'
+        if len(matrix['include']) == 1 and (root / 'verdict.txt').is_file():
+            path = root
+        state = result(path)
+        states.setdefault(group, {})[scenario] = state
+        iterations = len(re.findall(r'^.* ITERATION \d+ OK$', read(path / 'ui/diagnostic.log'), re.M))
+        print(f'| {group} | {scenario} | {state} | {iterations}/8 |' if scenario != 'macro'
+              else f'| {group} | {scenario} | {state} | See native metrics/traces |')
+    print()
+    for group, group_states in states.items():
+        print(f'- **{group}**: {comparison(group_states)}')
+    print('\nIndependent runners and approximate ADB gestures do not establish causality. '
+          'Check APK provenance and logs before comparing. No result here replaces the official performance workflow.')
+    return 0 if all(value == 'Passed' for group in states.values() for value in group.values()) and states else 1
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('root', type=Path)
+    parser.add_argument('--matrix', required=True)
+    parser.add_argument('--run-id', required=True)
+    parser.add_argument('--attempt', required=True)
+    args = parser.parse_args()
+    return summarize(args.root, json.loads(args.matrix), args.run_id, args.attempt)
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

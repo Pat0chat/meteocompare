@@ -816,3 +816,54 @@ Les tests `HistoricalWeatherUiTest` contrôlent également l’alignement du rai
 ### Local storage maintenance
 
 See `docs/storage-maintenance.md`. Run `StorageRetentionTest` and `StorageWriteGateTest` in both JVM variants, `StorageMaintenanceRoomTest` and the maintenance test in `HistoricalWeatherRepositoryTest` on both Android APIs, and `scripts/tests/test_storage_maintenance.py` in the Python quality suite. On a device, check `adb logcat -s MeteoCompare/Storage` in Debug after an offline maintenance run; verify retained favorites and shared department caches, deletion of expired/orphan data, and conditional idle reclamation of a large database/WAL. Do not equate SQLite logical deletion with immediate file shrinkage.
+
+### Diagnostic indépendant de la Home (25 et 50 villes)
+
+Le workflow manuel **Home diagnostics (on demand)** (`.github/workflows/home-diagnostics.yml`)
+sert à distinguer un problème de rendu/interaction de la Home d'un problème lié
+à Macrobenchmark, Perfetto ou à l'émulateur. Il ne remplace ni `Quality checks`,
+ni `Performance checks`, ni les critères de publication. Il n'est pas lancé sur
+les push/PR. Après intégration sur la branche par défaut, ouvrir Actions, choisir
+ce workflow et cliquer sur **Run workflow**.
+
+- `group=all` : Home25 et Home50 ; sélection individuelle possible.
+- `scenario=all` : `static`, `scroll` et `macro` pour chaque groupe.
+- `benchmark_run_id` : facultatif. Pour reproduire un échec précis, utiliser
+  l'identifiant de la campagne Performance checks (par exemple `49499231123`)
+  tant que son artefact `benchmark-apks` est disponible. Les deux APK et le
+  profil sont vérifiés avec le manifeste et les SHA-256 de la campagne source.
+  Sans identifiant, les deux APK benchmark sont reconstruits une seule fois à
+  partir du commit sélectionné, sans générer de nouveau Baseline Profile ; ce
+  n'est pas une reproduction binaire exacte d'une campagne officielle.
+
+Les six jobs sont indépendants (API 35, Pixel 5, KVM obligatoire, SwiftShader
+et Vulkan désactivé comme dans le workflow de performance). Chaque job démarre
+un AVD neuf et installe les mêmes APK vérifiés ; pas de relance automatique ni
+annulation des autres scénarios en cas d'échec. `static` ouvre la vraie
+`PerformanceActivity` huit fois, vérifie la première carte et attend 15 secondes
+sans défiler. `scroll` reprend les cinq gestes du benchmark sur la vraie Home,
+sans Macrobenchmark ni Perfetto ; la durée des gestes ADB et l'attente de repos
+ne sont qu'une approximation de UiAutomator. `macro` exécute le test officiel
+inchangé avec huit itérations et validation des métriques et des huit traces.
+
+Les résultats figurent dans le résumé Actions et les artefacts
+`home-diagnostic-<run>-<attempt>-<group>-<scenario>` (conservés 30 jours).
+Les journaux contiennent les étapes des itérations et des gestes, les arbres
+UI XML (hors macro), logcat, état ADB, échantillons de l'hôte et diagnostics
+QEMU ; les résultats macro natifs sont conservés lorsqu'ils sont récupérables.
+Un arrêt de l'émulateur peut empêcher la récupération des dernières données.
+Un scénario incomplet n'est jamais présenté comme réussi.
+
+| Statique | Défilement | Macro | Piste à examiner |
+| --- | --- | --- | --- |
+| Échec | — | — | Initialisation/rendu, état de l'émulateur |
+| OK | Échec | — | Défilement, cartes, gestes ou rendu |
+| OK | OK | Échec | Macrobenchmark, Perfetto, compilation/setup ou émulateur |
+| OK | OK | OK | Échec intermittent ou non reproduit |
+
+Ces comparaisons orientent les investigations, sans prouver une causalité :
+les runners sont distincts et les séquences ADB et Macrobenchmark ne sont pas
+strictement identiques. Pour comparer une ancienne version de l'application,
+relancer le workflow avec l'ID de sa campagne officielle encore disponible.
+Pour une comparaison cohérente, lancer une nouvelle campagne complète plutôt
+que relancer seulement les jobs en échec.
