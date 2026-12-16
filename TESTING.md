@@ -827,7 +827,8 @@ les push/PR. Après intégration sur la branche par défaut, ouvrir Actions, cho
 ce workflow et cliquer sur **Run workflow**.
 
 - `group=all` : Home25 et Home50 ; sélection individuelle possible.
-- `scenario=all` : `static`, `scroll` et `macro` pour chaque groupe.
+- `scenario=all` : `idle`, `launch`, `static`, `scroll` et `macro` pour chaque groupe.
+- `scenario=controls` : seulement `idle` et `launch`, soit quatre jobs avec `group=all`.
 - `benchmark_run_id` : facultatif. Pour reproduire un échec précis, utiliser
   l'identifiant de la campagne Performance checks (par exemple `49499231123`)
   tant que son artefact `benchmark-apks` est disponible. Les deux APK et le
@@ -836,10 +837,14 @@ ce workflow et cliquer sur **Run workflow**.
   partir du commit sélectionné, sans générer de nouveau Baseline Profile ; ce
   n'est pas une reproduction binaire exacte d'une campagne officielle.
 
-Les six jobs sont indépendants (API 35, Pixel 5, KVM obligatoire, SwiftShader
+Les jobs sont indépendants (API 35, Pixel 5, KVM obligatoire, SwiftShader
 et Vulkan désactivé comme dans le workflow de performance). Chaque job démarre
-un AVD neuf et installe les mêmes APK vérifiés ; pas de relance automatique ni
-annulation des autres scénarios en cas d'échec. `static` ouvre la vraie
+un AVD neuf et installe les mêmes APK vérifiés (sauf `idle`, sans installation) ; pas de relance automatique ni
+annulation des autres scénarios en cas d'échec. `idle` observe le lanceur Android
+pendant huit périodes de 15 secondes sans installer ni lancer MeteoCompare.
+`launch` ouvre huit fois la vraie Home et vérifie l'activité au premier plan
+avant et après 15 secondes, sans dump UI, gestes ni instrumentation. Il ne
+prouve pas que toutes les cartes sont rendues. `static` ouvre la vraie
 `PerformanceActivity` huit fois, vérifie la première carte et attend 15 secondes
 sans défiler. `scroll` reprend les cinq gestes du benchmark sur la vraie Home,
 sans Macrobenchmark ni Perfetto ; la durée des gestes ADB et l'attente de repos
@@ -852,7 +857,17 @@ Les journaux contiennent les étapes des itérations et des gestes, les arbres
 UI XML (hors macro), logcat, état ADB, échantillons de l'hôte et diagnostics
 QEMU ; les résultats macro natifs sont conservés lorsqu'ils sont récupérables.
 Un arrêt de l'émulateur peut empêcher la récupération des dernières données.
-Un scénario incomplet n'est jamais présenté comme réussi.
+Un scénario incomplet n'est jamais présenté comme réussi. Une capture UI XML
+manquante ou invalide est retentée au plus trois fois, uniquement avec ADB
+connecté, sans relancer l'activité ni les gestes. Le rapport distingue un
+échec de capture d'une perte ADB avec statut natif QEMU 11.
+
+Après la campagne 49746585217, commencer par `scenario=controls`, avec les
+mêmes APK (run 49499231123 si disponible). Si `idle` échoue, investiguer
+l'émulateur sans MeteoCompare ; si `idle` réussit et `launch` échoue,
+comparer les APK d'une ancienne version et de la 1.27. Si les deux passent
+mais `static` échoue, isoler l'interaction avec UiAutomation. Des résultats
+sur des hôtes indépendants orientent le diagnostic sans prouver une causalité.
 
 | Statique | Défilement | Macro | Piste à examiner |
 | --- | --- | --- | --- |

@@ -16,7 +16,7 @@ OTHER = '<hierarchy><node resource-id="com.meteocompare.app:id/city_card_perf7"/
 
 
 class HomeDiagnosticTest(unittest.TestCase):
-    def run_ui(self, mode, after, disconnected=False):
+    def run_ui(self, mode, after, disconnected=False, missing=0):
         with tempfile.TemporaryDirectory() as temp:
             out = Path(temp) / 'ui'
             args = ['diagnostic_home.py', '--serial', 'emulator-5554', '--screen', 'home_mixed25',
@@ -25,7 +25,7 @@ class HomeDiagnosticTest(unittest.TestCase):
             dumps = 0
 
             def adb(command, **kwargs):
-                nonlocal dumps
+                nonlocal dumps, missing
                 self.assertEqual(['adb', '-s', 'emulator-5554'], command[:3])
                 cmd = command[3:]
                 commands.append(cmd)
@@ -38,7 +38,12 @@ class HomeDiagnosticTest(unittest.TestCase):
                     value = 'Physical size: 1080x2340\n'
                 elif cmd[:3] == ['shell', 'am', 'start']:
                     value = 'Status: ok\n'
+                elif cmd[:3] == ['shell', 'dumpsys', 'activity']:
+                    value = 'topResumedActivity=ActivityRecord{abc u0 ' + ui.ACTIVITY + ' t1}\n'
                 elif cmd[:2] == ['shell', 'cat']:
+                    if missing:
+                        missing -= 1
+                        return subprocess.CompletedProcess(command, 1, '', 'No such file or directory')
                     value = FIRST if dumps % 2 == 0 else after
                     dumps += 1
                 elif cmd[:3] == ['shell', 'input', 'swipe'] and disconnected:
@@ -74,6 +79,34 @@ class HomeDiagnosticTest(unittest.TestCase):
                 self.assertIn(text, log)
                 self.assertNotIn('DIAGNOSTIC OK', log)
 
+    def test_idle_control_never_launches_or_queries_ui(self):
+        rc, commands, log = self.run_ui('idle', FIRST)
+        self.assertEqual(0, rc)
+        self.assertIn('ITERATION 2 OK', log)
+        self.assertFalse(any('start' in c or 'uiautomator' in c or 'instrument' in c for c in commands))
+
+    def test_launch_control_checks_foreground_without_ui_dump(self):
+        rc, commands, log = self.run_ui('launch', FIRST)
+        self.assertEqual(0, rc)
+        self.assertIn('ITERATION 2 OK', log)
+        self.assertEqual(2, sum(c[:3] == ['shell', 'am', 'start'] for c in commands))
+        self.assertEqual(4, sum(c[:3] == ['shell', 'dumpsys', 'activity'] for c in commands))
+        self.assertFalse(any('uiautomator' in c or 'instrument' in c for c in commands))
+
+    def test_missing_ui_snapshot_retries_without_restarting_activity(self):
+        rc, commands, log = self.run_ui('scroll', OTHER, missing=1)
+        self.assertEqual(0, rc)
+        self.assertIn('UI_DUMP_UNAVAILABLE', log)
+        self.assertEqual(2, sum(c[:3] == ['shell', 'am', 'start'] for c in commands))
+        self.assertEqual(10, sum(c[:3] == ['shell', 'input', 'swipe'] for c in commands))
+
+    def test_persistent_missing_ui_snapshot_is_not_success(self):
+        rc, commands, log = self.run_ui('scroll', OTHER, missing=3)
+        self.assertEqual(1, rc)
+        self.assertIn('UI_DUMP_FAILED', log)
+        self.assertNotIn('ITERATION 1 OK', log)
+        self.assertFalse(any('swipe' in c for c in commands))
+
     def test_ui_parser_handles_prefixed_tags_and_rejects_non_cards(self):
         self.assertEqual({7}, ui.cards(OTHER))
         self.assertEqual(set(), ui.cards('<hierarchy><node resource-id="city_card_perf7_header"/></hierarchy>'))
@@ -89,6 +122,17 @@ class HomeDiagnosticTest(unittest.TestCase):
             self.assertEqual('Passed', summary.result(root))
             (root / 'device-lost').touch()
             self.assertEqual('ADB lost', summary.result(root))
+
+    def test_summary_distinguishes_native_exit_and_ui_snapshot_failure(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / 'verdict.txt').write_text('Emulator action: failure\nScript exit: 1\n', encoding='utf-8')
+            (root / 'ui').mkdir()
+            (root / 'ui/diagnostic.log').write_text('UI_DUMP_FAILED', encoding='utf-8')
+            self.assertEqual('UI snapshot unavailable', summary.result(root))
+            (root / 'device-lost').touch()
+            (root / 'host-samples.log').write_text('QEMU pid=123 state=I raw_exit_status=11', encoding='utf-8')
+            self.assertEqual('ADB lost / QEMU SIGSEGV', summary.result(root))
 
     def test_summary_handles_single_flat_and_missing_matrix_jobs(self):
         with tempfile.TemporaryDirectory() as temp:

@@ -6,7 +6,7 @@ source scripts/performance_diagnostics.sh
 group="${1:?home group required}"
 mode="${2:?mode required}"
 case "$group" in home25) screen=home_mixed25;; home50) screen=home_mixed50;; *) exit 2;; esac
-case "$mode" in static|scroll|macro) ;; *) exit 2;; esac
+case "$mode" in idle|launch|static|scroll|macro) ;; *) exit 2;; esac
 out="home-diagnostic/$group-$mode"
 mkdir -p "$out"
 serial="${ANDROID_SERIAL:?CI emulator serial required}"
@@ -44,15 +44,17 @@ adb -s "$serial" logcat -b crash -v threadtime > "$out/crash.log" 2>&1 & crash_p
 (cd home-diagnostic-apks && sha256sum -c SHA256SUMS) | tee "$out/apk-checks.log"
 cp home-diagnostic-apks/{provenance.txt,SHA256SUMS} "$out/"
 adb_cmd shell getprop > "$out/device.log"
-# All modes have the same two APKs, installed on a new AVD.
+# Verify a fresh AVD even for the no-install idle control.
 for package in com.meteocompare.app com.meteocompare.benchmark; do
   installed="$(adb_cmd shell pm list packages "$package" | tr -d '\r')"
   if grep -Fxq "package:$package" <<< "$installed"; then
     echo "Expected a clean AVD, found $package" >&2; exit 1
   fi
 done
-adb_cmd install -t home-diagnostic-apks/app.apk
-adb_cmd install -t home-diagnostic-apks/test.apk
+if [[ "$mode" != idle ]]; then
+  adb_cmd install -t home-diagnostic-apks/app.apk
+  adb_cmd install -t home-diagnostic-apks/test.apk
+fi
 if [[ "$mode" != macro ]]; then
   timeout --signal=TERM --kill-after=15s 20m python3 -u scripts/diagnostic_home.py \
     --serial "$serial" --screen "$screen" --mode "$mode" --iterations 8 --output "$out/ui" 2>&1 | tee "$out/run.log"

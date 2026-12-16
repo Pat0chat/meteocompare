@@ -12,7 +12,7 @@ on:
       scenario:
         description: Diagnostic scenario
         type: choice
-        options: [all, static, scroll, macro]
+        options: [all, controls, idle, launch, static, scroll, macro]
         default: all
       benchmark_run_id:
         description: 'Optional official Performance checks run ID: reuse its exact APKs (even from an earlier commit)'
@@ -49,10 +49,11 @@ jobs:
           import json, os
           group, scenario = os.environ['GROUP'], os.environ['SCENARIO']
           groups = ['home25', 'home50']
-          scenarios = ['static', 'scroll', 'macro']
-          assert group in ['all', *groups] and scenario in ['all', *scenarios]
+          scenarios = ['idle', 'launch', 'static', 'scroll', 'macro']
+          assert group in ['all', *groups] and scenario in ['all', 'controls', *scenarios]
           matrix = {'include': [{'group': g, 'scenario': s} for g in groups for s in scenarios
-                                if group in ('all', g) and scenario in ('all', s)]}
+                                if group in ('all', g) and (scenario in ('all', s) or
+                                    (scenario == 'controls' and s in ('idle', 'launch')))]}
           with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
               print('matrix=' + json.dumps(matrix), file=out)
           PY

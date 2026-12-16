@@ -15,7 +15,11 @@ def result(root):
     if not verdict:
         return 'Missing evidence'
     if (root / 'device-lost').exists() or 'ADB lost' in verdict:
+        if re.search(r'raw_exit_status=11\b', read(root / 'host-samples.log') + read(root / 'host-after.log')):
+            return 'ADB lost / QEMU SIGSEGV'
         return 'ADB lost'
+    if 'UI_DUMP_FAILED' in read(root / 'ui/diagnostic.log'):
+        return 'UI snapshot unavailable'
     if 'Emulator action: success' in verdict and 'Script exit: 0' in verdict:
         return 'Passed'
     if not any(line.startswith('Script exit: ') for line in verdict):
@@ -24,6 +28,15 @@ def result(root):
 
 
 def comparison(states):
+    idle, launch = (states.get(k) for k in ('idle', 'launch'))
+    if idle and idle != 'Passed':
+        return 'Idle control failed: investigate the emulator without the application first.'
+    if idle == 'Passed' and launch and launch != 'Passed':
+        return 'Idle survived but Home launch failed without UI snapshots: compare old/new APKs and emulator versions.'
+    if idle == launch == 'Passed' and states.get('static') not in (None, 'Passed'):
+        return 'Controls survived; examine UiAutomation/snapshot interaction and repeat before attributing causality.'
+    if idle == launch == 'Passed' and all(k not in states for k in ('static', 'scroll', 'macro')):
+        return 'Both controls passed; compare static, scroll and macro next.'
     static, scroll, macro = (states.get(k) for k in ('static', 'scroll', 'macro'))
     if 'Missing evidence' in (static, scroll, macro) or None in (static, scroll, macro):
         return 'Incomplete comparison; inspect the available evidence.'
@@ -41,11 +54,11 @@ def comparison(states):
 def summarize(root, matrix, run_id, attempt):
     states = {}
     print('## Home diagnostic comparison (not performance certification)\n')
-    print('| Home | Scenario | Result | Completed UI iterations |')
+    print('| Home | Scenario | Result | Completed diagnostic iterations |')
     print('|---|---|---|---:|')
     for item in matrix['include']:
         group, scenario = item['group'], item['scenario']
-        if group not in ('home25', 'home50') or scenario not in ('static', 'scroll', 'macro'):
+        if group not in ('home25', 'home50') or scenario not in ('idle', 'launch', 'static', 'scroll', 'macro'):
             raise ValueError('Unexpected diagnostic matrix')
         # download-artifact uses named folders for multiple matches. One match
         # may be extracted flat (e.g. a manually selected single scenario).

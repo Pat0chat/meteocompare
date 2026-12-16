@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run the actual benchmark Home fixture without Macrobenchmark or Perfetto.
 
-Use a disposable emulator with the benchmark app APK already installed. No
+Use a disposable emulator with the benchmark app APK installed for non-idle modes. No
 benchmark result is produced: this is a separate diagnostic, not a CI pass.
 """
 import argparse
@@ -16,6 +16,10 @@ ACTIVITY = PACKAGE + '/.performance.PerformanceActivity'
 CARD = re.compile(r'(?:[^:]+:id/)?city_card_perf(\d+)')
 
 
+class UiDumpUnavailable(RuntimeError):
+    """A missing or invalid UI snapshot, distinct from a lost ADB transport."""
+
+
 def cards(xml):
     return {int(match.group(1)) for node in ET.fromstring(xml).iter('node')
             if (match := CARD.fullmatch(node.get('resource-id', '')))}
@@ -25,9 +29,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--serial', required=True)
     parser.add_argument('--screen', choices=['home', 'home_mixed25', 'home_mixed50'], required=True)
-    parser.add_argument('--mode', choices=['static', 'scroll'], required=True)
+    parser.add_argument('--mode', choices=['idle', 'launch', 'static', 'scroll'], required=True)
     parser.add_argument('--iterations', type=int, default=8)
-    parser.add_argument('--hold', type=float, default=15, help='Seconds per iteration in static mode')
+    parser.add_argument('--hold', type=float, default=15, help='Seconds per iteration in idle, launch and static modes')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     if args.iterations < 1 or args.hold < 0:
@@ -48,16 +52,40 @@ def main():
             log('> ' + ' '.join(command))
             p = subprocess.run(base + list(command), capture_output=True, text=True,
                                encoding='utf-8', errors='replace', timeout=timeout)
+            if p.stderr.strip():
+                log(p.stderr.strip())
             if p.returncode:
                 raise RuntimeError(f'adb exit {p.returncode}: {p.stdout}\n{p.stderr}')
             return p.stdout
 
         def dump(name):
-            adb('shell', 'rm', '-f', remote)
-            adb('shell', 'uiautomator', 'dump', remote)
-            xml = adb('shell', 'cat', remote)
-            (args.output / (name + '.xml')).write_text(xml, encoding='utf-8')
-            return cards(xml)
+            # uiautomator can return zero without producing a file. Retry only
+            # snapshot acquisition, never an assertion or a transport failure.
+            for attempt in range(1, 4):
+                adb('shell', 'rm', '-f', remote)
+                report_text = adb('shell', 'uiautomator', 'dump', remote)
+                log(f'UI_DUMP attempt {attempt}: {report_text.strip()}')
+                try:
+                    xml = adb('shell', 'cat', remote)
+                except RuntimeError as error:
+                    if 'No such file or directory' not in str(error):
+                        raise
+                    xml = ''
+                if xml:
+                    (args.output / (name + f'-attempt{attempt}.xml')).write_text(xml, encoding='utf-8')
+                    try:
+                        if ET.fromstring(xml).tag == 'hierarchy':
+                            visible = cards(xml)
+                            (args.output / (name + '.xml')).write_text(xml, encoding='utf-8')
+                            return visible
+                    except ET.ParseError:
+                        pass
+                if adb('get-state').strip() != 'device':
+                    raise RuntimeError('Emulator disconnected during UI snapshot')
+                log('UI_DUMP_UNAVAILABLE: missing or invalid hierarchy')
+                if attempt < 3:
+                    time.sleep(1)
+            raise UiDumpUnavailable('UI_DUMP_FAILED after 3 attempts with ADB connected')
 
         def wait_first(iteration):
             deadline = time.monotonic() + 30
@@ -68,6 +96,19 @@ def main():
                 if time.monotonic() >= deadline:
                     raise AssertionError(f'First card not visible: {sorted(visible)}')
                 time.sleep(1)
+
+        def check_foreground():
+            # No UiAutomation/accessibility tree or screen capture in launch mode.
+            state = adb('shell', 'dumpsys', 'activity', 'activities')
+            if not any(('mResumedActivity' in line or 'topResumedActivity' in line)
+                       and ACTIVITY in line for line in state.splitlines()):
+                raise AssertionError('PerformanceActivity not resumed')
+
+        def check_alive():
+            if adb('get-state').strip() != 'device':
+                raise RuntimeError('Emulator disconnected')
+            if adb('shell', 'getprop', 'sys.boot_completed').strip() != '1':
+                raise RuntimeError('Emulator not booted')
 
         stream = None
         try:
@@ -89,14 +130,28 @@ def main():
             width, height = map(int, dimensions[-1])
             if width >= height:
                 raise RuntimeError('Use portrait orientation, as in the CI benchmark')
+            if args.mode == 'idle':
+                adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
             for i in range(1, args.iterations + 1):
                 log(f'ITERATION {i} START {args.screen} {args.mode}')
+                if args.mode == 'idle':
+                    time.sleep(args.hold)
+                    check_alive()
+                    log(f'ITERATION {i} OK')
+                    continue
                 adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
                 result = adb('shell', 'am', 'start', '-W', '-f', '0x10008000', '-n', ACTIVITY,
                              '--es', 'screen', args.screen)
                 log(result.strip())
                 if 'Status: ok' not in result:
                     raise RuntimeError('Cannot launch benchmark fixture')
+                if args.mode == 'launch':
+                    check_foreground()
+                    time.sleep(args.hold)
+                    check_alive()
+                    check_foreground()
+                    log(f'ITERATION {i} OK')
+                    continue
                 wait_first(i)
                 log('FIRST_CARD_READY')
                 if args.mode == 'scroll':
