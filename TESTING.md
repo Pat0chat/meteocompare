@@ -956,3 +956,27 @@ Même si le nouveau rendu réussit, relancer les benchmarks officiels sur le
 nouveau commit ; les diagnostics ne remplacent ni les mesures ni les traces
 Perfetto exigées. Les mesures du nouveau rendu constituent une nouvelle
 référence de performance.
+
+### Netteté du cercle après la campagne 49763263608
+
+`reference` (bitmap logiciel, AWS) et `no_arc` (Azure) ont réussi 8/8.
+`legacy_arc` (AWS) a réussi 1/8 puis QEMU a quitté avec le statut 11.
+Les APK et la version de l'émulateur étaient identiques. Cela renforce
+l'hypothèse du rendu des arcs mais ne remplace pas le benchmark officiel.
+
+Le bitmap de production est maintenant calculé à deux fois la résolution
+physique allouée, puis réduit avec filtrage logiciel à la taille exacte de
+la jauge. Compose affiche le résultat sans agrandissement ; le pourcentage
+reste un texte Compose indépendant. Les tests Android vérifient les dimensions,
+la transparence, les pixels de bord anticrénelés et les scores limites.
+
+Pour vérifier la netteté à 100 %, enregistrer un PNG natif plutôt qu'une
+capture redimensionnée de la fenêtre de l'émulateur :
+
+```bash
+adb shell screencap -p /sdcard/convergence.png
+adb pull /sdcard/convergence.png
+```
+
+Relancer `ring_compare` puis les performances officielles sur le nouveau
+commit, sans réutiliser les anciens APK.

@@ -6,7 +6,7 @@ import android.graphics.RectF
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,9 +21,11 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -58,7 +60,7 @@ internal fun ConvergenceRing(
     val tone = score?.let { confidenceColor(it) } ?: track
     val diameter = if (compact) CompactWeatherVisualSize else 92.dp
     val strokeWidth = if (compact) 5.dp else 8.dp
-    Box(modifier.size(diameter).testTag("convergence_ring"), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(modifier.size(diameter).testTag("convergence_ring"), contentAlignment = Alignment.Center) {
         when (LocalHomeDiagnosticConvergence.current) {
             HomeDiagnosticConvergence.NO_ARC -> Unit
             HomeDiagnosticConvergence.LEGACY_ARC, HomeDiagnosticConvergence.FIXED_WIDTH -> {
@@ -75,16 +77,24 @@ internal fun ConvergenceRing(
                 // Rasterize once on a software Canvas, rather than issuing arc commands to
                 // the hardware renderer during every draw. Reuse until density, score or theme changes.
                 val density = LocalDensity.current
-                val sizePx = with(density) { diameter.roundToPx() }.coerceAtLeast(1)
-                val insetPx = with(density) { (if (compact) 4.dp else 7.dp).toPx() }
-                val strokePx = with(density) { strokeWidth.toPx() }
+                // Match the allocated physical pixels, even if a narrow parent constrains the ring.
+                val sizePx = minOf(constraints.maxWidth, constraints.maxHeight).coerceAtLeast(1)
+                val nominalSizePx = with(density) { diameter.toPx() }
+                val scale = sizePx / nominalSizePx
+                val insetPx = with(density) { (if (compact) 4.dp else 7.dp).toPx() } * scale
+                val strokePx = with(density) { strokeWidth.toPx() } * scale
                 val trackArgb = track.toArgb()
                 val toneArgb = tone.toArgb()
                 val image = remember(sizePx, insetPx, strokePx, trackArgb, toneArgb, score) {
                     renderConvergenceBitmap(sizePx, insetPx, strokePx, trackArgb, toneArgb, score)
                         .asImageBitmap()
                 }
-                Image(bitmap = image, contentDescription = null, modifier = Modifier.fillMaxSize())
+                Image(
+                    bitmap = image, contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Inside,
+                    filterQuality = FilterQuality.Low
+                )
             }
         }
         Text(
@@ -96,7 +106,9 @@ internal fun ConvergenceRing(
     }
 }
 
-/** Render a transparent ring using a bitmap-backed (software) Android Canvas. */
+/** Render at twice the destination resolution, then reduce on the CPU with filtering.
+ * The uploaded bitmap has exactly the allocated pixel dimensions; no GPU arcs or
+ * upscaling are required. The percentage is still an independent Compose Text. */
 internal fun renderConvergenceBitmap(
     sizePx: Int,
     insetPx: Float,
@@ -105,23 +117,31 @@ internal fun renderConvergenceBitmap(
     toneArgb: Int,
     percent: Int?
 ): Bitmap {
-    val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
-    val canvas = android.graphics.Canvas(bitmap)
-    val bounds = RectF(insetPx, insetPx, sizePx - insetPx, sizePx - insetPx)
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = strokePx
-        strokeCap = Paint.Cap.ROUND
-        color = trackArgb
+    val supersampling = 2
+    val renderSize = sizePx * supersampling
+    val bitmap = Bitmap.createBitmap(renderSize, renderSize, Bitmap.Config.ARGB_8888)
+    try {
+        val canvas = android.graphics.Canvas(bitmap)
+        canvas.scale(supersampling.toFloat(), supersampling.toFloat())
+        val bounds = RectF(insetPx, insetPx, sizePx - insetPx, sizePx - insetPx)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = strokePx
+            strokeCap = Paint.Cap.ROUND
+            color = trackArgb
+        }
+        canvas.drawOval(bounds, paint)
+        val score = percent?.coerceIn(0, 100)
+        if (score != null && score > 0) {
+            paint.color = toneArgb
+            if (score == 100) canvas.drawOval(bounds, paint)
+            else canvas.drawArc(bounds, -90f, score * 3.6f, false, paint)
+        }
+        return Bitmap.createScaledBitmap(bitmap, sizePx, sizePx, true)
+    } finally {
+        // This temporary software bitmap was never published to Compose.
+        bitmap.recycle()
     }
-    canvas.drawOval(bounds, paint)
-    val score = percent?.coerceIn(0, 100)
-    if (score != null && score > 0) {
-        paint.color = toneArgb
-        if (score == 100) canvas.drawOval(bounds, paint)
-        else canvas.drawArc(bounds, -90f, score * 3.6f, false, paint)
-    }
-    return bitmap
 }
 
 /** The label is laid out below the ring, without a shape clipping either element.

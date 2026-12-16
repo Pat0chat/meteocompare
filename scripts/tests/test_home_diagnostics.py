@@ -261,14 +261,25 @@ class HomeDiagnosticTest(unittest.TestCase):
 
     def test_software_renderer_and_legacy_comparison(self):
         ring = (ROOT / 'app/src/main/java/com/meteocompare/app/ui/components/ConvergenceRing.kt').read_text(encoding='utf-8')
-        self.assertIn('Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)', ring)
+        self.assertIn('Bitmap.createBitmap(renderSize, renderSize, Bitmap.Config.ARGB_8888)', ring)
         self.assertIn('android.graphics.Canvas(bitmap)', ring)
-        self.assertIn('Image(bitmap = image, contentDescription = null', ring)
+        self.assertIn('bitmap = image, contentDescription = null', ring)
         self.assertIn('remember(sizePx, insetPx, strokePx, trackArgb, toneArgb, score)', ring)
         states = {'reference': 'Passed', 'legacy_arc': 'ADB lost / QEMU SIGSEGV', 'no_arc': 'Passed'}
         self.assertIn('Software bitmap survived', summary.comparison(states))
         states['reference'] = 'ADB lost / QEMU SIGSEGV'
         self.assertIn('surviving variants: no_arc', summary.comparison(states))
+
+    def test_ring_rasterization_matches_layout_without_gpu_upscaling(self):
+        ring = (ROOT / 'app/src/main/java/com/meteocompare/app/ui/components/ConvergenceRing.kt').read_text(encoding='utf-8')
+        self.assertIn('minOf(constraints.maxWidth, constraints.maxHeight)', ring)
+        self.assertIn('val supersampling = 2', ring)
+        self.assertIn('canvas.scale(supersampling.toFloat(), supersampling.toFloat())', ring)
+        self.assertIn('Bitmap.createScaledBitmap(bitmap, sizePx, sizePx, true)', ring)
+        self.assertIn('Paint(Paint.ANTI_ALIAS_FLAG)', ring)
+        self.assertIn('contentScale = ContentScale.Inside', ring)
+        self.assertIn('bitmap.recycle()', ring)
+        self.assertIn('Text(\n            text = LocalWeatherUnits.current.format', ring)
 
     def test_workflow_is_independent_and_keeps_real_macro_gate(self):
         workflow = (ROOT / '.github/workflows/home-diagnostics.yml').read_text(encoding='utf-8')
