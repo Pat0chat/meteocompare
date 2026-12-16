@@ -1,6 +1,10 @@
 package com.meteocompare.app.ui.components
 
+import android.graphics.Bitmap
+import android.graphics.Paint
+import android.graphics.RectF
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,10 +16,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -35,7 +42,7 @@ import com.meteocompare.app.ui.theme.confidenceColor
 internal val CompactWeatherVisualSize = 64.dp
 
 /** Default production rendering. Only the benchmark fixture supplies an override. */
-internal enum class HomeDiagnosticConvergence { NORMAL, HIDDEN, NO_ARC, FIXED_WIDTH }
+internal enum class HomeDiagnosticConvergence { NORMAL, HIDDEN, NO_ARC, FIXED_WIDTH, LEGACY_ARC }
 internal val LocalHomeDiagnosticConvergence = staticCompositionLocalOf { HomeDiagnosticConvergence.NORMAL }
 
 /** Same score and colour scale on Home, today's summary and the explanation page.
@@ -52,13 +59,32 @@ internal fun ConvergenceRing(
     val diameter = if (compact) CompactWeatherVisualSize else 92.dp
     val strokeWidth = if (compact) 5.dp else 8.dp
     Box(modifier.size(diameter).testTag("convergence_ring"), contentAlignment = Alignment.Center) {
-        if (LocalHomeDiagnosticConvergence.current != HomeDiagnosticConvergence.NO_ARC) {
-            Canvas(Modifier.fillMaxSize().padding(if (compact) 4.dp else 7.dp)) {
-                val stroke = Stroke(strokeWidth.toPx(), cap = StrokeCap.Round)
-                drawArc(track, -90f, 360f, false, style = stroke)
-                if (score != null && score > 0) {
-                    drawArc(tone, -90f, score * 3.6f, false, style = stroke)
+        when (LocalHomeDiagnosticConvergence.current) {
+            HomeDiagnosticConvergence.NO_ARC -> Unit
+            HomeDiagnosticConvergence.LEGACY_ARC, HomeDiagnosticConvergence.FIXED_WIDTH -> {
+                // Diagnostic control only: reproduce the original hardware-backed Compose drawing.
+                Canvas(Modifier.fillMaxSize().padding(if (compact) 4.dp else 7.dp)) {
+                    val stroke = Stroke(strokeWidth.toPx(), cap = StrokeCap.Round)
+                    drawArc(track, -90f, 360f, false, style = stroke)
+                    if (score != null && score > 0) {
+                        drawArc(tone, -90f, score * 3.6f, false, style = stroke)
+                    }
                 }
+            }
+            else -> {
+                // Rasterize once on a software Canvas, rather than issuing arc commands to
+                // the hardware renderer during every draw. Reuse until density, score or theme changes.
+                val density = LocalDensity.current
+                val sizePx = with(density) { diameter.roundToPx() }.coerceAtLeast(1)
+                val insetPx = with(density) { (if (compact) 4.dp else 7.dp).toPx() }
+                val strokePx = with(density) { strokeWidth.toPx() }
+                val trackArgb = track.toArgb()
+                val toneArgb = tone.toArgb()
+                val image = remember(sizePx, insetPx, strokePx, trackArgb, toneArgb, score) {
+                    renderConvergenceBitmap(sizePx, insetPx, strokePx, trackArgb, toneArgb, score)
+                        .asImageBitmap()
+                }
+                Image(bitmap = image, contentDescription = null, modifier = Modifier.fillMaxSize())
             }
         }
         Text(
@@ -68,6 +94,34 @@ internal fun ConvergenceRing(
             maxLines = 1
         )
     }
+}
+
+/** Render a transparent ring using a bitmap-backed (software) Android Canvas. */
+internal fun renderConvergenceBitmap(
+    sizePx: Int,
+    insetPx: Float,
+    strokePx: Float,
+    trackArgb: Int,
+    toneArgb: Int,
+    percent: Int?
+): Bitmap {
+    val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bitmap)
+    val bounds = RectF(insetPx, insetPx, sizePx - insetPx, sizePx - insetPx)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = strokePx
+        strokeCap = Paint.Cap.ROUND
+        color = trackArgb
+    }
+    canvas.drawOval(bounds, paint)
+    val score = percent?.coerceIn(0, 100)
+    if (score != null && score > 0) {
+        paint.color = toneArgb
+        if (score == 100) canvas.drawOval(bounds, paint)
+        else canvas.drawArc(bounds, -90f, score * 3.6f, false, paint)
+    }
+    return bitmap
 }
 
 /** The label is laid out below the ring, without a shape clipping either element.

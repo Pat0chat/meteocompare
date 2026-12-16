@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import re
 
-VARIANTS = ('reference', 'compact', 'no_indicator', 'no_arc', 'fixed_width')
+VARIANTS = ('reference', 'compact', 'no_indicator', 'no_arc', 'fixed_width', 'legacy_arc')
 
 
 def read(path):
@@ -37,13 +37,18 @@ def result(root):
 
 def comparison(states):
     if any(key in states for key in VARIANTS):
-        if set(VARIANTS) - states.keys():
+        if {'reference', 'legacy_arc', 'no_arc'} <= states.keys():
+            if states['reference'] == 'Passed' and states['legacy_arc'] == 'ADB lost / QEMU SIGSEGV':
+                return 'Software bitmap survived while the legacy arc reproduced SIGSEGV. Repeat on comparable runners; validate the official benchmarks.'
+            if states['reference'] == 'Passed' and states['legacy_arc'] == 'Passed':
+                return 'Both renderers survived; no reproducible legacy failure in this campaign. Validate the official benchmarks.'
+        if set(VARIANTS) - states.keys() and set(states) != {'reference', 'legacy_arc', 'no_arc'}:
             return 'Incomplete ablation comparison.'
         if states['reference'] == 'Passed':
             return 'Rebuilt normal Home survived; no reproducible reference failure. Do not attribute causality to a variant.'
         if states['reference'] != 'ADB lost / QEMU SIGSEGV':
             return 'Reference did not reproduce the native crash; inspect its logs before interpreting variants.'
-        survivors = [key for key in VARIANTS[1:] if states[key] == 'Passed']
+        survivors = [key for key in VARIANTS[1:] if states.get(key) == 'Passed']
         if survivors:
             return 'Native reference crash; surviving variants: ' + ', '.join(survivors) + '. Repeat on comparable runners before attributing causality.'
         return 'No surviving variant; inspect native versus incomplete outcomes and compare old/new APKs.'
@@ -86,8 +91,8 @@ def comparison(states):
 def summarize(root, matrix, run_id, attempt):
     states = {}
     print('## Home diagnostic comparison (not performance certification)\n')
-    print('| Home | Scenario | Result | Completed diagnostic iterations |')
-    print('|---|---|---|---:|')
+    print('| Home | Scenario | Result | Completed diagnostic iterations | Host kernel |')
+    print('|---|---|---|---:|---|')
     for item in matrix['include']:
         group, scenario = item['group'], item['scenario']
         if group not in ('home25', 'home50') or scenario not in ('idle', 'install', 'launch', 'detail', 'static', 'scroll', 'macro', *VARIANTS):
@@ -100,8 +105,10 @@ def summarize(root, matrix, run_id, attempt):
         state = result(path)
         states.setdefault(group, {})[scenario] = state
         iterations = len(re.findall(r'^.* ITERATION \d+ OK$', read(path / 'ui/diagnostic.log'), re.M))
-        print(f'| {group} | {scenario} | {state} | {iterations}/8 |' if scenario != 'macro'
-              else f'| {group} | {scenario} | {state} | See native metrics/traces |')
+        match = re.search(r'^Linux \S+ (\S+)', read(path / 'environment.log'), re.M)
+        kernel = match.group(1) if match else 'Unknown'
+        print(f'| {group} | {scenario} | {state} | {iterations}/8 | {kernel} |' if scenario != 'macro'
+              else f'| {group} | {scenario} | {state} | See native metrics/traces | {kernel} |')
     print()
     for group, group_states in states.items():
         print(f'- **{group}**: {comparison(group_states)}')

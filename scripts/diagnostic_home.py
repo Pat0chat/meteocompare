@@ -14,7 +14,7 @@ from pathlib import Path
 PACKAGE = 'com.meteocompare.app'
 ACTIVITY = PACKAGE + '/.performance.PerformanceActivity'
 CARD = re.compile(r'(?:[^:]+:id/)?city_card_perf(\d+)')
-VARIANTS = ('reference', 'compact', 'no_indicator', 'no_arc', 'fixed_width')
+VARIANTS = ('reference', 'compact', 'no_indicator', 'no_arc', 'fixed_width', 'legacy_arc')
 
 
 class UiDumpUnavailable(RuntimeError):
@@ -172,7 +172,11 @@ def main():
                     check_alive()
                     log(f'ITERATION {i} OK')
                     continue
-                adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
+                if args.variant:
+                    # Do not race a pending HOME transition; every variant starts cold.
+                    adb('shell', 'am', 'force-stop', PACKAGE)
+                else:
+                    adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
                 launch_args = ['shell', 'am', 'start', '-W', '-f', '0x10008000', '-n', ACTIVITY,
                                '--es', 'screen', args.screen]
                 if args.variant:

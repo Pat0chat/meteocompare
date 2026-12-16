@@ -208,6 +208,7 @@ class HomeDiagnosticTest(unittest.TestCase):
                 self.assertEqual(0, rc)
                 self.assertIn(f'VARIANT_READY variant={variant} screen=home_mixed25 token=02', log)
                 self.assertEqual(2, sum('home_diagnostic_token' in c for c in commands))
+                self.assertEqual(2, commands.count(['shell', 'am', 'force-stop', ui.PACKAGE]))
                 self.assertFalse(any('uiautomator' in c or 'instrument' in c for c in commands))
         rc, _, log = self.run_ui('launch', FIRST, variant='no_arc', variant_marker=False)
         self.assertEqual(1, rc)
@@ -219,7 +220,7 @@ class HomeDiagnosticTest(unittest.TestCase):
         source = textwrap.dedent(workflow.split("python3 - <<'PY'\n", 1)[1].split('\n          PY', 1)[0])
         with tempfile.TemporaryDirectory() as temp:
             output = Path(temp) / 'matrix'
-            for group, scenario, count in [('home50', 'ablation', 5), ('all', 'ablation', 10),
+            for group, scenario, count in [('home50', 'ablation', 6), ('all', 'ablation', 12), ('home50', 'ring_compare', 3),
                                             ('home50', 'isolation', 4), ('all', 'all', 14)]:
                 env = dict(os.environ, GROUP=group, SCENARIO=scenario, SOURCE_RUN='', GITHUB_OUTPUT=str(output))
                 output.write_text('', encoding='utf-8')
@@ -236,10 +237,10 @@ class HomeDiagnosticTest(unittest.TestCase):
 
     def test_ablation_summary_requires_a_reproduced_native_reference_crash(self):
         states = dict.fromkeys(ui.VARIANTS, 'Passed')
-        self.assertIn('no reproducible reference failure', summary.comparison(states))
+        self.assertIn('Both renderers survived', summary.comparison(states))
         states['reference'] = 'ADB lost / QEMU SIGSEGV'
         states['compact'] = 'Variant not confirmed'
-        self.assertIn('surviving variants: no_indicator, no_arc, fixed_width', summary.comparison(states))
+        self.assertIn('surviving variants: no_indicator, no_arc, fixed_width, legacy_arc', summary.comparison(states))
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             (root / 'verdict.txt').write_text('Emulator action: failure\nScript exit: 1\n', encoding='utf-8')
@@ -255,8 +256,19 @@ class HomeDiagnosticTest(unittest.TestCase):
         self.assertIn('null, "reference", "compact" -> HomeDiagnosticConvergence.NORMAL', fixture)
         self.assertIn('LocalHomeDiagnosticConvergence provides diagnosticConvergence', fixture)
         self.assertIn('Log.w("McHomeDiagnostic"', fixture)
-        for variant in ('HIDDEN', 'NO_ARC', 'FIXED_WIDTH'):
+        for variant in ('HIDDEN', 'NO_ARC', 'FIXED_WIDTH', 'LEGACY_ARC'):
             self.assertIn(f'HomeDiagnosticConvergence.{variant}', ring)
+
+    def test_software_renderer_and_legacy_comparison(self):
+        ring = (ROOT / 'app/src/main/java/com/meteocompare/app/ui/components/ConvergenceRing.kt').read_text(encoding='utf-8')
+        self.assertIn('Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)', ring)
+        self.assertIn('android.graphics.Canvas(bitmap)', ring)
+        self.assertIn('Image(bitmap = image, contentDescription = null', ring)
+        self.assertIn('remember(sizePx, insetPx, strokePx, trackArgb, toneArgb, score)', ring)
+        states = {'reference': 'Passed', 'legacy_arc': 'ADB lost / QEMU SIGSEGV', 'no_arc': 'Passed'}
+        self.assertIn('Software bitmap survived', summary.comparison(states))
+        states['reference'] = 'ADB lost / QEMU SIGSEGV'
+        self.assertIn('surviving variants: no_arc', summary.comparison(states))
 
     def test_workflow_is_independent_and_keeps_real_macro_gate(self):
         workflow = (ROOT / '.github/workflows/home-diagnostics.yml').read_text(encoding='utf-8')

@@ -6,7 +6,7 @@ source scripts/performance_diagnostics.sh
 group="${1:?home group required}"
 mode="${2:?mode required}"
 case "$group" in home25) screen=home_mixed25;; home50) screen=home_mixed50;; *) exit 2;; esac
-case "$mode" in idle|install|detail|launch|static|scroll|macro|reference|compact|no_indicator|no_arc|fixed_width) ;; *) exit 2;; esac
+case "$mode" in idle|install|detail|launch|static|scroll|macro|reference|compact|no_indicator|no_arc|fixed_width|legacy_arc) ;; *) exit 2;; esac
 out="home-diagnostic/$group-$mode"
 mkdir -p "$out"
 serial="${ANDROID_SERIAL:?CI emulator serial required}"
@@ -60,7 +60,7 @@ if [[ "$mode" != macro ]]; then
   variant_args=()
   case "$mode" in
     detail) screen=detail; diagnostic_mode=launch ;;
-    reference|compact|no_indicator|no_arc|fixed_width)
+    reference|compact|no_indicator|no_arc|fixed_width|legacy_arc)
       diagnostic_mode=launch
       variant_args=(--variant "$mode")
       ;;

@@ -897,17 +897,18 @@ Les trois témoins (`idle`, `install`, `detail`) ont réussi 8/8, alors que
 les changements d'interface, choisir `group=home50`, `scenario=ablation` et
 **laisser `benchmark_run_id` vide**. Le nouveau fixture benchmark doit être
 compilé : les anciens APK ne contiennent pas les variantes. Une seule paire
-APK est construite et vérifiée pour les cinq jobs, avec les mêmes données
+APK est construite et vérifiée pour les jobs, avec les mêmes données
 hétérogènes, paramètres d'émulation, huit ouvertures et attentes de 15 s.
 Aucun de ces scénarios n'utilise UiAutomation ou Perfetto.
 
 | Variante | Différence avec la référence |
 | --- | --- |
-| `reference` | Home normale, première carte dépliée |
+| `reference` | Home normale, première carte dépliée (rendu de production actuel) |
 | `compact` | Dernière carte dépliée (hors de la fenêtre initiale) ; premières cartes compactes |
 | `no_indicator` | Indicateur de convergence détaillé retiré, le reste de la carte est conservé |
 | `no_arc` | Même indicateur, mêmes dimensions et textes, mais aucun Canvas d'arc |
-| `fixed_width` | Même indicateur et arcs, largeur fixe maximale sans `rememberTextMeasurer` (peut modifier l'agencement) |
+| `fixed_width` | Ancien Canvas Compose, largeur fixe maximale sans `rememberTextMeasurer` (peut modifier l'agencement) |
+| `legacy_arc` | Ancien Canvas Compose, largeur dynamique |
 
 Le mode par défaut reste `NORMAL`. Seule `PerformanceActivity` (source set
 `benchmark`) fournit la variante à la composition Home, à partir de paramètres
@@ -921,3 +922,37 @@ pas le SIGSEGV, la comparaison n'est pas concluante. Même si une variante
 survit, répéter sur des hôtes comparables et comparer à la 1.26 avant de
 modifier les fonctionnalités. Les mesures de performance officielles ne sont
 pas remplacées par ces diagnostics.
+
+### Rendu du cercle après la campagne 49758889794
+
+Les variantes `no_indicator` et `no_arc` ont réussi 8/8 ; `reference` et
+`fixed_width` ont perdu QEMU (statut 11) au premier cycle. Le contrôle
+`compact` n'a pas confirmé l'activité au deuxième lancement. Les deux succès
+étaient sur AWS, les deux SIGSEGV sur Azure : l'association avec les arcs est
+forte mais ne démontre pas à elle seule une causalité.
+
+Le rendu de production rasterise maintenant le cercle à la densité réelle sur
+un Canvas Android logiciel adossé à un bitmap transparent, mémorisé par
+composition (taille, couleurs, score). Le texte reste un Text Compose ; les
+scores, couleurs, dimensions et sémantiques de clic sont conservés. Le dessin
+Canvas Compose antérieur est réservé aux témoins `legacy_arc` et `fixed_width`.
+
+Pour comparer, lancer `group=home50`, `scenario=ring_compare`, sans ID de
+campagne source. Les trois jobs reconstruisent et partagent une paire d'APK :
+
+| Variante | Rendu |
+| --- | --- |
+| `reference` | Nouveau bitmap logiciel, libellé dynamique |
+| `legacy_arc` | Ancien Canvas Compose, libellé dynamique |
+| `no_arc` | Pas d'arc, libellé dynamique |
+
+Le scénario `ablation` comporte désormais six variantes. Chaque variante
+expérimentale effectue huit démarrages à froid (`am force-stop` avant le
+lancement), afin d'éviter la course entre la transition vers le launcher et le
+redémarrage de l'activité observée dans `compact`. Les mesures officielles ne
+changent pas de protocole. Les noyaux des runners sont indiqués dans le résumé ;
+les machines restent indépendantes, donc répéter sur des hôtes comparables.
+Même si le nouveau rendu réussit, relancer les benchmarks officiels sur le
+nouveau commit ; les diagnostics ne remplacent ni les mesures ni les traces
+Perfetto exigées. Les mesures du nouveau rendu constituent une nouvelle
+référence de performance.

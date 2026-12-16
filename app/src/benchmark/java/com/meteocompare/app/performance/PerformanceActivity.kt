@@ -78,6 +78,7 @@ class PerformanceActivity : ComponentActivity() {
             null, "reference", "compact" -> HomeDiagnosticConvergence.NORMAL
             "no_indicator" -> HomeDiagnosticConvergence.HIDDEN
             "no_arc" -> HomeDiagnosticConvergence.NO_ARC
+            "legacy_arc" -> HomeDiagnosticConvergence.LEGACY_ARC
             "fixed_width" -> HomeDiagnosticConvergence.FIXED_WIDTH
             else -> error("Unknown Home diagnostic variant: $homeDiagnostic")
         }
