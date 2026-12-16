@@ -12,7 +12,7 @@ on:
       scenario:
         description: Diagnostic scenario
         type: choice
-        options: [all, controls, isolation, idle, install, launch, detail, static, scroll, macro]
+        options: [all, controls, isolation, ablation, idle, install, launch, detail, static, scroll, macro]
         default: all
       benchmark_run_id:
         description: 'Optional official Performance checks run ID: reuse its exact APKs (even from an earlier commit)'
@@ -44,17 +44,22 @@ jobs:
         env:
           GROUP: ${{ inputs.group }}
           SCENARIO: ${{ inputs.scenario }}
+          SOURCE_RUN: ${{ inputs.benchmark_run_id }}
         run: |
           python3 - <<'PY'
           import json, os
           group, scenario = os.environ['GROUP'], os.environ['SCENARIO']
           groups = ['home25', 'home50']
           scenarios = ['idle', 'install', 'launch', 'detail', 'static', 'scroll', 'macro']
-          assert group in ['all', *groups] and scenario in ['all', 'controls', 'isolation', *scenarios]
-          matrix = {'include': [{'group': g, 'scenario': s} for g in groups for s in scenarios
-                                if group in ('all', g) and (scenario in ('all', s) or
-                                    (scenario == 'controls' and s in ('idle', 'launch')) or
-                                    (scenario == 'isolation' and s in ('idle', 'install', 'launch', 'detail')))]}
+          ablations = ['reference', 'compact', 'no_indicator', 'no_arc', 'fixed_width']
+          assert group in ['all', *groups] and scenario in ['all', 'controls', 'isolation', 'ablation', *scenarios]
+          if scenario == 'ablation' and os.environ['SOURCE_RUN']:
+              raise SystemExit('Ablation requires rebuilding the fixture: leave benchmark_run_id empty.')
+          selected = ablations if scenario == 'ablation' else [s for s in scenarios if
+              scenario in ('all', s) or (scenario == 'controls' and s in ('idle', 'launch')) or
+              (scenario == 'isolation' and s in ('idle', 'install', 'launch', 'detail'))]
+          matrix = {'include': [{'group': g, 'scenario': s} for g in groups for s in selected
+                                if group in ('all', g)]}
           with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
               print('matrix=' + json.dumps(matrix), file=out)
           PY

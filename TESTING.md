@@ -889,3 +889,35 @@ strictement identiques. Pour comparer une ancienne version de l'application,
 relancer le workflow avec l'ID de sa campagne officielle encore disponible.
 Pour une comparaison cohérente, lancer une nouvelle campagne complète plutôt
 que relancer seulement les jobs en échec.
+
+### Isolation du rendu Home après la campagne 49755982052
+
+Les trois témoins (`idle`, `install`, `detail`) ont réussi 8/8, alors que
+`launch` a perdu ADB à la troisième ouverture (QEMU statut 11). Pour isoler
+les changements d'interface, choisir `group=home50`, `scenario=ablation` et
+**laisser `benchmark_run_id` vide**. Le nouveau fixture benchmark doit être
+compilé : les anciens APK ne contiennent pas les variantes. Une seule paire
+APK est construite et vérifiée pour les cinq jobs, avec les mêmes données
+hétérogènes, paramètres d'émulation, huit ouvertures et attentes de 15 s.
+Aucun de ces scénarios n'utilise UiAutomation ou Perfetto.
+
+| Variante | Différence avec la référence |
+| --- | --- |
+| `reference` | Home normale, première carte dépliée |
+| `compact` | Dernière carte dépliée (hors de la fenêtre initiale) ; premières cartes compactes |
+| `no_indicator` | Indicateur de convergence détaillé retiré, le reste de la carte est conservé |
+| `no_arc` | Même indicateur, mêmes dimensions et textes, mais aucun Canvas d'arc |
+| `fixed_width` | Même indicateur et arcs, largeur fixe maximale sans `rememberTextMeasurer` (peut modifier l'agencement) |
+
+Le mode par défaut reste `NORMAL`. Seule `PerformanceActivity` (source set
+`benchmark`) fournit la variante à la composition Home, à partir de paramètres
+de diagnostic explicites. Le script exige un marqueur `McHomeDiagnostic` de
+la composition pour chaque ouverture ; un ancien APK ou une variante non
+confirmée n'est jamais un succès. Les marqueurs et réponses ADB sont conservés.
+La CI officielle et les scénarios Macrobenchmark ordinaires n'activent aucune
+variante. Ce nouvel APK, reconstruit sans nouveau profil, ne doit pas être
+confondu avec celui de la campagne 49499231123. Si la référence ne reproduit
+pas le SIGSEGV, la comparaison n'est pas concluante. Même si une variante
+survit, répéter sur des hôtes comparables et comparer à la 1.26 avant de
+modifier les fonctionnalités. Les mesures de performance officielles ne sont
+pas remplacées par ces diagnostics.

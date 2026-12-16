@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
@@ -33,6 +34,10 @@ import com.meteocompare.app.ui.theme.confidenceColor
 
 internal val CompactWeatherVisualSize = 64.dp
 
+/** Default production rendering. Only the benchmark fixture supplies an override. */
+internal enum class HomeDiagnosticConvergence { NORMAL, HIDDEN, NO_ARC, FIXED_WIDTH }
+internal val LocalHomeDiagnosticConvergence = staticCompositionLocalOf { HomeDiagnosticConvergence.NORMAL }
+
 /** Same score and colour scale on Home, today's summary and the explanation page.
  * Missing data is distinct from a real zero score. Compact mode fits summary rows. */
 @Composable
@@ -47,11 +52,13 @@ internal fun ConvergenceRing(
     val diameter = if (compact) CompactWeatherVisualSize else 92.dp
     val strokeWidth = if (compact) 5.dp else 8.dp
     Box(modifier.size(diameter).testTag("convergence_ring"), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize().padding(if (compact) 4.dp else 7.dp)) {
-            val stroke = Stroke(strokeWidth.toPx(), cap = StrokeCap.Round)
-            drawArc(track, -90f, 360f, false, style = stroke)
-            if (score != null && score > 0) {
-                drawArc(tone, -90f, score * 3.6f, false, style = stroke)
+        if (LocalHomeDiagnosticConvergence.current != HomeDiagnosticConvergence.NO_ARC) {
+            Canvas(Modifier.fillMaxSize().padding(if (compact) 4.dp else 7.dp)) {
+                val stroke = Stroke(strokeWidth.toPx(), cap = StrokeCap.Round)
+                drawArc(track, -90f, 360f, false, style = stroke)
+                if (score != null && score > 0) {
+                    drawArc(tone, -90f, score * 3.6f, false, style = stroke)
+                }
             }
         }
         Text(
@@ -71,6 +78,8 @@ internal fun CompactConvergenceIndicator(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null
 ) {
+    val diagnostic = LocalHomeDiagnosticConvergence.current
+    if (diagnostic == HomeDiagnosticConvergence.HIDDEN) return
     val interaction = if (onClick != null) {
         val description = stringResource(R.string.a11y_open_confidence_explanation, percent)
         Modifier
@@ -80,16 +89,18 @@ internal fun CompactConvergenceIndicator(
     val label = stringResource(R.string.home_agreement_label)
     val labelStyle = MaterialTheme.typography.labelSmall.copy(textAlign = TextAlign.Center)
     val density = LocalDensity.current
-    val measurer = rememberTextMeasurer()
-    // Measure the translated label at the actual font scale, including rounding slack.
-    // Cap the column so the weather reading retains space; the label may wrap if needed.
-    val labelWidth = with(density) {
-        measurer.measure(label, style = labelStyle, softWrap = false, maxLines = 1).size.width.toDp()
+    val maxWidth = 104.dp * density.fontScale.coerceIn(1f, 1.25f)
+    val indicatorWidth = if (diagnostic == HomeDiagnosticConvergence.FIXED_WIDTH) {
+        maxWidth
+    } else {
+        val measurer = rememberTextMeasurer()
+        // Measure the translated label at the actual font scale, including rounding slack.
+        // Cap the column so the weather reading retains space; the label may wrap if needed.
+        val labelWidth = with(density) {
+            measurer.measure(label, style = labelStyle, softWrap = false, maxLines = 1).size.width.toDp()
+        }
+        (labelWidth + 8.dp).coerceIn(CompactWeatherVisualSize, maxWidth)
     }
-    val indicatorWidth = (labelWidth + 8.dp).coerceIn(
-        CompactWeatherVisualSize,
-        104.dp * density.fontScale.coerceIn(1f, 1.25f)
-    )
     Column(
         modifier = modifier.then(interaction).width(indicatorWidth),
         horizontalAlignment = Alignment.CenterHorizontally

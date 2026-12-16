@@ -5,6 +5,8 @@ import json
 from pathlib import Path
 import re
 
+VARIANTS = ('reference', 'compact', 'no_indicator', 'no_arc', 'fixed_width')
+
 
 def read(path):
     return path.read_text(encoding='utf-8', errors='replace') if path.is_file() else ''
@@ -20,6 +22,8 @@ def result(root):
         return 'ADB lost'
     if 'Emulator action: skipped' in verdict:
         return 'Not run (setup/runner)'
+    if 'VARIANT_NOT_CONFIRMED' in read(root / 'ui/diagnostic.log'):
+        return 'Variant not confirmed'
     if 'FOREGROUND_TIMEOUT' in read(root / 'ui/diagnostic.log'):
         return 'Foreground not confirmed'
     if 'UI_DUMP_FAILED' in read(root / 'ui/diagnostic.log'):
@@ -32,6 +36,17 @@ def result(root):
 
 
 def comparison(states):
+    if any(key in states for key in VARIANTS):
+        if set(VARIANTS) - states.keys():
+            return 'Incomplete ablation comparison.'
+        if states['reference'] == 'Passed':
+            return 'Rebuilt normal Home survived; no reproducible reference failure. Do not attribute causality to a variant.'
+        if states['reference'] != 'ADB lost / QEMU SIGSEGV':
+            return 'Reference did not reproduce the native crash; inspect its logs before interpreting variants.'
+        survivors = [key for key in VARIANTS[1:] if states[key] == 'Passed']
+        if survivors:
+            return 'Native reference crash; surviving variants: ' + ', '.join(survivors) + '. Repeat on comparable runners before attributing causality.'
+        return 'No surviving variant; inspect native versus incomplete outcomes and compare old/new APKs.'
     idle, launch = (states.get(k) for k in ('idle', 'launch'))
     inconclusive = ('Missing evidence', 'Incomplete (boot/setup/runner)', 'Not run (setup/runner)', 'Foreground not confirmed')
     if idle in inconclusive or launch in inconclusive:
@@ -75,7 +90,7 @@ def summarize(root, matrix, run_id, attempt):
     print('|---|---|---|---:|')
     for item in matrix['include']:
         group, scenario = item['group'], item['scenario']
-        if group not in ('home25', 'home50') or scenario not in ('idle', 'install', 'launch', 'detail', 'static', 'scroll', 'macro'):
+        if group not in ('home25', 'home50') or scenario not in ('idle', 'install', 'launch', 'detail', 'static', 'scroll', 'macro', *VARIANTS):
             raise ValueError('Unexpected diagnostic matrix')
         # download-artifact uses named folders for multiple matches. One match
         # may be extracted flat (e.g. a manually selected single scenario).

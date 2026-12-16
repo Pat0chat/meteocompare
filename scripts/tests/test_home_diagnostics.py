@@ -1,9 +1,12 @@
 """Exercise the independent Home diagnostics without an Android device."""
 from contextlib import redirect_stdout
 import io
+import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
+import textwrap
 import unittest
 from unittest.mock import patch, Mock
 
@@ -16,16 +19,20 @@ OTHER = '<hierarchy><node resource-id="com.meteocompare.app:id/city_card_perf7"/
 
 
 class HomeDiagnosticTest(unittest.TestCase):
-    def run_ui(self, mode, after, disconnected=False, missing=0, foreground_delay=0, foreground_lost=False, screen='home_mixed25'):
+    def run_ui(self, mode, after, disconnected=False, missing=0, foreground_delay=0, foreground_lost=False, screen='home_mixed25',
+               variant=None, variant_marker=True):
         with tempfile.TemporaryDirectory() as temp:
             out = Path(temp) / 'ui'
             args = ['diagnostic_home.py', '--serial', 'emulator-5554', '--screen', screen,
                     '--mode', mode, '--iterations', '2', '--output', str(out)]
+            if variant:
+                args += ['--variant', variant]
             commands = []
             dumps = 0
+            last_token = None
 
             def adb(command, **kwargs):
-                nonlocal dumps, missing, foreground_delay
+                nonlocal dumps, missing, foreground_delay, last_token
                 self.assertEqual(['adb', '-s', 'emulator-5554'], command[:3])
                 cmd = command[3:]
                 commands.append(cmd)
@@ -38,6 +45,11 @@ class HomeDiagnosticTest(unittest.TestCase):
                     value = 'Physical size: 1080x2340\n'
                 elif cmd[:3] == ['shell', 'am', 'start']:
                     value = 'Status: ok\n'
+                    if variant:
+                        last_token = cmd[cmd.index('home_diagnostic_token') + 1]
+                elif cmd[:3] == ['shell', 'logcat', '-d']:
+                    if variant_marker:
+                        value = f'W/McHomeDiagnostic: variant={variant} screen={screen} token={last_token}\n'
                 elif cmd[:3] == ['shell', 'dumpsys', 'activity']:
                     if foreground_lost:
                         return subprocess.CompletedProcess(command, 1, '', 'device offline')
@@ -188,6 +200,63 @@ class HomeDiagnosticTest(unittest.TestCase):
             with redirect_stdout(io.StringIO()) as output:
                 self.assertEqual(1, summary.summarize(root, matrix, '123', '1'))
             self.assertIn('Missing evidence', output.getvalue())
+
+    def test_ablation_requires_a_fresh_variant_marker_for_each_launch(self):
+        for variant in ui.VARIANTS:
+            with self.subTest(variant=variant):
+                rc, commands, log = self.run_ui('launch', FIRST, variant=variant)
+                self.assertEqual(0, rc)
+                self.assertIn(f'VARIANT_READY variant={variant} screen=home_mixed25 token=02', log)
+                self.assertEqual(2, sum('home_diagnostic_token' in c for c in commands))
+                self.assertFalse(any('uiautomator' in c or 'instrument' in c for c in commands))
+        rc, _, log = self.run_ui('launch', FIRST, variant='no_arc', variant_marker=False)
+        self.assertEqual(1, rc)
+        self.assertIn('VARIANT_NOT_CONFIRMED', log)
+        self.assertNotIn('ITERATION 1 OK', log)
+
+    def test_ablation_matrix_requires_a_rebuilt_fixture(self):
+        workflow = (ROOT / '.github/workflows/home-diagnostics.yml').read_text(encoding='utf-8')
+        source = textwrap.dedent(workflow.split("python3 - <<'PY'\n", 1)[1].split('\n          PY', 1)[0])
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp) / 'matrix'
+            for group, scenario, count in [('home50', 'ablation', 5), ('all', 'ablation', 10),
+                                            ('home50', 'isolation', 4), ('all', 'all', 14)]:
+                env = dict(os.environ, GROUP=group, SCENARIO=scenario, SOURCE_RUN='', GITHUB_OUTPUT=str(output))
+                output.write_text('', encoding='utf-8')
+                result = subprocess.run(['python3', '-c', source], env=env, capture_output=True, text=True, encoding='utf-8')
+                self.assertEqual(0, result.returncode, result.stderr)
+                matrix = json.loads(output.read_text(encoding='utf-8').split('=', 1)[1])
+                self.assertEqual(count, len(matrix['include']))
+                if scenario == 'ablation':
+                    self.assertEqual(set(ui.VARIANTS), {entry['scenario'] for entry in matrix['include']})
+            env.update(GROUP='home50', SCENARIO='ablation', SOURCE_RUN='49499231123')
+            result = subprocess.run(['python3', '-c', source], env=env, capture_output=True, text=True, encoding='utf-8')
+            self.assertNotEqual(0, result.returncode)
+            self.assertIn('leave benchmark_run_id empty', result.stderr)
+
+    def test_ablation_summary_requires_a_reproduced_native_reference_crash(self):
+        states = dict.fromkeys(ui.VARIANTS, 'Passed')
+        self.assertIn('no reproducible reference failure', summary.comparison(states))
+        states['reference'] = 'ADB lost / QEMU SIGSEGV'
+        states['compact'] = 'Variant not confirmed'
+        self.assertIn('surviving variants: no_indicator, no_arc, fixed_width', summary.comparison(states))
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / 'verdict.txt').write_text('Emulator action: failure\nScript exit: 1\n', encoding='utf-8')
+            (root / 'ui').mkdir()
+            (root / 'ui/diagnostic.log').write_text('VARIANT_NOT_CONFIRMED', encoding='utf-8')
+            self.assertEqual('Variant not confirmed', summary.result(root))
+
+    def test_ablation_is_scoped_to_the_benchmark_fixture(self):
+        app = ROOT / 'app/src'
+        ring = (app / 'main/java/com/meteocompare/app/ui/components/ConvergenceRing.kt').read_text(encoding='utf-8')
+        fixture = (app / 'benchmark/java/com/meteocompare/app/performance/PerformanceActivity.kt').read_text(encoding='utf-8')
+        self.assertIn('staticCompositionLocalOf { HomeDiagnosticConvergence.NORMAL }', ring)
+        self.assertIn('null, "reference", "compact" -> HomeDiagnosticConvergence.NORMAL', fixture)
+        self.assertIn('LocalHomeDiagnosticConvergence provides diagnosticConvergence', fixture)
+        self.assertIn('Log.w("McHomeDiagnostic"', fixture)
+        for variant in ('HIDDEN', 'NO_ARC', 'FIXED_WIDTH'):
+            self.assertIn(f'HomeDiagnosticConvergence.{variant}', ring)
 
     def test_workflow_is_independent_and_keeps_real_macro_gate(self):
         workflow = (ROOT / '.github/workflows/home-diagnostics.yml').read_text(encoding='utf-8')

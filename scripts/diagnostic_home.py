@@ -14,6 +14,7 @@ from pathlib import Path
 PACKAGE = 'com.meteocompare.app'
 ACTIVITY = PACKAGE + '/.performance.PerformanceActivity'
 CARD = re.compile(r'(?:[^:]+:id/)?city_card_perf(\d+)')
+VARIANTS = ('reference', 'compact', 'no_indicator', 'no_arc', 'fixed_width')
 
 
 class UiDumpUnavailable(RuntimeError):
@@ -30,12 +31,15 @@ def main():
     parser.add_argument('--serial', required=True)
     parser.add_argument('--screen', choices=['home', 'home_mixed25', 'home_mixed50', 'detail'], required=True)
     parser.add_argument('--mode', choices=['idle', 'install', 'launch', 'static', 'scroll'], required=True)
+    parser.add_argument('--variant', choices=VARIANTS, help='Benchmark-only Home ablation')
     parser.add_argument('--iterations', type=int, default=8)
     parser.add_argument('--hold', type=float, default=15, help='Seconds per iteration in idle, launch and static modes')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     if args.screen == 'detail' and args.mode != 'launch':
         parser.error('Detail is a launch-only control')
+    if args.variant and (args.mode != 'launch' or args.screen not in ('home_mixed25', 'home_mixed50')):
+        parser.error('Ablation requires a mixed Home launch')
     if args.iterations < 1 or args.hold < 0:
         parser.error('Invalid iterations or hold duration')
     if not re.fullmatch(r'emulator-\d+', args.serial):
@@ -119,6 +123,20 @@ def main():
                     time.sleep(1)
             raise AssertionError(f'FOREGROUND_TIMEOUT {name}: PerformanceActivity not resumed')
 
+        def check_variant(iteration):
+            # Require a fresh marker from the benchmark fixture itself, not just
+            # the intent arguments. Do not query UiAutomation or record Perfetto.
+            expected = f'variant={args.variant} screen={args.screen} token={iteration:02d}'
+            for attempt in range(1, 6):
+                evidence = adb('shell', 'logcat', '-d', '-s', 'McHomeDiagnostic:W', timeout=15)
+                (args.output / f'{iteration:02d}-variant-{attempt:02d}.txt').write_text(evidence, encoding='utf-8')
+                if any(line.rstrip().endswith(expected) for line in evidence.splitlines()):
+                    log(f'VARIANT_READY {expected}')
+                    return
+                if attempt < 5:
+                    time.sleep(1)
+            raise AssertionError(f'VARIANT_NOT_CONFIRMED {expected}: rebuild the benchmark fixture')
+
         def check_alive():
             if adb('get-state').strip() != 'device':
                 raise RuntimeError('Emulator disconnected')
@@ -155,13 +173,19 @@ def main():
                     log(f'ITERATION {i} OK')
                     continue
                 adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
-                result = adb('shell', 'am', 'start', '-W', '-f', '0x10008000', '-n', ACTIVITY,
-                             '--es', 'screen', args.screen)
+                launch_args = ['shell', 'am', 'start', '-W', '-f', '0x10008000', '-n', ACTIVITY,
+                               '--es', 'screen', args.screen]
+                if args.variant:
+                    launch_args += ['--es', 'home_diagnostic', args.variant,
+                                    '--es', 'home_diagnostic_token', f'{i:02d}']
+                result = adb(*launch_args)
                 log(result.strip())
                 if 'Status: ok' not in result:
                     raise RuntimeError('Cannot launch benchmark fixture')
                 if args.mode == 'launch':
                     check_foreground(f'{i:02d}-start', attempts=20)
+                    if args.variant:
+                        check_variant(i)
                     time.sleep(args.hold)
                     check_alive()
                     check_foreground(f'{i:02d}-end', attempts=3)

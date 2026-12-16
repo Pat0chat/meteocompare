@@ -3,6 +3,7 @@ package com.meteocompare.app.performance
 import android.os.Bundle
 import android.os.Build
 import android.os.Trace
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
@@ -24,6 +25,8 @@ import com.meteocompare.app.domain.usecase.ConfidenceCalculator
 import com.meteocompare.app.domain.usecase.EqualWeighting
 import com.meteocompare.app.ui.citydetail.*
 import com.meteocompare.app.ui.citylist.*
+import com.meteocompare.app.ui.components.HomeDiagnosticConvergence
+import com.meteocompare.app.ui.components.LocalHomeDiagnosticConvergence
 import com.meteocompare.app.ui.theme.MeteoCompareTheme
 import java.time.Instant
 import java.time.ZoneOffset
@@ -67,6 +70,17 @@ class PerformanceActivity : ComponentActivity() {
         val hourly = buildSimplifiedTimeline(forecast, DisplayMode.HOURLY, now).withAdaptationMetrics(forecast, DisplayMode.HOURLY, now)
         check(daily.size == 10 && hourly.size == 24 && weekly.size == 10)
         val initialScreen = intent.getStringExtra("screen") ?: "home"
+        val homeDiagnostic = intent.getStringExtra("home_diagnostic")
+        val diagnosticToken = intent.getStringExtra("home_diagnostic_token")
+        require(homeDiagnostic == null || (initialScreen in setOf("home_mixed25", "home_mixed50") &&
+            !diagnosticToken.isNullOrBlank()))
+        val diagnosticConvergence = when (homeDiagnostic) {
+            null, "reference", "compact" -> HomeDiagnosticConvergence.NORMAL
+            "no_indicator" -> HomeDiagnosticConvergence.HIDDEN
+            "no_arc" -> HomeDiagnosticConvergence.NO_ARC
+            "fixed_width" -> HomeDiagnosticConvergence.FIXED_WIDTH
+            else -> error("Unknown Home diagnostic variant: $homeDiagnostic")
+        }
         setContent {
             MeteoCompareTheme(dynamicColor = false) {
                 var screen by remember { mutableStateOf(initialScreen) }
@@ -76,7 +90,12 @@ class PerformanceActivity : ComponentActivity() {
                 var mode by remember { mutableStateOf(DisplayMode.DAILY) }
                 var focus by remember { mutableIntStateOf(0) }
                 var collapsed by remember { mutableStateOf(emptySet<CityDetailSection>()) }
-                var expandedCity by remember { mutableStateOf("perf0") }
+                var expandedCity by remember {
+                    // The last card remains expanded, off the initial viewport, in the compact control.
+                    mutableStateOf(if (homeDiagnostic == "compact") {
+                        if (initialScreen == "home_mixed50") "perf49" else "perf24"
+                    } else "perf0")
+                }
                 var layout by remember { mutableStateOf(TimelineLayout.COLUMNS) }
                 var showRanges by remember { mutableStateOf(false) }
                 val extendedHome = remember(initialScreen) {
@@ -86,13 +105,24 @@ class PerformanceActivity : ComponentActivity() {
                 }
                 Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
                     when (screen) {
-                        "home", "home_mixed25", "home_mixed50" -> CityListContent(extendedHome, onCityClick = {
-                            detailDrawn = false
-                            detailTrace.begin()
-                            screen = "detail"
-                        },
-                            onAddClick = {}, onDonateClick = {}, onSettingsClick = {}, onRemoveCity = {}, onRetry = {}, onRefresh = {},
-                            homeExpandedCityId = expandedCity, onHomeCityExpanded = { expandedCity = it })
+                        "home", "home_mixed25", "home_mixed50" -> CompositionLocalProvider(
+                            LocalHomeDiagnosticConvergence provides diagnosticConvergence
+                        ) {
+                            if (homeDiagnostic != null) {
+                                LaunchedEffect(Unit) {
+                                    // A marker from the applied composition prevents an old APK or wrong
+                                    // fixture from being silently counted as a valid ablation run.
+                                    Log.w("McHomeDiagnostic", "variant=$homeDiagnostic screen=$initialScreen token=$diagnosticToken")
+                                }
+                            }
+                            CityListContent(extendedHome, onCityClick = {
+                                detailDrawn = false
+                                detailTrace.begin()
+                                screen = "detail"
+                            },
+                                onAddClick = {}, onDonateClick = {}, onSettingsClick = {}, onRemoveCity = {}, onRetry = {}, onRefresh = {},
+                                homeExpandedCityId = expandedCity, onHomeCityExpanded = { expandedCity = it })
+                        }
                         "detail", "detail_extended" -> Box(Modifier.fillMaxSize()
                             .testTag(if (detailDrawn) "perf_detail_drawn" else "perf_detail_pending")
                             .drawWithContent {
