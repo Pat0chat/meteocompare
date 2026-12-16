@@ -827,8 +827,9 @@ les push/PR. Après intégration sur la branche par défaut, ouvrir Actions, cho
 ce workflow et cliquer sur **Run workflow**.
 
 - `group=all` : Home25 et Home50 ; sélection individuelle possible.
-- `scenario=all` : `idle`, `launch`, `static`, `scroll` et `macro` pour chaque groupe.
+- `scenario=all` : `idle`, `install`, `launch`, `detail`, `static`, `scroll` et `macro` pour chaque groupe.
 - `scenario=controls` : seulement `idle` et `launch`, soit quatre jobs avec `group=all`.
+- `scenario=isolation` : `idle`, `install`, `launch`, `detail`. Choisir `group=home50` pour quatre jobs.
 - `benchmark_run_id` : facultatif. Pour reproduire un échec précis, utiliser
   l'identifiant de la campagne Performance checks (par exemple `49499231123`)
   tant que son artefact `benchmark-apks` est disponible. Les deux APK et le
@@ -843,7 +844,13 @@ un AVD neuf et installe les mêmes APK vérifiés (sauf `idle`, sans installatio
 annulation des autres scénarios en cas d'échec. `idle` observe le lanceur Android
 pendant huit périodes de 15 secondes sans installer ni lancer MeteoCompare.
 `launch` ouvre huit fois la vraie Home et vérifie l'activité au premier plan
-avant et après 15 secondes, sans dump UI, gestes ni instrumentation. Il ne
+avant et après 15 secondes, sans dump UI, gestes ni instrumentation. La reprise
+de l’activité est vérifiée par plusieurs lectures bornées de `dumpsys activity`,
+conservées dans les artefacts ; une absence de confirmation n’est pas un crash QEMU.
+`install` installe les deux APK puis observe le lanceur sans ouvrir l’application.
+`detail` applique le même protocole que `launch` à l’écran détail de la fixture
+existante, sans modifier l’APK. Un job ignoré conserve les résultats des étapes
+de préparation dans `setup-outcomes.log`. Le test `launch` ne
 prouve pas que toutes les cartes sont rendues. `static` ouvre la vraie
 `PerformanceActivity` huit fois, vérifie la première carte et attend 15 secondes
 sans défiler. `scroll` reprend les cinq gestes du benchmark sur la vraie Home,
@@ -862,7 +869,7 @@ manquante ou invalide est retentée au plus trois fois, uniquement avec ADB
 connecté, sans relancer l'activité ni les gestes. Le rapport distingue un
 échec de capture d'une perte ADB avec statut natif QEMU 11.
 
-Après la campagne 49746585217, commencer par `scenario=controls`, avec les
+Après la campagne 49751024450, utiliser `scenario=isolation` et `group=home50`, avec les
 mêmes APK (run 49499231123 si disponible). Si `idle` échoue, investiguer
 l'émulateur sans MeteoCompare ; si `idle` réussit et `launch` échoue,
 comparer les APK d'une ancienne version et de la 1.27. Si les deux passent

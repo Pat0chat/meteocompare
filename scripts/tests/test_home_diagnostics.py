@@ -16,16 +16,16 @@ OTHER = '<hierarchy><node resource-id="com.meteocompare.app:id/city_card_perf7"/
 
 
 class HomeDiagnosticTest(unittest.TestCase):
-    def run_ui(self, mode, after, disconnected=False, missing=0):
+    def run_ui(self, mode, after, disconnected=False, missing=0, foreground_delay=0, foreground_lost=False, screen='home_mixed25'):
         with tempfile.TemporaryDirectory() as temp:
             out = Path(temp) / 'ui'
-            args = ['diagnostic_home.py', '--serial', 'emulator-5554', '--screen', 'home_mixed25',
+            args = ['diagnostic_home.py', '--serial', 'emulator-5554', '--screen', screen,
                     '--mode', mode, '--iterations', '2', '--output', str(out)]
             commands = []
             dumps = 0
 
             def adb(command, **kwargs):
-                nonlocal dumps, missing
+                nonlocal dumps, missing, foreground_delay
                 self.assertEqual(['adb', '-s', 'emulator-5554'], command[:3])
                 cmd = command[3:]
                 commands.append(cmd)
@@ -39,7 +39,13 @@ class HomeDiagnosticTest(unittest.TestCase):
                 elif cmd[:3] == ['shell', 'am', 'start']:
                     value = 'Status: ok\n'
                 elif cmd[:3] == ['shell', 'dumpsys', 'activity']:
-                    value = 'topResumedActivity=ActivityRecord{abc u0 ' + ui.ACTIVITY + ' t1}\n'
+                    if foreground_lost:
+                        return subprocess.CompletedProcess(command, 1, '', 'device offline')
+                    if foreground_delay:
+                        foreground_delay -= 1
+                        value = 'topResumedActivity=ActivityRecord{abc u0 other/.Launcher t1}\n'
+                    else:
+                        value = 'topResumedActivity=ActivityRecord{abc u0 ' + ui.ACTIVITY + ' t1}\n'
                 elif cmd[:2] == ['shell', 'cat']:
                     if missing:
                         missing -= 1
@@ -92,6 +98,42 @@ class HomeDiagnosticTest(unittest.TestCase):
         self.assertEqual(2, sum(c[:3] == ['shell', 'am', 'start'] for c in commands))
         self.assertEqual(4, sum(c[:3] == ['shell', 'dumpsys', 'activity'] for c in commands))
         self.assertFalse(any('uiautomator' in c or 'instrument' in c for c in commands))
+
+    def test_foreground_delay_does_not_relaunch_activity(self):
+        rc, commands, log = self.run_ui('launch', FIRST, foreground_delay=2)
+        self.assertEqual(0, rc)
+        self.assertIn('FOREGROUND_READY 01-start attempt 3', log)
+        self.assertEqual(2, sum(c[:3] == ['shell', 'am', 'start'] for c in commands))
+
+    def test_foreground_timeout_and_transport_failure_are_not_success(self):
+        for kwargs, expected in [({'foreground_delay': 30}, 'FOREGROUND_TIMEOUT'),
+                                 ({'foreground_lost': True}, 'device offline')]:
+            with self.subTest(kwargs=kwargs):
+                rc, commands, log = self.run_ui('launch', FIRST, **kwargs)
+                self.assertEqual(1, rc)
+                self.assertIn(expected, log)
+                self.assertNotIn('DIAGNOSTIC OK', log)
+                self.assertEqual(1, sum(c[:3] == ['shell', 'am', 'start'] for c in commands))
+
+    def test_installed_idle_and_detail_are_separate_controls(self):
+        rc, commands, log = self.run_ui('install', FIRST)
+        self.assertEqual(0, rc)
+        self.assertFalse(any('start' in c or 'uiautomator' in c for c in commands))
+        rc, commands, log = self.run_ui('launch', FIRST, screen='detail')
+        self.assertEqual(0, rc)
+        self.assertTrue(all(c[-1] == 'detail' for c in commands if c[:3] == ['shell', 'am', 'start']))
+        self.assertFalse(any('uiautomator' in c for c in commands))
+
+    def test_summary_classifies_skipped_and_foreground_unconfirmed(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / 'verdict.txt').write_text('Emulator action: skipped\n', encoding='utf-8')
+            self.assertEqual('Not run (setup/runner)', summary.result(root))
+            (root / 'verdict.txt').write_text('Emulator action: failure\nScript exit: 1\n', encoding='utf-8')
+            (root / 'ui').mkdir()
+            (root / 'ui/diagnostic.log').write_text('FOREGROUND_TIMEOUT', encoding='utf-8')
+            self.assertEqual('Foreground not confirmed', summary.result(root))
+            self.assertIn('inconclusive', summary.comparison({'idle': 'Passed', 'launch': 'Foreground not confirmed'}))
 
     def test_missing_ui_snapshot_retries_without_restarting_activity(self):
         rc, commands, log = self.run_ui('scroll', OTHER, missing=1)

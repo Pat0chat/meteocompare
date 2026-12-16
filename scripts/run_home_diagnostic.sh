@@ -6,7 +6,7 @@ source scripts/performance_diagnostics.sh
 group="${1:?home group required}"
 mode="${2:?mode required}"
 case "$group" in home25) screen=home_mixed25;; home50) screen=home_mixed50;; *) exit 2;; esac
-case "$mode" in idle|launch|static|scroll|macro) ;; *) exit 2;; esac
+case "$mode" in idle|install|detail|launch|static|scroll|macro) ;; *) exit 2;; esac
 out="home-diagnostic/$group-$mode"
 mkdir -p "$out"
 serial="${ANDROID_SERIAL:?CI emulator serial required}"
@@ -56,8 +56,13 @@ if [[ "$mode" != idle ]]; then
   adb_cmd install -t home-diagnostic-apks/test.apk
 fi
 if [[ "$mode" != macro ]]; then
+  diagnostic_mode="$mode"
+  if [[ "$mode" == detail ]]; then
+    screen=detail
+    diagnostic_mode=launch
+  fi
   timeout --signal=TERM --kill-after=15s 20m python3 -u scripts/diagnostic_home.py \
-    --serial "$serial" --screen "$screen" --mode "$mode" --iterations 8 --output "$out/ui" 2>&1 | tee "$out/run.log"
+    --serial "$serial" --screen "$screen" --mode "$diagnostic_mode" --iterations 8 --output "$out/ui" 2>&1 | tee "$out/run.log"
 else
   mkdir -p "$out/results" "$out/outputs"
   filter="$(python3 scripts/performance_shards.py filter "$group")"

@@ -12,7 +12,7 @@ on:
       scenario:
         description: Diagnostic scenario
         type: choice
-        options: [all, controls, idle, launch, static, scroll, macro]
+        options: [all, controls, isolation, idle, install, launch, detail, static, scroll, macro]
         default: all
       benchmark_run_id:
         description: 'Optional official Performance checks run ID: reuse its exact APKs (even from an earlier commit)'
@@ -49,11 +49,12 @@ jobs:
           import json, os
           group, scenario = os.environ['GROUP'], os.environ['SCENARIO']
           groups = ['home25', 'home50']
-          scenarios = ['idle', 'launch', 'static', 'scroll', 'macro']
-          assert group in ['all', *groups] and scenario in ['all', 'controls', *scenarios]
+          scenarios = ['idle', 'install', 'launch', 'detail', 'static', 'scroll', 'macro']
+          assert group in ['all', *groups] and scenario in ['all', 'controls', 'isolation', *scenarios]
           matrix = {'include': [{'group': g, 'scenario': s} for g in groups for s in scenarios
                                 if group in ('all', g) and (scenario in ('all', s) or
-                                    (scenario == 'controls' and s in ('idle', 'launch')))]}
+                                    (scenario == 'controls' and s in ('idle', 'launch')) or
+                                    (scenario == 'isolation' and s in ('idle', 'install', 'launch', 'detail')))]}
           with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
               print('matrix=' + json.dumps(matrix), file=out)
           PY
@@ -137,6 +138,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Verify KVM and host libraries
+        id: host_setup
         run: |
           set -euo pipefail
           out="home-diagnostic/$GROUP-$SCENARIO"
@@ -147,14 +149,17 @@ jobs:
             sudo apt-get install -y --no-install-recommends libpulse0
           fi
       - uses: actions/setup-java@v6
+        id: java_setup
         with:
           distribution: temurin
           java-version: '21'
       - uses: actions/download-artifact@v7
+        id: apk_download
         with:
           name: home-diagnostic-apks-${{ github.run_id }}
           path: home-diagnostic-apks
       - uses: ./.github/actions/android-system-image
+        id: image_setup
         with:
           api-level: 35
       - name: Run one isolated diagnostic (no retries)
@@ -176,12 +181,18 @@ jobs:
         if: always()
         env:
           OUTCOME: ${{ steps.emulator.outcome }}
+          HOST_SETUP: ${{ steps.host_setup.outcome }}
+          JAVA_SETUP: ${{ steps.java_setup.outcome }}
+          APK_DOWNLOAD: ${{ steps.apk_download.outcome }}
+          IMAGE_SETUP: ${{ steps.image_setup.outcome }}
         run: |
           set -euo pipefail
           out="home-diagnostic/$GROUP-$SCENARIO"
           mkdir -p "$out"
           timeout 15s sudo -n dmesg -T > "$out/kernel-after-action.log" 2>&1 || true
           printf 'Emulator action: %s\n' "$OUTCOME" > "$out/verdict.txt"
+          printf 'Host setup: %s\nJava setup: %s\nAPK download: %s\nSystem image setup: %s\n' \
+            "$HOST_SETUP" "$JAVA_SETUP" "$APK_DOWNLOAD" "$IMAGE_SETUP" > "$out/setup-outcomes.log"
           if [[ -f "$out/exit-code" ]]; then
             printf 'Script exit: %s\n' "$(cat "$out/exit-code")" >> "$out/verdict.txt"
           else

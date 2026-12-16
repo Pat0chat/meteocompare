@@ -18,6 +18,10 @@ def result(root):
         if re.search(r'raw_exit_status=11\b', read(root / 'host-samples.log') + read(root / 'host-after.log')):
             return 'ADB lost / QEMU SIGSEGV'
         return 'ADB lost'
+    if 'Emulator action: skipped' in verdict:
+        return 'Not run (setup/runner)'
+    if 'FOREGROUND_TIMEOUT' in read(root / 'ui/diagnostic.log'):
+        return 'Foreground not confirmed'
     if 'UI_DUMP_FAILED' in read(root / 'ui/diagnostic.log'):
         return 'UI snapshot unavailable'
     if 'Emulator action: success' in verdict and 'Script exit: 0' in verdict:
@@ -29,8 +33,21 @@ def result(root):
 
 def comparison(states):
     idle, launch = (states.get(k) for k in ('idle', 'launch'))
+    inconclusive = ('Missing evidence', 'Incomplete (boot/setup/runner)', 'Not run (setup/runner)', 'Foreground not confirmed')
+    if idle in inconclusive or launch in inconclusive:
+        return 'Controls inconclusive: repeat the missing or unconfirmed checks before attributing causality.'
     if idle and idle != 'Passed':
         return 'Idle control failed: investigate the emulator without the application first.'
+    if idle == 'Passed' and states.get('install') in inconclusive:
+        return 'Installed-idle control inconclusive: inspect its setup or foreground evidence.'
+    if idle == 'Passed' and states.get('install') not in (None, 'Passed'):
+        return 'Installed-idle failed without a fixture launch: investigate installation/background activity and the emulator.'
+    if idle == 'Passed' and states.get('detail') in inconclusive:
+        return 'Detail control inconclusive: repeat before attributing the failure to Home.'
+    if idle == 'Passed' and states.get('detail') not in (None, 'Passed'):
+        return 'Detail control also failed: inspect shared fixture initialization, rendering and emulator evidence.'
+    if idle == 'Passed' and states.get('install') == 'Passed' and states.get('detail') == 'Passed' and launch and launch != 'Passed':
+        return 'Installed-idle and detail survived but Home launch failed: prioritize Home-specific rendering and old/new APK comparison.'
     if idle == 'Passed' and launch and launch != 'Passed':
         return 'Idle survived but Home launch failed without UI snapshots: compare old/new APKs and emulator versions.'
     if idle == launch == 'Passed' and states.get('static') not in (None, 'Passed'):
@@ -58,7 +75,7 @@ def summarize(root, matrix, run_id, attempt):
     print('|---|---|---|---:|')
     for item in matrix['include']:
         group, scenario = item['group'], item['scenario']
-        if group not in ('home25', 'home50') or scenario not in ('idle', 'launch', 'static', 'scroll', 'macro'):
+        if group not in ('home25', 'home50') or scenario not in ('idle', 'install', 'launch', 'detail', 'static', 'scroll', 'macro'):
             raise ValueError('Unexpected diagnostic matrix')
         # download-artifact uses named folders for multiple matches. One match
         # may be extracted flat (e.g. a manually selected single scenario).

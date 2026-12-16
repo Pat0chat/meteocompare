@@ -28,12 +28,14 @@ def cards(xml):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--serial', required=True)
-    parser.add_argument('--screen', choices=['home', 'home_mixed25', 'home_mixed50'], required=True)
-    parser.add_argument('--mode', choices=['idle', 'launch', 'static', 'scroll'], required=True)
+    parser.add_argument('--screen', choices=['home', 'home_mixed25', 'home_mixed50', 'detail'], required=True)
+    parser.add_argument('--mode', choices=['idle', 'install', 'launch', 'static', 'scroll'], required=True)
     parser.add_argument('--iterations', type=int, default=8)
     parser.add_argument('--hold', type=float, default=15, help='Seconds per iteration in idle, launch and static modes')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
+    if args.screen == 'detail' and args.mode != 'launch':
+        parser.error('Detail is a launch-only control')
     if args.iterations < 1 or args.hold < 0:
         parser.error('Invalid iterations or hold duration')
     if not re.fullmatch(r'emulator-\d+', args.serial):
@@ -97,12 +99,25 @@ def main():
                     raise AssertionError(f'First card not visible: {sorted(visible)}')
                 time.sleep(1)
 
-        def check_foreground():
-            # No UiAutomation/accessibility tree or screen capture in launch mode.
-            state = adb('shell', 'dumpsys', 'activity', 'activities')
-            if not any(('mResumedActivity' in line or 'topResumedActivity' in line)
-                       and ACTIVITY in line for line in state.splitlines()):
-                raise AssertionError('PerformanceActivity not resumed')
+        def check_foreground(name, attempts):
+            # am start -W can return before the activity becomes resumed. Poll
+            # only ActivityManager, not the accessibility tree. Preserve every
+            # snapshot, and never retry a failed ADB command or relaunch here.
+            for attempt in range(1, attempts + 1):
+                state = adb('shell', 'dumpsys', 'activity', 'activities', timeout=15)
+                (args.output / f'{name}-foreground-{attempt:02d}.txt').write_text(
+                    state, encoding='utf-8')
+                if any(re.search(r'\b(?:mResumedActivity|topResumedActivity|ResumedActivity)\s*[:=]', line)
+                       and re.search(r'(?<![\w.])' + re.escape(PACKAGE) +
+                                     r'/(?:\.performance\.PerformanceActivity|' +
+                                     re.escape(PACKAGE) + r'\.performance\.PerformanceActivity)(?=\s|}|$)', line)
+                       for line in state.splitlines()):
+                    log(f'FOREGROUND_READY {name} attempt {attempt}')
+                    return
+                log(f'FOREGROUND_WAIT {name} attempt {attempt}')
+                if attempt < attempts:
+                    time.sleep(1)
+            raise AssertionError(f'FOREGROUND_TIMEOUT {name}: PerformanceActivity not resumed')
 
         def check_alive():
             if adb('get-state').strip() != 'device':
@@ -130,11 +145,11 @@ def main():
             width, height = map(int, dimensions[-1])
             if width >= height:
                 raise RuntimeError('Use portrait orientation, as in the CI benchmark')
-            if args.mode == 'idle':
+            if args.mode in ('idle', 'install'):
                 adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
             for i in range(1, args.iterations + 1):
                 log(f'ITERATION {i} START {args.screen} {args.mode}')
-                if args.mode == 'idle':
+                if args.mode in ('idle', 'install'):
                     time.sleep(args.hold)
                     check_alive()
                     log(f'ITERATION {i} OK')
@@ -146,10 +161,10 @@ def main():
                 if 'Status: ok' not in result:
                     raise RuntimeError('Cannot launch benchmark fixture')
                 if args.mode == 'launch':
-                    check_foreground()
+                    check_foreground(f'{i:02d}-start', attempts=20)
                     time.sleep(args.hold)
                     check_alive()
-                    check_foreground()
+                    check_foreground(f'{i:02d}-end', attempts=3)
                     log(f'ITERATION {i} OK')
                     continue
                 wait_first(i)
