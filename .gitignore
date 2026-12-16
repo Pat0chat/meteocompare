@@ -42,10 +42,3 @@ __pycache__/
 /macro-performance.json
 /weather-performance.json
 /baseline-*-performance.json
-
-# On-demand Home diagnostic evidence and temporary APK bundles
-/home-diagnostic/
-/home-diagnostic-apks/
-/home-diagnostic-results/
-/diagnostic-downloads/
-/diagnostic-original/

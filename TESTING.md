@@ -817,166 +817,39 @@ Les tests `HistoricalWeatherUiTest` contrôlent également l’alignement du rai
 
 See `docs/storage-maintenance.md`. Run `StorageRetentionTest` and `StorageWriteGateTest` in both JVM variants, `StorageMaintenanceRoomTest` and the maintenance test in `HistoricalWeatherRepositoryTest` on both Android APIs, and `scripts/tests/test_storage_maintenance.py` in the Python quality suite. On a device, check `adb logcat -s MeteoCompare/Storage` in Debug after an offline maintenance run; verify retained favorites and shared department caches, deletion of expired/orphan data, and conditional idle reclamation of a large database/WAL. Do not equate SQLite logical deletion with immediate file shrinkage.
 
-### Diagnostic indépendant de la Home (25 et 50 villes)
+### Stabilité du cercle de convergence (1.27)
 
-Le workflow manuel **Home diagnostics (on demand)** (`.github/workflows/home-diagnostics.yml`)
-sert à distinguer un problème de rendu/interaction de la Home d'un problème lié
-à Macrobenchmark, Perfetto ou à l'émulateur. Il ne remplace ni `Quality checks`,
-ni `Performance checks`, ni les critères de publication. Il n'est pas lancé sur
-les push/PR. Après intégration sur la branche par défaut, ouvrir Actions, choisir
-ce workflow et cliquer sur **Run workflow**.
+Les campagnes de diagnostic Home50 `49763263608` et `49768474585` ont
+terminé respectivement 8/8 cycles avec le bitmap logiciel (résolution native
+puis suréchantillonnage ×2), 8/8 sans cercle, et 1/8 puis 0/8 avec le dessin
+Canvas Compose antérieur (SIGSEGV natif de QEMU). Ces résultats sur des
+runners indépendants renforcent l'hypothèse d'une interaction entre les arcs
+et le moteur de rendu de l'émulateur ; ils ne constituent pas une mesure de
+performance ni une preuve du défaut natif exact.
 
-- `group=all` : Home25 et Home50 ; sélection individuelle possible.
-- `scenario=all` : `idle`, `install`, `launch`, `detail`, `static`, `scroll` et `macro` pour chaque groupe.
-- `scenario=controls` : seulement `idle` et `launch`, soit quatre jobs avec `group=all`.
-- `scenario=isolation` : `idle`, `install`, `launch`, `detail`. Choisir `group=home50` pour quatre jobs.
-- `benchmark_run_id` : facultatif. Pour reproduire un échec précis, utiliser
-  l'identifiant de la campagne Performance checks (par exemple `49499231123`)
-  tant que son artefact `benchmark-apks` est disponible. Les deux APK et le
-  profil sont vérifiés avec le manifeste et les SHA-256 de la campagne source.
-  Sans identifiant, les deux APK benchmark sont reconstruits une seule fois à
-  partir du commit sélectionné, sans générer de nouveau Baseline Profile ; ce
-  n'est pas une reproduction binaire exacte d'une campagne officielle.
+Le cercle de production utilise uniquement un Canvas Android logiciel sur
+bitmap transparent ARGB_8888, à deux fois la résolution physique allouée,
+puis une réduction filtrée sur CPU. Le bitmap final est mémorisé par taille,
+couleurs et score ; le pourcentage reste un Text Compose indépendant. Les
+variantes expérimentales et le workflow manuel de diagnostic ont été retirés
+avant la validation officielle. Le fixture de benchmark retrouve son scénario
+initial, sans option de rendu expérimentale. La configuration SwiftShader,
+KVM, la politique de reprise et les diagnostics génériques restent en place.
 
-Les jobs sont indépendants (API 35, Pixel 5, KVM obligatoire, SwiftShader
-et Vulkan désactivé comme dans le workflow de performance). Chaque job démarre
-un AVD neuf et installe les mêmes APK vérifiés (sauf `idle`, sans installation) ; pas de relance automatique ni
-annulation des autres scénarios en cas d'échec. `idle` observe le lanceur Android
-pendant huit périodes de 15 secondes sans installer ni lancer MeteoCompare.
-`launch` ouvre huit fois la vraie Home et vérifie l'activité au premier plan
-avant et après 15 secondes, sans dump UI, gestes ni instrumentation. La reprise
-de l’activité est vérifiée par plusieurs lectures bornées de `dumpsys activity`,
-conservées dans les artefacts ; une absence de confirmation n’est pas un crash QEMU.
-`install` installe les deux APK puis observe le lanceur sans ouvrir l’application.
-`detail` applique le même protocole que `launch` à l’écran détail de la fixture
-existante, sans modifier l’APK. Un job ignoré conserve les résultats des étapes
-de préparation dans `setup-outcomes.log`. Le test `launch` ne
-prouve pas que toutes les cartes sont rendues. `static` ouvre la vraie
-`PerformanceActivity` huit fois, vérifie la première carte et attend 15 secondes
-sans défiler. `scroll` reprend les cinq gestes du benchmark sur la vraie Home,
-sans Macrobenchmark ni Perfetto ; la durée des gestes ADB et l'attente de repos
-ne sont qu'une approximation de UiAutomator. `macro` exécute le test officiel
-inchangé avec huit itérations et validation des métriques et des huit traces.
-
-Les résultats figurent dans le résumé Actions et les artefacts
-`home-diagnostic-<run>-<attempt>-<group>-<scenario>` (conservés 30 jours).
-Les journaux contiennent les étapes des itérations et des gestes, les arbres
-UI XML (hors macro), logcat, état ADB, échantillons de l'hôte et diagnostics
-QEMU ; les résultats macro natifs sont conservés lorsqu'ils sont récupérables.
-Un arrêt de l'émulateur peut empêcher la récupération des dernières données.
-Un scénario incomplet n'est jamais présenté comme réussi. Une capture UI XML
-manquante ou invalide est retentée au plus trois fois, uniquement avec ADB
-connecté, sans relancer l'activité ni les gestes. Le rapport distingue un
-échec de capture d'une perte ADB avec statut natif QEMU 11.
-
-Après la campagne 49751024450, utiliser `scenario=isolation` et `group=home50`, avec les
-mêmes APK (run 49499231123 si disponible). Si `idle` échoue, investiguer
-l'émulateur sans MeteoCompare ; si `idle` réussit et `launch` échoue,
-comparer les APK d'une ancienne version et de la 1.27. Si les deux passent
-mais `static` échoue, isoler l'interaction avec UiAutomation. Des résultats
-sur des hôtes indépendants orientent le diagnostic sans prouver une causalité.
-
-| Statique | Défilement | Macro | Piste à examiner |
-| --- | --- | --- | --- |
-| Échec | — | — | Initialisation/rendu, état de l'émulateur |
-| OK | Échec | — | Défilement, cartes, gestes ou rendu |
-| OK | OK | Échec | Macrobenchmark, Perfetto, compilation/setup ou émulateur |
-| OK | OK | OK | Échec intermittent ou non reproduit |
-
-Ces comparaisons orientent les investigations, sans prouver une causalité :
-les runners sont distincts et les séquences ADB et Macrobenchmark ne sont pas
-strictement identiques. Pour comparer une ancienne version de l'application,
-relancer le workflow avec l'ID de sa campagne officielle encore disponible.
-Pour une comparaison cohérente, lancer une nouvelle campagne complète plutôt
-que relancer seulement les jobs en échec.
-
-### Isolation du rendu Home après la campagne 49755982052
-
-Les trois témoins (`idle`, `install`, `detail`) ont réussi 8/8, alors que
-`launch` a perdu ADB à la troisième ouverture (QEMU statut 11). Pour isoler
-les changements d'interface, choisir `group=home50`, `scenario=ablation` et
-**laisser `benchmark_run_id` vide**. Le nouveau fixture benchmark doit être
-compilé : les anciens APK ne contiennent pas les variantes. Une seule paire
-APK est construite et vérifiée pour les jobs, avec les mêmes données
-hétérogènes, paramètres d'émulation, huit ouvertures et attentes de 15 s.
-Aucun de ces scénarios n'utilise UiAutomation ou Perfetto.
-
-| Variante | Différence avec la référence |
-| --- | --- |
-| `reference` | Home normale, première carte dépliée (rendu de production actuel) |
-| `compact` | Dernière carte dépliée (hors de la fenêtre initiale) ; premières cartes compactes |
-| `no_indicator` | Indicateur de convergence détaillé retiré, le reste de la carte est conservé |
-| `no_arc` | Même indicateur, mêmes dimensions et textes, mais aucun Canvas d'arc |
-| `fixed_width` | Ancien Canvas Compose, largeur fixe maximale sans `rememberTextMeasurer` (peut modifier l'agencement) |
-| `legacy_arc` | Ancien Canvas Compose, largeur dynamique |
-
-Le mode par défaut reste `NORMAL`. Seule `PerformanceActivity` (source set
-`benchmark`) fournit la variante à la composition Home, à partir de paramètres
-de diagnostic explicites. Le script exige un marqueur `McHomeDiagnostic` de
-la composition pour chaque ouverture ; un ancien APK ou une variante non
-confirmée n'est jamais un succès. Les marqueurs et réponses ADB sont conservés.
-La CI officielle et les scénarios Macrobenchmark ordinaires n'activent aucune
-variante. Ce nouvel APK, reconstruit sans nouveau profil, ne doit pas être
-confondu avec celui de la campagne 49499231123. Si la référence ne reproduit
-pas le SIGSEGV, la comparaison n'est pas concluante. Même si une variante
-survit, répéter sur des hôtes comparables et comparer à la 1.26 avant de
-modifier les fonctionnalités. Les mesures de performance officielles ne sont
-pas remplacées par ces diagnostics.
-
-### Rendu du cercle après la campagne 49758889794
-
-Les variantes `no_indicator` et `no_arc` ont réussi 8/8 ; `reference` et
-`fixed_width` ont perdu QEMU (statut 11) au premier cycle. Le contrôle
-`compact` n'a pas confirmé l'activité au deuxième lancement. Les deux succès
-étaient sur AWS, les deux SIGSEGV sur Azure : l'association avec les arcs est
-forte mais ne démontre pas à elle seule une causalité.
-
-Le rendu de production rasterise maintenant le cercle à la densité réelle sur
-un Canvas Android logiciel adossé à un bitmap transparent, mémorisé par
-composition (taille, couleurs, score). Le texte reste un Text Compose ; les
-scores, couleurs, dimensions et sémantiques de clic sont conservés. Le dessin
-Canvas Compose antérieur est réservé aux témoins `legacy_arc` et `fixed_width`.
-
-Pour comparer, lancer `group=home50`, `scenario=ring_compare`, sans ID de
-campagne source. Les trois jobs reconstruisent et partagent une paire d'APK :
-
-| Variante | Rendu |
-| --- | --- |
-| `reference` | Nouveau bitmap logiciel, libellé dynamique |
-| `legacy_arc` | Ancien Canvas Compose, libellé dynamique |
-| `no_arc` | Pas d'arc, libellé dynamique |
-
-Le scénario `ablation` comporte désormais six variantes. Chaque variante
-expérimentale effectue huit démarrages à froid (`am force-stop` avant le
-lancement), afin d'éviter la course entre la transition vers le launcher et le
-redémarrage de l'activité observée dans `compact`. Les mesures officielles ne
-changent pas de protocole. Les noyaux des runners sont indiqués dans le résumé ;
-les machines restent indépendantes, donc répéter sur des hôtes comparables.
-Même si le nouveau rendu réussit, relancer les benchmarks officiels sur le
-nouveau commit ; les diagnostics ne remplacent ni les mesures ni les traces
-Perfetto exigées. Les mesures du nouveau rendu constituent une nouvelle
-référence de performance.
-
-### Netteté du cercle après la campagne 49763263608
-
-`reference` (bitmap logiciel, AWS) et `no_arc` (Azure) ont réussi 8/8.
-`legacy_arc` (AWS) a réussi 1/8 puis QEMU a quitté avec le statut 11.
-Les APK et la version de l'émulateur étaient identiques. Cela renforce
-l'hypothèse du rendu des arcs mais ne remplace pas le benchmark officiel.
-
-Le bitmap de production est maintenant calculé à deux fois la résolution
-physique allouée, puis réduit avec filtrage logiciel à la taille exacte de
-la jauge. Compose affiche le résultat sans agrandissement ; le pourcentage
-reste un texte Compose indépendant. Les tests Android vérifient les dimensions,
-la transparence, les pixels de bord anticrénelés et les scores limites.
-
-Pour vérifier la netteté à 100 %, enregistrer un PNG natif plutôt qu'une
-capture redimensionnée de la fenêtre de l'émulateur :
+Les tests Android `ConvergenceBitmapTest` vérifient les dimensions, la
+transparence, l'anticrénelage et les scores limites. Les tests de clic et de
+lisibilité des indicateurs restent obligatoires. Pour vérifier la netteté à
+100 %, enregistrer un PNG natif :
 
 ```bash
 adb shell screencap -p /sdcard/convergence.png
 adb pull /sdcard/convergence.png
 ```
 
-Relancer `ring_compare` puis les performances officielles sur le nouveau
-commit, sans réutiliser les anciens APK.
+Lancer `Quality checks` et `Performance checks` sur le nouveau commit,
+avec génération d'un nouveau Baseline Profile et de nouveaux APK. Ne pas
+réutiliser les anciens APK ni substituer des résultats de diagnostic aux
+13 macrobenchmarks, 104 itérations et 104 traces Perfetto attendus.
+Les mesures obtenues avec le nouveau rendu et le nouveau moteur graphique
+constituent une nouvelle référence ; les comparaisons anciennes restent
+indicatives.

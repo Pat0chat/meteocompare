@@ -3,7 +3,6 @@ package com.meteocompare.app.ui.components
 import android.graphics.Bitmap
 import android.graphics.Paint
 import android.graphics.RectF
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,14 +16,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -43,10 +39,6 @@ import com.meteocompare.app.ui.theme.confidenceColor
 
 internal val CompactWeatherVisualSize = 64.dp
 
-/** Default production rendering. Only the benchmark fixture supplies an override. */
-internal enum class HomeDiagnosticConvergence { NORMAL, HIDDEN, NO_ARC, FIXED_WIDTH, LEGACY_ARC }
-internal val LocalHomeDiagnosticConvergence = staticCompositionLocalOf { HomeDiagnosticConvergence.NORMAL }
-
 /** Same score and colour scale on Home, today's summary and the explanation page.
  * Missing data is distinct from a real zero score. Compact mode fits summary rows. */
 @Composable
@@ -61,42 +53,27 @@ internal fun ConvergenceRing(
     val diameter = if (compact) CompactWeatherVisualSize else 92.dp
     val strokeWidth = if (compact) 5.dp else 8.dp
     BoxWithConstraints(modifier.size(diameter).testTag("convergence_ring"), contentAlignment = Alignment.Center) {
-        when (LocalHomeDiagnosticConvergence.current) {
-            HomeDiagnosticConvergence.NO_ARC -> Unit
-            HomeDiagnosticConvergence.LEGACY_ARC, HomeDiagnosticConvergence.FIXED_WIDTH -> {
-                // Diagnostic control only: reproduce the original hardware-backed Compose drawing.
-                Canvas(Modifier.fillMaxSize().padding(if (compact) 4.dp else 7.dp)) {
-                    val stroke = Stroke(strokeWidth.toPx(), cap = StrokeCap.Round)
-                    drawArc(track, -90f, 360f, false, style = stroke)
-                    if (score != null && score > 0) {
-                        drawArc(tone, -90f, score * 3.6f, false, style = stroke)
-                    }
-                }
-            }
-            else -> {
-                // Rasterize once on a software Canvas, rather than issuing arc commands to
-                // the hardware renderer during every draw. Reuse until density, score or theme changes.
-                val density = LocalDensity.current
-                // Match the allocated physical pixels, even if a narrow parent constrains the ring.
-                val sizePx = minOf(constraints.maxWidth, constraints.maxHeight).coerceAtLeast(1)
-                val nominalSizePx = with(density) { diameter.toPx() }
-                val scale = sizePx / nominalSizePx
-                val insetPx = with(density) { (if (compact) 4.dp else 7.dp).toPx() } * scale
-                val strokePx = with(density) { strokeWidth.toPx() } * scale
-                val trackArgb = track.toArgb()
-                val toneArgb = tone.toArgb()
-                val image = remember(sizePx, insetPx, strokePx, trackArgb, toneArgb, score) {
-                    renderConvergenceBitmap(sizePx, insetPx, strokePx, trackArgb, toneArgb, score)
-                        .asImageBitmap()
-                }
-                Image(
-                    bitmap = image, contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Inside,
-                    filterQuality = FilterQuality.Low
-                )
-            }
+        // Rasterize once on a software Canvas, rather than issuing arc commands to
+        // the hardware renderer during every draw. Reuse until density, score or theme changes.
+        val density = LocalDensity.current
+        // Match the allocated physical pixels, even if a narrow parent constrains the ring.
+        val sizePx = minOf(constraints.maxWidth, constraints.maxHeight).coerceAtLeast(1)
+        val nominalSizePx = with(density) { diameter.toPx() }
+        val scale = sizePx / nominalSizePx
+        val insetPx = with(density) { (if (compact) 4.dp else 7.dp).toPx() } * scale
+        val strokePx = with(density) { strokeWidth.toPx() } * scale
+        val trackArgb = track.toArgb()
+        val toneArgb = tone.toArgb()
+        val image = remember(sizePx, insetPx, strokePx, trackArgb, toneArgb, score) {
+            renderConvergenceBitmap(sizePx, insetPx, strokePx, trackArgb, toneArgb, score)
+                .asImageBitmap()
         }
+        Image(
+            bitmap = image, contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Inside,
+            filterQuality = FilterQuality.Low
+        )
         Text(
             text = LocalWeatherUnits.current.format(score?.toDouble(), WeatherUnit.PERCENT),
             style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.headlineSmall,
@@ -152,8 +129,6 @@ internal fun CompactConvergenceIndicator(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null
 ) {
-    val diagnostic = LocalHomeDiagnosticConvergence.current
-    if (diagnostic == HomeDiagnosticConvergence.HIDDEN) return
     val interaction = if (onClick != null) {
         val description = stringResource(R.string.a11y_open_confidence_explanation, percent)
         Modifier
@@ -164,17 +139,13 @@ internal fun CompactConvergenceIndicator(
     val labelStyle = MaterialTheme.typography.labelSmall.copy(textAlign = TextAlign.Center)
     val density = LocalDensity.current
     val maxWidth = 104.dp * density.fontScale.coerceIn(1f, 1.25f)
-    val indicatorWidth = if (diagnostic == HomeDiagnosticConvergence.FIXED_WIDTH) {
-        maxWidth
-    } else {
-        val measurer = rememberTextMeasurer()
-        // Measure the translated label at the actual font scale, including rounding slack.
-        // Cap the column so the weather reading retains space; the label may wrap if needed.
-        val labelWidth = with(density) {
-            measurer.measure(label, style = labelStyle, softWrap = false, maxLines = 1).size.width.toDp()
-        }
-        (labelWidth + 8.dp).coerceIn(CompactWeatherVisualSize, maxWidth)
+    val measurer = rememberTextMeasurer()
+    // Measure the translated label at the actual font scale, including rounding slack.
+    // Cap the column so the weather reading retains space; the label may wrap if needed.
+    val labelWidth = with(density) {
+        measurer.measure(label, style = labelStyle, softWrap = false, maxLines = 1).size.width.toDp()
     }
+    val indicatorWidth = (labelWidth + 8.dp).coerceIn(CompactWeatherVisualSize, maxWidth)
     Column(
         modifier = modifier.then(interaction).width(indicatorWidth),
         horizontalAlignment = Alignment.CenterHorizontally
