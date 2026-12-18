@@ -26,7 +26,9 @@ internal const val HISTORY_PARTIAL_TTL = 6 * 3_600_000L
 internal const val HISTORY_FAILURE_TTL = 2 * 60_000L
 
 internal fun HistoricalDay.completeDaily(): Boolean = tempMax != null && tempMin != null &&
-    precipitation != null && wind != null && gust != null && sunshineSeconds != null && weatherCode != null
+    precipitation != null && wind != null && gust != null && sunshineSeconds != null && weatherCode != null &&
+    apparentMax != null && apparentMin != null && cloudCoverPercent != null && humidityPercent != null &&
+    dewPointC != null && pressureHpa != null && windDirectionDeg != null && precipitationPeakMm != null
 
 /** Keep one daily record per source. Never combine estimates and references. */
 internal fun mergeHistoricalDays(old: List<HistoricalDay>, new: List<HistoricalDay>): List<HistoricalDay> =
@@ -35,11 +37,19 @@ internal fun mergeHistoricalDays(old: List<HistoricalDay>, new: List<HistoricalD
             b.copy(tempMax = b.tempMax ?: a.tempMax, tempMin = b.tempMin ?: a.tempMin,
                 precipitation = b.precipitation ?: a.precipitation, wind = b.wind ?: a.wind,
                 gust = b.gust ?: a.gust, sunshineSeconds = b.sunshineSeconds ?: a.sunshineSeconds,
-                weatherCode = b.weatherCode ?: a.weatherCode)
+                weatherCode = b.weatherCode ?: a.weatherCode,
+                apparentMax = b.apparentMax ?: a.apparentMax, apparentMin = b.apparentMin ?: a.apparentMin,
+                cloudCoverPercent = b.cloudCoverPercent ?: a.cloudCoverPercent, humidityPercent = b.humidityPercent ?: a.humidityPercent,
+                dewPointC = b.dewPointC ?: a.dewPointC, pressureHpa = b.pressureHpa ?: a.pressureHpa,
+                windDirectionDeg = b.windDirectionDeg ?: a.windDirectionDeg, uvIndex = b.uvIndex ?: a.uvIndex,
+                capeMax = b.capeMax ?: a.capeMax, precipitationPeakMm = b.precipitationPeakMm ?: a.precipitationPeakMm)
         }.let { day ->
             // Combining partial responses must not create invalid pairs.
             val (max, min) = ForecastPhysicalLimits.dailyTemperaturePair(day.tempMax, day.tempMin)
-            day.copy(tempMax = max, tempMin = min, gust = day.gust?.takeIf { day.wind == null || it >= day.wind })
+            val (apparentMax, apparentMin) = ForecastPhysicalLimits.dailyTemperaturePair(day.apparentMax, day.apparentMin)
+            day.copy(tempMax = max, tempMin = min, apparentMax = apparentMax, apparentMin = apparentMin,
+                dewPointC = day.dewPointC?.takeIf { max == null || it <= max },
+                gust = day.gust?.takeIf { day.wind == null || it >= day.wind })
         }
     }.sortedWith(compareBy({ it.date }, { it.source.ordinal }))
 

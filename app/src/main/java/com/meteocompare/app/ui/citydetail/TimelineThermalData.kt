@@ -25,12 +25,26 @@ internal fun dailyTimelineThermalAnomalies(
     }
 }
 
+/** Single-source historical extremes against the same local normals; no model spread. */
+internal fun historicalTimelineThermalAnomalies(points: List<SimplifiedTimelinePoint>, normals: Map<Int, DayNormals>?): Map<LocalDate, DailyThermalAnomalies> =
+    buildMap {
+        for (point in points) {
+            val date = point.date ?: continue
+            val normal = com.meteocompare.app.domain.util.validDayNormal(date, normals) ?: continue
+            val high = point.tempMaxC?.let { ThermalAnomaly(it, normal.tempMaxNormal, 1) }
+            val low = point.tempMinC?.let { ThermalAnomaly(it, normal.tempMinNormal, 1) }
+            if (high != null || low != null) put(date, DailyThermalAnomalies(high, low))
+        }
+    }
+
 /** A temperature difference never receives the Fahrenheit +32 offset. */
 internal fun timelineThermalDeltaLabel(anomaly: ThermalAnomaly?, units: WeatherUnits, locale: Locale): String =
     units.signedDelta(anomaly?.deltaC, WeatherUnit.TEMPERATURE, 1, locale)
 
 /** Model spread of anomalies relative to the same fixed local reference. */
+@kotlinx.serialization.Serializable
 internal data class ThermalDeltaRange(val lowC: Double, val highC: Double)
+@kotlinx.serialization.Serializable
 internal data class DailyThermalRanges(val max: ThermalDeltaRange?, val min: ThermalDeltaRange?)
 
 internal fun dailyTimelineThermalRanges(

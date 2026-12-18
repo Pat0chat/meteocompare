@@ -8,6 +8,7 @@ import java.time.LocalDate
 /** Indicative deviation bands, not climatological percentiles or health warnings. */
 internal enum class ThermalAnomalyBand { MUCH_COOLER, COOLER, NEAR_REFERENCE, WARMER, MUCH_WARMER }
 
+@kotlinx.serialization.Serializable
 internal data class ThermalAnomaly(val forecastC: Double, val referenceC: Double, val modelCount: Int) {
     val deltaC: Double get() = forecastC - referenceC
     val band: ThermalAnomalyBand get() = when {
@@ -19,6 +20,7 @@ internal data class ThermalAnomaly(val forecastC: Double, val referenceC: Double
     }
 }
 
+@kotlinx.serialization.Serializable
 internal data class DailyThermalAnomalies(val max: ThermalAnomaly?, val min: ThermalAnomaly?)
 
 internal fun validDayNormal(date: LocalDate, normals: Map<Int, DayNormals>?): DayNormals? =

@@ -19,7 +19,15 @@ data class ArchiveResponseDto(
     val latitude: Double,
     val longitude: Double,
     val timezone: String,
-    val daily: ArchiveDailyDto
+    val daily: ArchiveDailyDto,
+    @SerialName("utc_offset_seconds") val utcOffsetSeconds: Int? = null,
+    val hourly: ArchiveHourlyDto? = null
+)
+
+@Serializable
+data class ArchiveHourlyDto(
+    val time: List<String>,
+    val precipitation: List<Double?>? = null
 )
 
 @Serializable
@@ -47,5 +55,14 @@ data class ArchiveDailyDto(
     val windSpeedMax: List<Double?>? = null,
     @SerialName("wind_gusts_10m_max") val gustMax: List<Double?>? = null,
     @SerialName("sunshine_duration") val sunshineDuration: List<Double?>? = null,
-    @SerialName("weather_code") val weatherCode: List<Int?>? = null
+    @SerialName("weather_code") val weatherCode: List<Int?>? = null,
+    @SerialName("apparent_temperature_max") val apparentMax: List<Double?>? = null,
+    @SerialName("apparent_temperature_min") val apparentMin: List<Double?>? = null,
+    @SerialName("cloud_cover_mean") val cloudCoverMean: List<Double?>? = null,
+    @SerialName("relative_humidity_2m_mean") val humidityMean: List<Double?>? = null,
+    @SerialName("dew_point_2m_mean") val dewPointMean: List<Double?>? = null,
+    @SerialName("pressure_msl_mean") val pressureMean: List<Double?>? = null,
+    @SerialName("wind_direction_10m_dominant") val windDirection: List<Double?>? = null,
+    @SerialName("uv_index_max") val uvIndexMax: List<Double?>? = null,
+    @SerialName("cape_max") val capeMax: List<Double?>? = null
 )

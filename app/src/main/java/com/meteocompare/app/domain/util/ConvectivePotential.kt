@@ -1,3 +1,5 @@
+@file:kotlinx.serialization.UseSerializers(com.meteocompare.app.core.util.ArchiveInstantSerializer::class, com.meteocompare.app.core.util.ArchiveDateSerializer::class, com.meteocompare.app.core.util.ArchiveZoneSerializer::class)
+
 package com.meteocompare.app.domain.util
 
 import com.meteocompare.app.domain.model.CityForecast
@@ -10,6 +12,7 @@ import java.time.ZoneId
 /** Descriptive evidence, never a calibrated probability, severity or official warning. */
 internal enum class ConvectiveSignal { NO_ELEVATED_SIGNAL, INSTABILITY, INSTABILITY_AND_PRECIPITATION, THUNDERSTORM_CODE }
 
+@kotlinx.serialization.Serializable
 internal data class ConvectiveHour(
     val instant: Instant,
     val capeMedian: Double?,
@@ -33,6 +36,7 @@ internal data class ConvectiveHour(
     }
 }
 
+@kotlinx.serialization.Serializable
 internal data class DailyConvectivePotential(
     val peakCape: ConvectiveHour?,
     val strongestSignal: ConvectiveHour?,

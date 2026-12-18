@@ -19,6 +19,7 @@ object ForecastConsensus {
     private const val OCCURRENCE_TIGHT_STDDEV_PERCENT = 5.0
     private const val OCCURRENCE_WIDE_STDDEV_PERCENT = 30.0
 
+    @kotlinx.serialization.Serializable
     enum class Group {
         MF_AROME, MF_ARPEGE, DWD_ICON, ECMWF_GLOBAL,
         NOAA_GFS, NOAA_HRRR, UKMO_GLOBAL, ECCC_GEM,

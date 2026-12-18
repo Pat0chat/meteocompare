@@ -43,4 +43,20 @@
     <string name="history_stats_summary_hint">Sotto ogni errore: giorni confrontabili / periodo. Tocca un modello per vedere il suo bias.</string>
     <string name="history_forecast">Previsione</string>
     <string name="history_review_short">Bilancio</string>
+    <string name="history_mode_weather">Meteo storico</string>
+    <string name="history_mode_forecast">Previsioni passate</string>
+    <string name="history_forecast_hint">Consenso salvato localmente prima della data di riferimento. Si conserva la previsione più recente disponibile; i dati passati non vengono ricostruiti.</string>
+    <string name="history_snapshot_lead">Previsione G−%1$d</string>
+    <string name="history_snapshot_lead_short">G−%1$d</string>
+    <string name="history_snapshot_missing_short">Non archiviata</string>
+    <string name="history_snapshot_missing">Nessun consenso salvato per questa data. Apri regolarmente i dettagli della città per creare questo storico.</string>
+    <string name="history_snapshot_captured">Salvata il %1$s</string>
+    <string name="history_snapshot_fetched">Dati recuperati il %1$s</string>
+    <string name="history_snapshot_read_error">Impossibile leggere le previsioni salvate.</string>
+    <string name="history_compare_cached">Confronta con il riferimento in cache</string>
+    <string name="history_compare_missing">Nessun riferimento in cache per questa data. Apri Meteo storico per recuperarlo.</string>
+    <string name="history_compare_error">Impossibile leggere il riferimento locale.</string>
+    <string name="history_compare_delta">Scarto = previsione − riferimento. Nessuno scarto viene calcolato per le stime provvisorie.</string>
+    <string name="history_consensus_score">Convergenza</string>
+    <string name="history_weather_details">Dettagli meteo</string>
 </resources>

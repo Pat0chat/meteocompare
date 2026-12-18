@@ -737,6 +737,20 @@ private fun LoadedView(
     val timelineThermalRanges = remember(forecast, timelineThermalAnomalies) {
         dailyTimelineThermalRanges(forecast, timelineThermalAnomalies)
     }
+    // Reuse the exact already-computed display. Independent of whether Daily or
+    // its past dates are visible; no extra consensus computation or HTTP request.
+    if (historicalNavigation && !com.meteocompare.app.data.repository.HistoricalWeatherRepository.historyLocationExcluded(forecast.city.id)) {
+        val archiveContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+        val archiveDate = cityLocalDate(forecast.city.timezone, presentationNow)
+        LaunchedEffect(forecast.city, forecast.fetchedAt, archiveDate, dailyTimelinePoints,
+            timelineThermalAnomalies, timelineThermalRanges) {
+            try {
+                PastForecastStore.record(archiveContext, forecast.city, forecast.fetchedAt, presentationNow,
+                    dailyTimelinePoints, timelineThermalAnomalies, timelineThermalRanges)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+            catch (error: Exception) { android.util.Log.w("MeteoCompare/PastForecast", "Local archive write failed", error) }
+        }
+    }
     val overviewTimeline = remember(baseHourlyTimeline, baseDailyTimeline, forecast.city.timezone) {
         overviewFromTimelines(baseHourlyTimeline, baseDailyTimeline, forecast.city.timezone)
     }
@@ -962,21 +976,30 @@ private fun LoadedView(
                     !com.meteocompare.app.data.repository.HistoricalWeatherRepository.historyLocationExcluded(forecast.city.id))
                     hiltViewModel<HistoricalWeatherViewModel>() else null
                 val history = if (historyVm != null) {
-                    val past by historyVm.state.collectAsStateWithLifecycle()
+                    val rawPast by historyVm.state.collectAsStateWithLifecycle()
                     val today = presentationNow.atZone(com.meteocompare.app.core.util.resolveZoneOrUtc(forecast.city.timezone)).toLocalDate()
+                    // Do not display another city's/date's state even for one composition.
+                    val past = if (rawPast.boundCity == forecast.city && rawPast.boundDate == today) rawPast
+                        else rawPast.copy(days = emptyList(), forecasts = emptyList(), selected = null, report = null)
                     LaunchedEffect(historyVm, forecast.city, today) { historyVm.bind(forecast.city, today) }
                     DisposableEffect(historyVm) { onDispose { historyVm.pause() } }
                     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { historyVm.onStop() }
                     LifecycleEventEffect(Lifecycle.Event.ON_START) { historyVm.onStart() }
-                    if (past.selected != null) HistoricalVerificationDialog(past, historyVm::dismiss,
-                        { historyVm.load(explicit = true) }, historyVm::setLead, historyVm::fetchArchived, forecast.city.timezone)
+                    if (past.selected != null) {
+                        if (past.mode == HistoryMode.PAST_FORECASTS) PastForecastDialog(past, historyVm::dismiss, forecast.city.timezone,
+                            historyVm::compareCached, { historyVm.load(explicit = true) })
+                        else HistoricalVerificationDialog(past, historyVm::dismiss,
+                            { historyVm.load(explicit = true) }, historyVm::setLead, historyVm::fetchArchived, forecast.city.timezone)
+                    }
                     val pastDates = remember(today, past.count) { com.meteocompare.app.domain.model.historicalDates(today, past.count) }
                     TimelineHistory(pastDates, past.days,
-                        past.count, historyVm::setCount, historyVm::visible, historyVm::select, historyVm::hidden)
+                        past.count, historyVm::setCount, historyVm::visible, historyVm::select, historyVm::hidden,
+                        mode = past.mode, forecasts = past.forecasts, onMode = historyVm::setMode, loading = past.loading)
                 } else null
                 SimplifiedTimelineCard(
                     points = timelineDisplayPoints,
                     history = history,
+                    historyNormals = normals,
                     thermalAnomalies = timelineThermalAnomalies,
                     thermalRanges = timelineThermalRanges,
                     events = timelineEvents,

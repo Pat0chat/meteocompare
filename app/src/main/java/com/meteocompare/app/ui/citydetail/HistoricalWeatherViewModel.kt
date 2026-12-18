@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
+internal enum class HistoryMode { HISTORICAL_WEATHER, PAST_FORECASTS }
+
 internal data class HistoryUiState(
     val count: Int = 5,
     val days: List<HistoricalDay> = emptyList(),
@@ -27,17 +29,24 @@ internal data class HistoryUiState(
     val report: HistoricalDayReport? = null,
     val lead: Int = 1,
     val reportLoading: Boolean = false,
-    val failed: Boolean = false
+    val failed: Boolean = false,
+    val mode: HistoryMode = HistoryMode.HISTORICAL_WEATHER,
+    val forecasts: List<PastForecastSnapshot> = emptyList(),
+    val boundCity: City? = null,
+    val boundDate: LocalDate? = null,
+    val comparisonAttempted: Boolean = false,
+    val comparisonFailed: Boolean = false
 )
 
 @HiltViewModel
 class HistoricalWeatherViewModel @Inject constructor(
-    @ApplicationContext context: Context,
+    @param:ApplicationContext private val context: Context,
     private val repository: HistoricalWeatherRepository,
     private val preferences: UserPreferencesRepository
 ) : ViewModel() {
     private val settings = context.getSharedPreferences("weather_history_ui", Context.MODE_PRIVATE)
-    private val _state = MutableStateFlow(HistoryUiState(count = settings.getInt("days", 5).takeIf { it in listOf(0, 3, 5) } ?: 5))
+    private val _state = MutableStateFlow(HistoryUiState(count = settings.getInt("days", 5).takeIf { it in listOf(0, 3, 5) } ?: 5,
+        mode = HistoryMode.entries.firstOrNull { it.name == settings.getString("mode", null) } ?: HistoryMode.HISTORICAL_WEATHER))
     internal val state = _state.asStateFlow()
     private var city: City? = null
     private var requestedDate: LocalDate? = null
@@ -46,8 +55,8 @@ class HistoricalWeatherViewModel @Inject constructor(
     private var archiveJob: Job? = null
     private var reportContext: HistoricalWeatherRepository.ReportContext? = null
     private val reports = mutableMapOf<Int, HistoricalDayReport>()
-    private var loadedAt: Long? = null
-    private var loadedCount: Int? = null
+    private val loadedAt = mutableMapOf<HistoryMode, Long>()
+    private val loadedCount = mutableMapOf<HistoryMode, Int>()
     private var historyVisible = false
     private var explicitLoad = false
 
@@ -79,50 +88,74 @@ class HistoricalWeatherViewModel @Inject constructor(
         loadJob?.cancel(); loadJob = null
         archiveJob?.cancel(); archiveJob = null
         invalidateReports()
-        _state.value = _state.value.copy(loading = false, reportLoading = false, selected = null, report = null)
+        _state.value = _state.value.copy(loading = false, reportLoading = false, selected = null, report = null, comparisonAttempted = false, comparisonFailed = false)
     }
 
     fun bind(value: City, today: LocalDate) {
         val old = city
         val sameLocation = old != null && old.id == value.id && old.latitude == value.latitude &&
             old.longitude == value.longitude && old.timezone == value.timezone
-        if (sameLocation && requestedDate == today) { city = value; return }
-        pause()
+        if (sameLocation && requestedDate == today) { city = value; _state.value = _state.value.copy(boundCity = value); return }
+        stopWork()
         city = value; requestedDate = today
-        loadedAt = null; loadedCount = null
-        _state.value = HistoryUiState(count = _state.value.count)
+        loadedAt.clear(); loadedCount.clear()
+        _state.value = HistoryUiState(count = _state.value.count, mode = _state.value.mode, boundCity = value, boundDate = today)
+        if (historyVisible) load()
     }
     fun setCount(count: Int) {
         require(count in listOf(0, 3, 5))
         if (_state.value.count == count) return
-        pause()
+        stopWork()
         settings.edit().putInt("days", count).apply()
-        val dates = requestedDate?.let { historicalDates(it, count).map(LocalDate::toString).toSet() }.orEmpty()
-        _state.value = HistoryUiState(count = count, days = _state.value.days.filter { it.date in dates })
-        loadedAt = null; loadedCount = null
+        val dates = requestedDate?.let { historicalDates(it, count).toSet() }.orEmpty()
+        val isoDates = dates.map(LocalDate::toString).toSet()
+        _state.value = _state.value.copy(count = count, days = _state.value.days.filter { it.date in isoDates },
+            forecasts = _state.value.forecasts.filter { it.point.date in dates }, failed = false)
+        loadedAt.clear(); loadedCount.clear()
+        // Changing the duration recreates the scroll state at Today. Let the
+        // visibility observer decide whether history is actually needed.
+        historyVisible = false
+    }
+    internal fun setMode(mode: HistoryMode) {
+        if (_state.value.mode == mode) return
+        stopWork()
+        settings.edit().putString("mode", mode.name).apply()
+        _state.value = _state.value.copy(mode = mode, failed = false)
+        if (historyVisible) load()
     }
     fun load(explicit: Boolean = false) {
         val target = city ?: return
         val count = _state.value.count
+        val mode = _state.value.mode
+        val today = requestedDate ?: return
         if (count == 0 || loadJob?.isActive == true || archiveJob?.isActive == true) return
         // Scrolling across the boundary repeatedly must not reread disk and Room every time.
-        if (!explicit && loadedCount == count && loadedAt?.let { SystemClock.elapsedRealtime() - it in 0 until 120_000L } == true) return
+        if (!explicit && loadedCount[mode] == count && (mode == HistoryMode.PAST_FORECASTS ||
+            loadedAt[mode]?.let { SystemClock.elapsedRealtime() - it in 0 until 120_000L } == true)) return
         explicitLoad = explicit
         loadJob = viewModelScope.launch {
             _state.value = _state.value.copy(loading = true, failed = false)
             try {
+                if (mode == HistoryMode.PAST_FORECASTS) {
+                    val snapshots = PastForecastStore.days(context, target, today, count)
+                    coroutineContext.ensureActive()
+                    loadedCount[mode] = count; loadedAt[mode] = SystemClock.elapsedRealtime()
+                    _state.value = _state.value.copy(forecasts = snapshots, loading = false)
+                    return@launch // strictly local: no weather repository or network access
+                }
                 val allow = explicit || preferences.observeRefreshInterval().first() != RefreshInterval.MANUAL
-                val days = repository.days(target, count, allow)
+                val requested = historicalDates(today, count).map(LocalDate::toString).toSet()
+                val days = repository.days(target, count, allow, boundToday = today).filter { it.date in requested }
                 coroutineContext.ensureActive()
                 val changed = explicit || days != _state.value.days
-                loadedCount = count; loadedAt = SystemClock.elapsedRealtime()
+                loadedCount[mode] = count; loadedAt[mode] = SystemClock.elapsedRealtime()
                 if (changed) invalidateReports()
                 _state.value = _state.value.copy(days = days, loading = false, failed = days.isEmpty(), report = if (changed) null else _state.value.report)
                 if (_state.value.selected != null && (changed || _state.value.report == null)) refreshReport()
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) {
                 _state.value = _state.value.copy(loading = false, failed = true)
-                if (_state.value.selected != null && _state.value.report == null) refreshReport()
+                if (mode == HistoryMode.HISTORICAL_WEATHER && _state.value.selected != null && _state.value.report == null) refreshReport()
             }
         }
     }
@@ -130,15 +163,41 @@ class HistoricalWeatherViewModel @Inject constructor(
         if (date !in historicalDates(requestedDate ?: return, _state.value.count) || _state.value.selected == date) return
         archiveJob?.cancel(); archiveJob = null
         invalidateReports()
-        _state.value = _state.value.copy(selected = date, report = null, failed = false, reportLoading = false)
+        _state.value = _state.value.copy(selected = date, report = null, failed = if (_state.value.mode == HistoryMode.PAST_FORECASTS) _state.value.failed else false, reportLoading = false, comparisonAttempted = false, comparisonFailed = false)
+        if (_state.value.mode == HistoryMode.PAST_FORECASTS) {
+            load()
+            return
+        }
         // If a visibility-triggered load is already running, let it supply the common input first.
         if (loadJob?.isActive != true && _state.value.days.none { it.date == date.toString() }) load()
         if (loadJob?.isActive != true) refreshReport()
     }
+    /** Explicit local comparison only: never fetch a reference while in Past forecasts. */
+    fun compareCached() {
+        val current = _state.value
+        if (current.mode != HistoryMode.PAST_FORECASTS || current.selected == null || current.reportLoading || (current.comparisonAttempted && !current.comparisonFailed) ||
+            current.forecasts.none { it.point.date == current.selected }) return
+        val target = city ?: return
+        val date = current.selected
+        val today = requestedDate ?: return
+        val requested = historicalDates(today, current.count).map(LocalDate::toString).toSet()
+        reportJob?.cancel()
+        reportJob = viewModelScope.launch {
+            _state.value = _state.value.copy(reportLoading = true, comparisonFailed = false)
+            try {
+                val cached = repository.days(target, current.count, allowNetwork = false, boundToday = today).filter { it.date in requested && it.hasData }
+                coroutineContext.ensureActive()
+                if (_state.value.selected != date || _state.value.mode != HistoryMode.PAST_FORECASTS) return@launch
+                _state.value = _state.value.copy(days = (cached + _state.value.days).distinctBy { it.date },
+                    reportLoading = false, comparisonAttempted = true)
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { _state.value = _state.value.copy(reportLoading = false, comparisonAttempted = true, comparisonFailed = true) }
+        }
+    }
     fun dismiss() {
         archiveJob?.cancel(); archiveJob = null
         invalidateReports()
-        _state.value = _state.value.copy(selected = null, report = null, reportLoading = false)
+        _state.value = _state.value.copy(selected = null, report = null, reportLoading = false, comparisonAttempted = false, comparisonFailed = false)
         if (!historyVisible) hidden()
     }
     fun setLead(lead: Int) {
@@ -147,6 +206,7 @@ class HistoricalWeatherViewModel @Inject constructor(
         if (archiveJob?.isActive != true && loadJob?.isActive != true) refreshReport()
     }
     private fun refreshReport() {
+        if (_state.value.mode != HistoryMode.HISTORICAL_WEATHER) return
         val target = city ?: return
         val date = _state.value.selected ?: return
         val lead = _state.value.lead
@@ -172,6 +232,7 @@ class HistoricalWeatherViewModel @Inject constructor(
     }
     /** Explicit archive request, reusing the existing calibration ingestion. */
     fun fetchArchived(days: Int) {
+        if (_state.value.mode != HistoryMode.HISTORICAL_WEATHER) return
         val target = city ?: return
         if (_state.value.selected == null || archiveJob?.isActive == true || loadJob?.isActive == true) return
         invalidateReports()
@@ -180,7 +241,9 @@ class HistoricalWeatherViewModel @Inject constructor(
             try {
                 repository.fetchArchived(target, preferences.observeEnabledModels().first(), days.coerceIn(7, 30))
                 // The wider archive may also have completed the displayed reference.
-                val display = repository.days(target, _state.value.count, allowNetwork = false)
+                val today = requestedDate ?: return@launch
+                val requested = historicalDates(today, _state.value.count).map(LocalDate::toString).toSet()
+                val display = repository.days(target, _state.value.count, allowNetwork = false, boundToday = today).filter { it.date in requested }
                 coroutineContext.ensureActive()
                 _state.value = _state.value.copy(days = display)
                 refreshReport()

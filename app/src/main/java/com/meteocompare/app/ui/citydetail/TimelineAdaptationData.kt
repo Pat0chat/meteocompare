@@ -62,8 +62,8 @@ internal fun adaptationFraction(value: Double, low: Double, high: Double): Float
 internal enum class AdaptationMetric { RAIN_PEAK, CAPE }
 
 internal fun adaptationScale(points: List<SimplifiedTimelinePoint>, metric: AdaptationMetric): Double = when (metric) {
-    AdaptationMetric.RAIN_PEAK -> maxOf(1.0, points.mapNotNull { it.precipitationPeak?.maxMm }.maxOrNull() ?: 0.0)
-    AdaptationMetric.CAPE -> maxOf(1000.0, points.mapNotNull { it.convectivePotential?.peakCape?.capeMax }.maxOrNull() ?: 0.0)
+    AdaptationMetric.RAIN_PEAK -> maxOf(1.0, points.mapNotNull { it.precipitationPeak?.maxMm ?: it.historicalPrecipitationPeakMm }.maxOrNull() ?: 0.0)
+    AdaptationMetric.CAPE -> maxOf(1000.0, points.mapNotNull { it.convectivePotential?.peakCape?.capeMax ?: it.historicalCapeMax }.maxOrNull() ?: 0.0)
 }
 
 internal data class AdaptationReading(val value: Double?, val min: Double?, val max: Double?, val count: Int)
@@ -71,9 +71,9 @@ internal data class AdaptationReading(val value: Double?, val min: Double?, val 
 internal fun SimplifiedTimelinePoint.adaptationReading(mode: DisplayMode, metric: AdaptationMetric): AdaptationReading =
     when (metric) {
         AdaptationMetric.RAIN_PEAK -> AdaptationReading(
-            if (mode == DisplayMode.DAILY) precipitationPeak?.medianMm else precipitationPeak?.maxMm,
+            if (mode == DisplayMode.DAILY) precipitationPeak?.medianMm ?: historicalPrecipitationPeakMm else precipitationPeak?.maxMm,
             precipitationPeak?.minMm, precipitationPeak?.maxMm, precipitationPeak?.byModel?.size ?: 0)
-        AdaptationMetric.CAPE -> AdaptationReading(convectivePotential?.peakCape?.capeMedian,
+        AdaptationMetric.CAPE -> AdaptationReading(convectivePotential?.peakCape?.capeMedian ?: historicalCapeMax,
             convectivePotential?.peakCape?.capeMin, convectivePotential?.peakCape?.capeMax,
             convectivePotential?.peakCape?.capeModelCount ?: 0)
     }

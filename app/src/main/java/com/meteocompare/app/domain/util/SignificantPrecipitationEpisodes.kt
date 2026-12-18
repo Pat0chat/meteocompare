@@ -1,3 +1,5 @@
+@file:kotlinx.serialization.UseSerializers(com.meteocompare.app.core.util.ArchiveInstantSerializer::class, com.meteocompare.app.core.util.ArchiveDateSerializer::class, com.meteocompare.app.core.util.ArchiveZoneSerializer::class)
+
 package com.meteocompare.app.domain.util
 
 import com.meteocompare.app.domain.model.CityForecast
@@ -10,6 +12,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /** Corroboration, not event probability. Amount is liquid-equivalent, conditional on supporting models. */
+@kotlinx.serialization.Serializable
 data class SignificantPrecipitationEpisode(
     val condition: WeatherCondition,
     val start: Instant,

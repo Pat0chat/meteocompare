@@ -56,7 +56,9 @@ class HistoricalWeatherTest {
     @Test fun `archive merge retains full fields and never mixes provisional values`() {
         val date = today.minusDays(1).toString()
         val full = HistoricalDay(date, HistoricalSource.ARCHIVE_REFERENCE, tempMax = 12.0, tempMin = 5.0,
-            precipitation = 0.0, wind = 15.0, gust = 30.0, sunshineSeconds = 1200.0, weatherCode = 3, fetchedAtEpochMs = 1)
+            precipitation = 0.0, wind = 15.0, gust = 30.0, sunshineSeconds = 1200.0, weatherCode = 3, fetchedAtEpochMs = 1,
+            apparentMax = 11.0, apparentMin = 4.0, cloudCoverPercent = 40, humidityPercent = 70,
+            dewPointC = 3.0, pressureHpa = 1013.0, windDirectionDeg = 90, precipitationPeakMm = 0.0)
         val partial = HistoricalDay(date, HistoricalSource.ARCHIVE_REFERENCE, tempMax = 13.0, fetchedAtEpochMs = 2)
         val provisional = HistoricalDay(date, HistoricalSource.RECENT_MODEL_ESTIMATE, tempMax = 42.0, fetchedAtEpochMs = 3)
         val merged = mergeHistoricalDays(listOf(full, provisional), listOf(partial))
@@ -65,6 +67,8 @@ class HistoricalWeatherTest {
         assertTrue(archive.completeDaily())
         assertEquals(13.0, archive.tempMax)
         assertEquals(5.0, archive.tempMin)
+        assertEquals(70, archive.humidityPercent)
+        assertEquals(0.0, archive.precipitationPeakMm)
         assertEquals(0.0, archive.precipitation)
         assertEquals(42.0, merged.first { it.source == HistoricalSource.RECENT_MODEL_ESTIMATE }.tempMax)
     }

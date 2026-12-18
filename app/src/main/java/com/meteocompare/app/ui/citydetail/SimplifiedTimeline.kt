@@ -110,6 +110,7 @@ import com.meteocompare.app.ui.theme.confidenceColor
 import com.meteocompare.app.ui.theme.precipitationMetricAccent
 import com.meteocompare.app.ui.theme.windMetricAccent
 import com.meteocompare.app.domain.util.DailyThermalAnomalies
+import com.meteocompare.app.domain.model.DayNormals
 import java.time.LocalDate
 import java.time.Instant
 import java.time.ZoneId
@@ -144,7 +145,8 @@ internal fun SimplifiedTimelineCard(
     thermalAnomalies: Map<LocalDate, DailyThermalAnomalies> = emptyMap(),
     thermalRanges: Map<LocalDate, DailyThermalRanges> = emptyMap(),
     onExpandedChange: (Boolean) -> Unit = {},
-    history: TimelineHistory? = null
+    history: TimelineHistory? = null,
+    historyNormals: Map<Int, DayNormals>? = null
 ) {
     if (points.isEmpty()) return
 
@@ -160,16 +162,34 @@ internal fun SimplifiedTimelineCard(
     val eventSlots = remember(points, events, layout) {
         if (layout == TimelineLayout.COLUMNS) assignTimelineEvents(points, events) else emptyList()
     }
-    val showRainPeak = remember(points) { points.any { it.precipitationPeak != null } }
-    val showCape = remember(points) { points.any { it.convectivePotential != null } }
-    val showThermal = remember(points, mode, thermalAnomalies) {
-        mode == DisplayMode.DAILY && points.any { it.date?.let(thermalAnomalies::get) != null }
-    }
     val pastDates = if (mode == DisplayMode.DAILY) history?.dates.orEmpty() else emptyList()
+    val historyByDate = remember(history?.days) { history?.days.orEmpty().associateBy { it.date } }
+    val pastForecastMode = history?.mode == HistoryMode.PAST_FORECASTS
+    val archiveByDate = remember(history?.forecasts) { history?.forecasts.orEmpty().associateBy { it.point.date } }
+    val pastPoints = remember(pastDates, historyByDate, archiveByDate, pastForecastMode, zone) {
+        pastDates.map { date ->
+            if (pastForecastMode) archiveByDate[date]?.displayPoint(zone) ?: SimplifiedTimelinePoint(date = date)
+            else historicalTimelinePoint(date, historyByDate[date.toString()])
+        }
+    }
+    val displayPoints = remember(pastPoints, points) { pastPoints + points }
+    val displayThermalAnomalies = remember(thermalAnomalies, pastPoints, historyNormals, archiveByDate, pastForecastMode) {
+        val past = if (pastForecastMode) pastDates.mapNotNull { date -> archiveByDate[date]?.anomalies?.let { date to it } }.toMap()
+            else historicalTimelineThermalAnomalies(pastPoints, historyNormals)
+        past + thermalAnomalies
+    }
+    val displayThermalRanges = remember(thermalRanges, pastDates, archiveByDate, pastForecastMode) {
+        val past = if (pastForecastMode) pastDates.mapNotNull { date -> archiveByDate[date]?.ranges?.let { date to it } }.toMap() else emptyMap()
+        past + thermalRanges
+    }
+    val showRainPeak = remember(displayPoints) { displayPoints.any { it.precipitationPeak != null || it.historicalPrecipitationPeakMm != null } }
+    val showCape = remember(displayPoints) { displayPoints.any { it.convectivePotential != null || it.historicalCapeMax != null } }
+    val showThermal = remember(displayPoints, mode, displayThermalAnomalies) {
+        mode == DisplayMode.DAILY && displayPoints.any { it.date?.let(displayThermalAnomalies::get) != null }
+    }
     val listState = if (history == null) rememberLazyListState() else key(pastDates.size) { rememberLazyListState(initialFirstVisibleItemIndex = pastDates.size) }
     val historyScrollScope = rememberCoroutineScope()
-    val reserveDailyUv = pastDates.isNotEmpty() && points.any { it.uvIndex != null }
-    val historyByDate = remember(history?.days) { history?.days.orEmpty().associateBy { it.date } }
+    val reserveDailyUv = pastDates.isNotEmpty() && displayPoints.any { it.uvIndex != null }
     LaunchedEffect(listState, pastDates, expanded, layout) {
         if (!expanded || pastDates.isEmpty() || layout != TimelineLayout.COLUMNS) return@LaunchedEffect
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.any { it.index < pastDates.size } }
@@ -178,19 +198,26 @@ internal fun SimplifiedTimelineCard(
     val snapFlingBehavior = rememberSnapFlingBehavior(listState)
     val density = LocalDensity.current
     val thermalWidth = if (showThermal) rememberTimelineThermalReadingWidth(
-        points, thermalAnomalies, thermalRanges, LocalWeatherUnits.current, showDailyRanges,
+        displayPoints, displayThermalAnomalies, displayThermalRanges, LocalWeatherUnits.current, showDailyRanges,
         alignWithColumnMetrics = layout == TimelineLayout.COLUMNS
     ) else 0.dp
     val columnWidth = timelineColumnWidth(mode, showDailyRanges, showThermal, density.fontScale, thermalWidth)
     val chronoWidth = chronoPointWidth(mode, showDailyRanges, showThermal, density.fontScale, thermalWidth)
     val chronoPastOffset = with(density) { (chronoWidth * pastDates.size.toFloat()).roundToPx() }
-    val chronoScrollState = if (pastDates.isEmpty()) rememberScrollState() else key(pastDates.size, chronoPastOffset) {
+    val chronoScrollState = if (pastDates.isEmpty()) rememberScrollState() else key(pastDates.size) {
         rememberScrollState(initial = chronoPastOffset)
     }
-    val chronoPoints = remember(points, pastDates, historyByDate, layout) {
-        if (layout == TimelineLayout.CHRONO && pastDates.isNotEmpty())
-            pastDates.map { historicalTimelinePoint(it, historyByDate[it.toString()]) } + points else points
+    // Width can change when archived ranges arrive. Preserve the logical day instead
+    // of recreating the scroll state at Today and cancelling the history load.
+    var previousChronoOffset by remember(chronoScrollState) { mutableStateOf(chronoPastOffset) }
+    LaunchedEffect(chronoScrollState, chronoPastOffset, layout) {
+        if (layout == TimelineLayout.CHRONO && previousChronoOffset > 0 && chronoPastOffset > 0 && previousChronoOffset != chronoPastOffset) {
+            val target = (chronoScrollState.value.toDouble() * chronoPastOffset / previousChronoOffset).toInt()
+            chronoScrollState.scrollTo(target.coerceAtLeast(0))
+        }
+        previousChronoOffset = chronoPastOffset
     }
+    val chronoPoints = if (layout == TimelineLayout.CHRONO) displayPoints else points
     LaunchedEffect(chronoScrollState, chronoPastOffset, expanded, layout) {
         if (!expanded || chronoPastOffset == 0 || layout != TimelineLayout.CHRONO) return@LaunchedEffect
         snapshotFlow { chronoScrollState.maxValue != Int.MAX_VALUE && chronoScrollState.value < chronoPastOffset }
@@ -263,7 +290,8 @@ internal fun SimplifiedTimelineCard(
                     FlowRow(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
+                            .padding(horizontal = 16.dp)
+                            .testTag("timeline_controls"),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -305,13 +333,17 @@ internal fun SimplifiedTimelineCard(
                                     historyScrollScope.launch { listState.animateScrollToItem(pastDates.size) }
                                 } else historyScrollScope.launch { chronoScrollState.animateScrollTo(chronoPastOffset) }
                             }
-                        }
+                        },
+                        mode = history.mode,
+                        onMode = history.onMode
                     )
+                    // Match the existing 8 dp gap above the history toolbar.
+                    Spacer(Modifier.height(8.dp))
                 }
                 when (layout) {
                     TimelineLayout.COLUMNS -> LazyRow(
                         state = listState,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().testTag("timeline_columns_view"),
                         contentPadding = PaddingValues(horizontal = 10.dp),
                         horizontalArrangement = Arrangement.spacedBy(0.dp),
                         flingBehavior = snapFlingBehavior
@@ -320,6 +352,8 @@ internal fun SimplifiedTimelineCard(
                             HistoricalDayColumn(date, historyByDate[date.toString()], columnWidth,
                                 ranges = showDailyRanges, showRainPeak = showRainPeak, showCape = showCape,
                                 showThermal = showThermal, reserveUv = reserveDailyUv,
+                                thermalAnomalies = displayThermalAnomalies[date], thermalRanges = displayThermalRanges[date],
+                                forecastMode = pastForecastMode, snapshot = archiveByDate[date],
                                 isFirst = index == 0, isLast = false, endsHistory = index == pastDates.lastIndex, zone = zone) { history.onDay(date) }
                         }
                         itemsIndexed(
@@ -373,6 +407,7 @@ internal fun SimplifiedTimelineCard(
                     TimelineLayout.CHRONO -> ChronoTimelineView(
                         points = chronoPoints,
                         pastCount = pastDates.size,
+                        pastForecastMode = pastForecastMode,
                         onPastDayClick = history?.onDay,
                         mode = mode,
                         timezone = timezone,
@@ -380,8 +415,8 @@ internal fun SimplifiedTimelineCard(
                         scrollState = chronoScrollState,
                         highlightedKey = highlightedKey,
                         showDailyRanges = showDailyRanges,
-                        thermalAnomalies = thermalAnomalies,
-                        thermalRanges = thermalRanges,
+                        thermalAnomalies = displayThermalAnomalies,
+                        thermalRanges = displayThermalRanges,
                         thermalReadingWidth = thermalWidth,
                         onConvergenceClick = { showConvergenceInfo = true }
                     )
@@ -798,23 +833,34 @@ private fun timelineLabels(
 internal fun historicalTimelinePoint(date: LocalDate, day: HistoricalDay?): SimplifiedTimelinePoint =
     SimplifiedTimelinePoint(date = date, tempMinC = day?.tempMin, tempMaxC = day?.tempMax,
         precipitationMm = day?.precipitation, windKmh = day?.wind, windGustKmh = day?.gust,
-        estimatedSunHours = day?.sunshineSeconds?.div(3600.0), condition = WeatherCondition.fromWmoCode(day?.weatherCode))
+        estimatedSunHours = day?.sunshineSeconds?.div(3600.0), condition = WeatherCondition.fromWmoCode(day?.weatherCode),
+        apparentMinC = day?.apparentMin, apparentMaxC = day?.apparentMax, cloudCoverPercent = day?.cloudCoverPercent,
+        humidityPercent = day?.humidityPercent, dewPointC = day?.dewPointC, pressureHpa = day?.pressureHpa,
+        windDirectionDeg = day?.windDirectionDeg, uvIndex = day?.uvIndex, historicalCapeMax = day?.capeMax,
+        historicalPrecipitationPeakMm = day?.precipitationPeakMm)
 
 @Composable
 internal fun HistoricalDayColumn(date: LocalDate, day: HistoricalDay?, width: Dp,
     ranges: Boolean = false, showRainPeak: Boolean = false, showCape: Boolean = false,
     showThermal: Boolean = false, reserveUv: Boolean = false, isFirst: Boolean = true,
-    isLast: Boolean = true, endsHistory: Boolean = isLast, zone: ZoneId = ZoneId.of("UTC"), onClick: () -> Unit) {
+    isLast: Boolean = true, endsHistory: Boolean = isLast, zone: ZoneId = ZoneId.of("UTC"),
+    thermalAnomalies: DailyThermalAnomalies? = null, thermalRanges: DailyThermalRanges? = null,
+    forecastMode: Boolean = false, snapshot: PastForecastSnapshot? = null, onClick: () -> Unit) {
     val locale = LocalConfiguration.current.locales[0]
-    val point = remember(date, day) { historicalTimelinePoint(date, day) }
+    val point = remember(date, day, forecastMode, snapshot, zone) {
+        if (forecastMode) snapshot?.displayPoint(zone) ?: SimplifiedTimelinePoint(date = date)
+        else historicalTimelinePoint(date, day)
+    }
     val label = remember(date, locale) { date.format(DateTimeFormatter.ofPattern("EEE d", locale)).replaceFirstChar { it.uppercase() } }
     TimelinePointColumn(point = point, mode = DisplayMode.DAILY, label = label,
-        contextLabel = stringResource(R.string.history_past), events = emptyList(),
+        contextLabel = if (!forecastMode) stringResource(R.string.history_past) else
+            point.pastForecastLeadDays?.let { stringResource(R.string.history_snapshot_lead_short, it) }
+                ?: stringResource(R.string.history_snapshot_missing_short), events = emptyList(),
         precipitationAccent = precipitationMetricAccent(), windAccent = windMetricAccent(),
         isFirst = isFirst, isLast = isLast, isFocused = false, isToday = false,
         showDailyRanges = ranges, zone = zone, showRainPeak = showRainPeak, showCape = showCape,
-        showThermal = showThermal, columnWidth = width, thermalAnomalies = null, thermalRanges = null,
-        reserveUv = reserveUv, alignedRangeRows = ranges, endsHistory = endsHistory, onHistoricalClick = onClick)
+        showThermal = showThermal, columnWidth = width, thermalAnomalies = thermalAnomalies, thermalRanges = thermalRanges,
+        reserveUv = reserveUv, alignedRangeRows = ranges, endsHistory = endsHistory, pastForecastMode = forecastMode, onHistoricalClick = onClick)
 }
 
 private enum class DailyColumnPhase { PAST, TODAY, FORECAST }
@@ -846,7 +892,8 @@ private fun TimelinePointColumn(
     endsHistory: Boolean = false,
     reserveUv: Boolean = false,
     alignedRangeRows: Boolean = false,
-    onHistoricalClick: (() -> Unit)? = null
+    onHistoricalClick: (() -> Unit)? = null,
+    pastForecastMode: Boolean = false
 ) {
     val historical = onHistoricalClick != null
     val dailyPhase = if (mode == DisplayMode.DAILY) when {
@@ -902,7 +949,7 @@ private fun TimelinePointColumn(
             .width(columnWidth)
             .then(periodModifier)
             .then(if (historical) Modifier.clickable(role = Role.Button,
-                onClickLabel = stringResource(R.string.history_verification), onClick = requireNotNull(onHistoricalClick)) else Modifier)
+                onClickLabel = stringResource(if (pastForecastMode) R.string.history_mode_forecast else R.string.history_verification), onClick = requireNotNull(onHistoricalClick)) else Modifier)
             .then(focusModifier)
             .drawBehind {
                 // The daily axis and rounded period surfaces replace hard vertical rules.
@@ -980,7 +1027,7 @@ private fun TimelinePointColumn(
 
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(modifier = Modifier.height(if (mode == DisplayMode.DAILY) 48.dp else 34.dp), contentAlignment = Alignment.Center) {
-                if (historical) {
+                if (historical && point.pastForecastLeadDays == null) {
                     // Historical API supplies one whole-day code, not separate day/night codes.
                     if (point.condition == null) Text("—", style = MaterialTheme.typography.labelMedium)
                     else WeatherIconDecorative(point.condition, size = 32.dp, tint = point.condition.semanticTint())
@@ -1193,7 +1240,7 @@ private fun TimelinePointColumn(
         )
 
         Spacer(Modifier.height(6.dp))
-        if (historical) {
+        if (historical && point.pastForecastLeadDays == null) {
             Box(Modifier.height(26.dp), contentAlignment = Alignment.Center) {
                 Row(
                     modifier = Modifier.background(colors.surface.copy(alpha = 0.8f), CircleShape)
@@ -1203,7 +1250,7 @@ private fun TimelinePointColumn(
                 ) {
                     Icon(Icons.Outlined.Info, contentDescription = null,
                         tint = colors.onSurfaceVariant, modifier = Modifier.size(13.dp))
-                    Text(stringResource(R.string.history_review_short), style = MaterialTheme.typography.labelSmall,
+                    Text(stringResource(if (pastForecastMode) R.string.history_snapshot_missing_short else R.string.history_review_short), style = MaterialTheme.typography.labelSmall,
                         color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }

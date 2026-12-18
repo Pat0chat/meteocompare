@@ -1,7 +1,12 @@
 package com.meteocompare.app.ui.citydetail
 
 import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
@@ -36,6 +41,37 @@ class HistoricalWeatherUiTest {
         composeRule.onNodeWithTag("history_verification_dialog").assertDoesNotExist()
         composeRule.onNodeWithTag("history_day_$date").performClick()
         composeRule.onNodeWithTag("history_verification_dialog").assertExists()
+    }
+
+    @Test fun modeSwitchShowsSavedConsensusAndUsesLocalProvenanceDialog() {
+        val today = LocalDate.of(2026, 12, 18)
+        val date = today.minusDays(1)
+        val captured = Instant.parse("2026-12-16T12:00:00Z").toEpochMilli()
+        val saved = PastForecastSnapshot(captured, captured - 60_000,
+            SimplifiedTimelinePoint(date = date, tempMaxC = 15.0, precipitationPercent = 80,
+                consensusPercent = 88, consensusLevel = ModelConsensusLevel.HIGH, hasMultiModelEvidence = true))
+        val day = HistoricalDay(date.toString(), HistoricalSource.ARCHIVE_REFERENCE, tempMax = 12.0)
+        composeRule.setContent { MeteoCompareTheme(dynamicColor = false) {
+            var mode by remember { mutableStateOf(HistoryMode.HISTORICAL_WEATHER) }
+            var selected by remember { mutableStateOf<LocalDate?>(null) }
+            SimplifiedTimelineCard(points = listOf(SimplifiedTimelinePoint(date = today, tempMaxC = 13.0)),
+                mode = DisplayMode.DAILY, timezone = "UTC", now = Instant.parse("2026-12-18T12:00:00Z"),
+                history = TimelineHistory(listOf(date), listOf(day), 3, {}, {}, { selected = it },
+                    mode = mode, forecasts = listOf(saved), onMode = { mode = it }))
+            selected?.let { PastForecastDialog(HistoryUiState(mode = mode, forecasts = listOf(saved), selected = it),
+                { selected = null }, "UTC") }
+        } }
+        composeRule.onNodeWithTag("history_mode_menu").performClick()
+        composeRule.onNodeWithTag("history_mode_1").performClick()
+        composeRule.onNodeWithTag("history_show_past").performClick()
+        composeRule.waitForIdle()
+        val past = hasAnyAncestor(hasTestTag("history_day_$date"))
+        composeRule.onNode(hasTestTag(TAG_TIMELINE_CONSENSUS_BADGE) and past, useUnmergedTree = true).assertExists()
+        composeRule.onNode(hasTestTag("history_review_pill") and past, useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithTag("history_day_$date").performClick()
+        composeRule.onNodeWithTag("past_forecast_dialog").assertExists()
+        composeRule.onNodeWithTag("history_saved_summary", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithTag("history_verification_dialog").assertDoesNotExist()
     }
 
     @Test fun past_and_future_share_column_geometry_with_ranges() {
@@ -91,10 +127,23 @@ class HistoricalWeatherUiTest {
     @Test fun historical_adapter_keeps_unknown_fields_unknown() {
         val date = LocalDate.of(2026, 12, 10)
         val day = HistoricalDay(date.toString(), HistoricalSource.RECENT_MODEL_ESTIMATE,
-            tempMax = 12.0, precipitation = 0.0, sunshineSeconds = 7200.0, weatherCode = 61)
+            tempMax = 12.0, precipitation = 0.0, sunshineSeconds = 7200.0, weatherCode = 61,
+            apparentMax = 11.0, apparentMin = 5.0, cloudCoverPercent = 80, humidityPercent = 75,
+            dewPointC = 6.0, pressureHpa = 1012.0, windDirectionDeg = 270, uvIndex = 3.0,
+            capeMax = 400.0, precipitationPeakMm = 0.0)
         val point = historicalTimelinePoint(date, day)
         assertEquals(2.0, point.estimatedSunHours!!, 0.0)
         assertEquals(0.0, point.precipitationMm!!, 0.0)
+        assertEquals(11.0, point.apparentMaxC!!, 0.0)
+        assertEquals(5.0, point.apparentMinC!!, 0.0)
+        assertEquals(80, point.cloudCoverPercent)
+        assertEquals(75, point.humidityPercent)
+        assertEquals(6.0, point.dewPointC!!, 0.0)
+        assertEquals(1012.0, point.pressureHpa!!, 0.0)
+        assertEquals(270, point.windDirectionDeg)
+        assertEquals(3.0, point.uvIndex!!, 0.0)
+        assertEquals(400.0, point.adaptationReading(DisplayMode.DAILY, AdaptationMetric.CAPE).value!!, 0.0)
+        assertEquals(0.0, point.adaptationReading(DisplayMode.DAILY, AdaptationMetric.RAIN_PEAK).value!!, 0.0)
         assertNull(point.precipitationProbabilityRaw)
         assertNull(point.dayCondition)
         assertNull(point.nightCondition)
@@ -205,16 +254,150 @@ class HistoricalWeatherUiTest {
     }
 
     @Test fun duration_selector_keeps_selection_and_hides_navigation_when_off() {
+        var pastClicks = 0
+        var todayClicks = 0
         composeRule.setContent { MeteoCompareTheme(dynamicColor = false) {
             var count by remember { mutableIntStateOf(5) }
-            HistoryDurationSelector(count, { count = it }, if (count > 0) ({}) else null,
-                if (count > 0) ({}) else null)
+            var mode by remember { mutableStateOf(HistoryMode.HISTORICAL_WEATHER) }
+            HistoryDurationSelector(count, { count = it }, if (count > 0) ({ pastClicks++ }) else null,
+                if (count > 0) ({ todayClicks++ }) else null, mode, { mode = it })
         } }
         composeRule.onNodeWithTag("history_count_5").assertIsSelected()
+        assertHistoryToolbarGeometry()
+        composeRule.onNodeWithTag("history_mode_menu").performClick()
+        composeRule.onNodeWithTag("history_mode_1").performClick()
+        assertHistoryToolbarGeometry()
         composeRule.onNodeWithTag("history_count_3").performClick().assertIsSelected()
+        assertHistoryToolbarGeometry()
         composeRule.onNodeWithTag("history_count_0").performClick().assertIsSelected()
         composeRule.onNodeWithTag("history_show_past").assertDoesNotExist()
+        composeRule.onNodeWithTag("history_show_today").assertDoesNotExist()
+        composeRule.onNodeWithTag("history_navigation").assertDoesNotExist()
+        composeRule.onNodeWithTag("history_mode_menu").assertDoesNotExist()
+        assertHistoryToolbarCentered("history_duration_selector")
         composeRule.onNodeWithTag("history_count_5").performClick().assertIsSelected()
         composeRule.onNodeWithTag("history_show_today").assertExists()
+        assertHistoryToolbarGeometry()
+        composeRule.onNodeWithTag("history_show_past").performClick()
+        composeRule.onNodeWithTag("history_show_today").performClick()
+        composeRule.runOnIdle {
+            assertEquals(1, pastClicks)
+            assertEquals(1, todayClicks)
+        }
+        composeRule.onNodeWithTag("history_mode_menu").performClick()
+        composeRule.onNodeWithTag("history_mode_1").assertExists()
+    }
+
+    private fun assertHistoryToolbarCentered(lastControlTag: String) {
+        fun bounds(tag: String) = composeRule.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val toolbar = bounds("history_toolbar")
+        val title = bounds("history_toolbar_title")
+        val last = bounds(lastControlTag)
+        val leftMargin = minOf(title.left, last.left) - toolbar.left
+        val rightMargin = toolbar.right - maxOf(title.right, last.right)
+        assertTrue("Toolbar controls must fit inside the row", leftMargin.value >= -1f && rightMargin.value >= -1f)
+        assertEquals("Toolbar controls must have equal left and right margins",
+            leftMargin.value, rightMargin.value, 1f)
+    }
+
+    private fun assertHistoryToolbarGeometry() {
+        assertHistoryToolbarCentered("history_navigation")
+        fun bounds(tag: String) = composeRule.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val duration = bounds("history_duration_selector")
+        val mode = bounds("history_mode_selector")
+        val arrows = bounds("history_navigation")
+        for (control in listOf(mode, arrows)) {
+            assertEquals(duration.top.value, control.top.value, 1f)
+            assertEquals(duration.bottom.value, control.bottom.value, 1f)
+        }
+        assertEquals(6f, (mode.left - duration.right).value, 1f)
+        assertEquals(6f, (arrows.left - mode.right).value, 1f)
+        val menu = bounds("history_mode_menu")
+        for (tag in listOf("history_count_0", "history_count_3", "history_count_5",
+            "history_show_past", "history_show_today")) {
+            val control = bounds(tag)
+            assertEquals(menu.top.value, control.top.value, 1f)
+            assertEquals(menu.bottom.value, control.bottom.value, 1f)
+        }
+    }
+
+    @Test fun history_toolbar_centers_controls_when_navigation_is_unavailable() {
+        composeRule.setContent { MeteoCompareTheme(dynamicColor = false) {
+            HistoryDurationSelector(5, {}, mode = HistoryMode.PAST_FORECASTS)
+        } }
+        composeRule.onNodeWithTag("history_navigation").assertDoesNotExist()
+        assertHistoryToolbarCentered("history_mode_selector")
+    }
+
+    @Test fun history_toolbar_preserves_geometry_with_larger_text() {
+        composeRule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 1.5f)) {
+                MeteoCompareTheme(dynamicColor = false) {
+                    Box(Modifier.width(360.dp)) {
+                        HistoryDurationSelector(5, {}, {}, {}, HistoryMode.HISTORICAL_WEATHER)
+                    }
+                }
+            }
+        }
+        assertHistoryToolbarGeometry()
+    }
+
+    @Test fun history_toolbar_has_symmetric_vertical_spacing_in_both_layouts() {
+        val today = LocalDate.of(2026, 12, 18)
+        var layout by mutableStateOf(TimelineLayout.COLUMNS)
+        var count by mutableIntStateOf(5)
+        composeRule.setContent {
+            MeteoCompareTheme(dynamicColor = false) {
+                SimplifiedTimelineCard(
+                    points = listOf(SimplifiedTimelinePoint(date = today, tempMaxC = 13.0)),
+                    mode = DisplayMode.DAILY, timezone = "UTC", now = Instant.parse("2026-12-18T12:00:00Z"),
+                    layout = layout, onLayoutChange = { layout = it },
+                    history = TimelineHistory(if (count > 0) listOf(today.minusDays(1)) else emptyList(),
+                        emptyList(), count, { count = it }, {}, {})
+                )
+            }
+        }
+        fun checkSpacing(contentTag: String) {
+            fun bounds(tag: String) = composeRule.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot()
+            val above = bounds("timeline_controls")
+            val toolbar = bounds("history_toolbar")
+            val below = bounds(contentTag)
+            assertEquals(8f, (toolbar.top - above.bottom).value, 1f)
+            assertEquals(8f, (below.top - toolbar.bottom).value, 1f)
+        }
+        checkSpacing("timeline_columns_view")
+        composeRule.runOnIdle { layout = TimelineLayout.CHRONO }
+        checkSpacing(TAG_TIMELINE_CHRONO_VIEW)
+        composeRule.runOnIdle { count = 0 }
+        checkSpacing(TAG_TIMELINE_CHRONO_VIEW)
+    }
+
+    @Test fun pastForecastPopupOnlyComparesCachedReferenceForTheSelectedDate() {
+        val date = LocalDate.of(2026, 12, 17)
+        val captured = Instant.parse("2026-12-16T12:00:00Z").toEpochMilli()
+        val saved = PastForecastSnapshot(captured, captured - 60_000,
+            SimplifiedTimelinePoint(date = date, tempMaxC = 15.0, precipitationMm = 0.0, consensusPercent = 88))
+        val wrongDay = HistoricalDay(date.minusDays(1).toString(), HistoricalSource.ARCHIVE_REFERENCE, tempMax = 99.0)
+        val reference = HistoricalDay(date.toString(), HistoricalSource.ARCHIVE_REFERENCE, tempMax = 12.0, precipitation = 0.0)
+        var requested = 0
+        composeRule.setContent { MeteoCompareTheme(dynamicColor = false) {
+            var days by remember { mutableStateOf(listOf(wrongDay)) }
+            PastForecastDialog(HistoryUiState(mode = HistoryMode.PAST_FORECASTS, forecasts = listOf(saved), selected = date, days = days),
+                {}, "UTC", onCompare = { requested++; days = listOf(wrongDay, reference) })
+        } }
+        composeRule.onNodeWithTag("history_cached_comparison", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithTag("history_compare_cached").performScrollTo().performClick()
+        composeRule.onNodeWithTag("history_cached_comparison", useUnmergedTree = true).performScrollTo().assertExists()
+        composeRule.runOnIdle { assertEquals(1, requested) }
+    }
+
+    @Test fun pastForecastPopupDoesNotOfferComparisonWhenArchiveIsMissing() {
+        val date = LocalDate.of(2026, 12, 17)
+        composeRule.setContent { MeteoCompareTheme(dynamicColor = false) {
+            PastForecastDialog(HistoryUiState(mode = HistoryMode.PAST_FORECASTS, selected = date), {}, "UTC", onCompare = {})
+        } }
+        composeRule.onNodeWithTag("history_saved_summary", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithTag("history_compare_cached").assertDoesNotExist()
     }
 }

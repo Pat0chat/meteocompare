@@ -144,11 +144,14 @@ fun estimatedSunshineHours(forecast: CityForecast, date: LocalDate): Double? =
     estimatedSunshineDetails(forecast, date)?.hours
 
 /** Methods actually used by the eligible model inputs, not the possible fallbacks. */
+@kotlinx.serialization.Serializable
 enum class SunshineSource { MODEL_DURATION, DIRECT_RADIATION, CLOUD_LAYERS, TOTAL_CLOUD }
 
 /** Instantaneous cloud layers at the start of the hourly interval, never slot averages. */
+@kotlinx.serialization.Serializable
 data class SunshineCloudContext(val total: Int?, val low: Int?, val mid: Int?, val high: Int?)
 
+@kotlinx.serialization.Serializable
 data class SunshineEstimate(
     val hours: Double,
     val sources: Set<SunshineSource>,

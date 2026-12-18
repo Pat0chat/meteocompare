@@ -1,3 +1,5 @@
+@file:kotlinx.serialization.UseSerializers(com.meteocompare.app.core.util.ArchiveInstantSerializer::class, com.meteocompare.app.core.util.ArchiveDateSerializer::class, com.meteocompare.app.core.util.ArchiveZoneSerializer::class)
+
 package com.meteocompare.app.ui.citydetail
 
 import com.meteocompare.app.domain.usecase.estimatedHourlySunshineDetailsFromModels
@@ -46,6 +48,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** Origine du signal pluie affiché dans la chronologie. */
+@kotlinx.serialization.Serializable
 internal enum class PrecipitationSignalSource(
     val usesProbability: Boolean
 ) {
@@ -60,6 +63,7 @@ internal enum class PrecipitationSignalSource(
 }
 
 /** Variable principalement responsable d'un désaccord entre les modèles. */
+@kotlinx.serialization.Serializable
 internal enum class DivergenceReason {
     TEMPERATURE,
     PRECIPITATION,
@@ -68,6 +72,7 @@ internal enum class DivergenceReason {
 }
 
 /** Niveau synthétique de convergence multi-modèles à une échéance. */
+@kotlinx.serialization.Serializable
 internal enum class ModelConsensusLevel {
     HIGH,
     MEDIUM,
@@ -75,6 +80,7 @@ internal enum class ModelConsensusLevel {
 }
 
 /** Variable évaluée séparément dans le consensus multi-modèles. */
+@kotlinx.serialization.Serializable
 internal enum class ForecastMetric {
     TEMPERATURE,
     PRECIPITATION,
@@ -86,6 +92,7 @@ internal enum class ForecastMetric {
  * Consensus propre à une variable. Le score global de la timeline reste une
  * synthèse visuelle, mais les événements et les insights utilisent ce détail.
  */
+@kotlinx.serialization.Serializable
 internal data class MetricConsensus(
     val metric: ForecastMetric,
     val percent: Int,
@@ -97,6 +104,7 @@ internal data class MetricConsensus(
 )
 
 /** Point synthétique d'une chronologie de consensus multi-modèles. */
+@kotlinx.serialization.Serializable
 internal data class SimplifiedTimelinePoint(
     val instant: Instant? = null,
     val date: LocalDate? = null,
@@ -209,7 +217,10 @@ internal data class SimplifiedTimelinePoint(
     // Presentation-only diagnostics. Never inputs to the consensus/insight engine.
     val precipitationPeak: DailyPrecipitationPeak? = null,
     val convectivePotential: DailyConvectivePotential? = null,
-    val sunshineEstimate: SunshineEstimate? = null
+    val sunshineEstimate: SunshineEstimate? = null,
+    val historicalCapeMax: Double? = null,
+    val historicalPrecipitationPeakMm: Double? = null,
+    val pastForecastLeadDays: Int? = null
 ) {
     /** Dérivés de la source unique [divergenceReasons], donc jamais incohérents. */
     val isRainDivergent: Boolean

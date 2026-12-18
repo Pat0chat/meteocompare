@@ -36,7 +36,8 @@ private data class HistoryStore(
     val days: List<HistoricalDay> = emptyList(),
     val archiveAttempts: Map<String, HistoricalAttempt> = emptyMap(),
     val recentAttempts: Map<String, HistoricalAttempt> = emptyMap(),
-    val verificationAttempts: Map<String, HistoricalAttempt> = emptyMap()
+    val verificationAttempts: Map<String, HistoricalAttempt> = emptyMap(),
+    val displaySchemaVersion: Int = 1
 )
 
 /** Historical cache shared with calibration reference reads; never used by operational forecasts. */
@@ -59,7 +60,7 @@ class HistoricalWeatherRepository @Inject constructor(
     }
     private fun today(city: City) = clock.instant().atZone(resolveZoneOrUtc(city.timezone)).toLocalDate()
     private fun read(city: City): HistoryStore = synchronized(cacheLock) {
-        runCatching { json.decodeFromString(HistoryStore.serializer(), file(city).readFully().decodeToString()) }.getOrNull()
+        val store = runCatching { json.decodeFromString(HistoryStore.serializer(), file(city).readFully().decodeToString()) }.getOrNull()
             ?: run {
                 // Read old display and verification files once; remove them only after a successful new write.
                 val display = runCatching { json.decodeFromString(HistoricalCache.serializer(), file(city, "").readFully().decodeToString()) }.getOrNull()
@@ -71,6 +72,8 @@ class HistoricalWeatherRepository @Inject constructor(
                     recentAttempts = oldDays.filter { it.source == HistoricalSource.RECENT_MODEL_ESTIMATE }
                         .mapNotNull { day -> day.fetchedAtEpochMs?.let { day.date to HistoricalAttempt(it, HISTORY_PARTIAL_TTL) } }.toMap())
             }
+        if (store.displaySchemaVersion < 2) store.copy(displaySchemaVersion = 2,
+            archiveAttempts = emptyMap(), recentAttempts = emptyMap()) else store
     }
     private fun write(city: City, store: HistoryStore) = synchronized(cacheLock) {
         directory.mkdirs()
@@ -147,23 +150,34 @@ class HistoricalWeatherRepository @Inject constructor(
         return displayDays(store, dates, refs)
     }
 
-    suspend fun days(city: City, count: Int, allowNetwork: Boolean): List<HistoricalDay> = withContext(io) {
+    suspend fun days(city: City, count: Int, allowNetwork: Boolean, boundToday: LocalDate? = null): List<HistoricalDay> = withContext(io) {
         if (historyLocationExcluded(city.id)) return@withContext emptyList()
-        val storageTicket = storageWrites.ticket(city.id)
-        val dates = historicalDates(today(city), count)
+        val current = today(city)
+        val targetToday = boundToday ?: current
+        val dates = historicalDates(targetToday, count).filter { it < current }
         if (dates.isEmpty()) return@withContext emptyList()
-        // Offline/manual reads never wait behind another screen's network transaction.
-        if (!allowNetwork || !networkMonitor.isOnline()) return@withContext displayWithCalibration(city, read(city), dates)
+        // A stale UI (e.g. midnight before the next presentation tick) must not
+        // fetch a shifted day window. Cache-only reads retain the exact dates.
+        if (!allowNetwork || targetToday != current || !networkMonitor.isOnline())
+            return@withContext displayWithCalibration(city, read(city), dates)
+        val storageTicket = storageWrites.ticket(city.id)
         HistoricalRequestGate.archive(city.id) {
             var store = read(city)
-            if (!networkMonitor.isOnline()) return@archive displayWithCalibration(city, store, dates)
+            if (today(city) != targetToday || !networkMonitor.isOnline()) return@archive displayWithCalibration(city, store, dates)
             val zone = resolveZoneOrUtc(city.timezone).id
             // Cache positive and negative coverage per civil day, not per requested window.
             // Save each completed range before the next request, so cancellation does not discard it.
             for (range in historyRanges(missingHistoryDates(dates, store.archiveAttempts, clock.millis()))) {
+                if (today(city) != targetToday) return@archive displayWithCalibration(city, store, dates)
                 val now = clock.millis()
-                val response = safeRequest { api.archive(city.latitude, city.longitude, range.first().toString(), range.last().toString(),
-                    ClimateArchiveApi.HISTORY_DAILY_VARS, timezone = zone) }?.takeIf { validResponseZone(city, it) }
+                // Include the next midnight for the last day's final precipitation hour.
+                // parseHistory still accepts only the requested past dates.
+                val response = (safeRequest { api.archive(city.latitude, city.longitude, range.first().toString(),
+                    range.last().plusDays(1).toString(), ClimateArchiveApi.HISTORY_DAILY_VARS, timezone = zone,
+                    hourly = "precipitation") } ?: safeRequest {
+                    api.archive(city.latitude, city.longitude, range.first().toString(), range.last().toString(),
+                        ClimateArchiveApi.HISTORY_DAILY_VARS, timezone = zone)
+                })?.takeIf { validResponseZone(city, it) }
                 val rows = response?.let { parseHistory(it, range, HistoricalSource.ARCHIVE_REFERENCE) }.orEmpty().map { it.copy(fetchedAtEpochMs = now) }
                 val byDate = rows.associateBy { it.date }
                 store = store.copy(days = mergeHistoricalDays(store.days, rows), archiveAttempts = store.archiveAttempts + range.associate { date ->
@@ -180,9 +194,13 @@ class HistoricalWeatherRepository @Inject constructor(
             val archived = store.days.filter { it.source == HistoricalSource.ARCHIVE_REFERENCE }.map { it.date }.toSet()
             val missing = missingHistoryDates(dates.filter { it.toString() !in archived }, store.recentAttempts, clock.millis())
             for (range in historyRanges(missing)) {
+                if (today(city) != targetToday) return@archive displayWithCalibration(city, store, dates)
                 val now = clock.millis()
-                val response = safeRequest { api.recentHistory(city.latitude, city.longitude, range.first().toString(), range.last().toString(), timezone = zone) }
-                    ?.takeIf { validResponseZone(city, it) }
+                val response = (safeRequest { api.recentHistory(city.latitude, city.longitude, range.first().toString(),
+                    range.last().plusDays(1).toString(), timezone = zone, hourly = "precipitation") } ?: safeRequest {
+                    api.recentHistory(city.latitude, city.longitude, range.first().toString(), range.last().toString(),
+                        daily = ClimateArchiveApi.HISTORY_DAILY_VARS, timezone = zone)
+                })?.takeIf { validResponseZone(city, it) }
                 val rows = response?.let { parseHistory(it, range, HistoricalSource.RECENT_MODEL_ESTIMATE) }.orEmpty().map { it.copy(fetchedAtEpochMs = now) }
                 store = store.copy(days = mergeHistoricalDays(store.days, rows), recentAttempts = store.recentAttempts + range.associate {
                     it.toString() to HistoricalAttempt(now, if (response == null) HISTORY_FAILURE_TTL else HISTORY_PARTIAL_TTL)
@@ -377,7 +395,7 @@ class HistoricalWeatherRepository @Inject constructor(
                         archiveAttempts = old.archiveAttempts.filterKeys(::within),
                         recentAttempts = old.recentAttempts.filterKeys(::within),
                         verificationAttempts = old.verificationAttempts.filterKeys(::within))
-                    if (new == HistoryStore()) { atomic.delete(); continue }
+                    if (new.copy(displaySchemaVersion = 1) == HistoryStore()) { atomic.delete(); continue }
                     if (new == old) continue
                     json.encodeToString(HistoryStore.serializer(), new)
                 } else {

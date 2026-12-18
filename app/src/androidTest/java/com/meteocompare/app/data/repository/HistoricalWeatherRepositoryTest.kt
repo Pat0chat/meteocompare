@@ -11,6 +11,7 @@ import com.meteocompare.app.data.local.ObservationSampleEntity
 import com.meteocompare.app.data.remote.ClimateArchiveApi
 import com.meteocompare.app.data.remote.PreviousRunsApi
 import com.meteocompare.app.data.remote.dto.ArchiveDailyDto
+import com.meteocompare.app.data.remote.dto.ArchiveHourlyDto
 import com.meteocompare.app.data.remote.dto.ArchiveResponseDto
 import com.meteocompare.app.data.remote.dto.PreviousRunsResponseDto
 import com.meteocompare.app.domain.model.*
@@ -71,7 +72,18 @@ class HistoricalWeatherRepositoryTest {
         assertEquals(5, repository.days(city, 5, true).size)
         assertEquals(3, newRepository().days(city, 3, true).size)
         assertEquals(5, newRepository().days(city, 5, true).size)
-        assertEquals(listOf("2026-12-09/2026-12-11", "2026-12-07/2026-12-08"), api.calls)
+        assertEquals(listOf("2026-12-09/2026-12-12", "2026-12-07/2026-12-09"), api.calls)
+        assertTrue(api.recentCalls.isEmpty())
+    }
+
+    @Test fun bound_date_uses_exact_cached_dates_and_never_fetches_a_stale_window() = runTest {
+        repository.days(city, 5, true)
+        val requests = api.calls.size
+        val stale = repository.days(city, 3, true, boundToday = today.minusDays(1))
+        assertEquals(listOf("2026-12-08", "2026-12-09", "2026-12-10"), stale.map { it.date })
+        val uncached = repository.days(city.copy(id = "stale-window"), 3, true, boundToday = today.minusDays(1))
+        assertTrue(uncached.isEmpty())
+        assertEquals(requests, api.calls.size)
         assertTrue(api.recentCalls.isEmpty())
     }
 
@@ -117,7 +129,7 @@ class HistoricalWeatherRepositoryTest {
         val days = repository.days(city, 3, true)
         assertEquals(3, days.size)
         assertEquals(HistoricalSource.RECENT_MODEL_ESTIMATE, days.last().source)
-        assertEquals(listOf("2026-12-11/2026-12-11"), api.recentCalls)
+        assertEquals(listOf("2026-12-11/2026-12-12"), api.recentCalls)
         newRepository().days(city, 3, true)
         assertEquals(1, api.calls.size)
         assertEquals(1, api.recentCalls.size)
@@ -179,13 +191,13 @@ class HistoricalWeatherRepositoryTest {
         var archiveThrough: LocalDate? = null
         var beforeArchive: suspend () -> Unit = {}
         override suspend fun archive(latitude: Double, longitude: Double, startDate: String, endDate: String, daily: String,
-            timezone: String, windSpeedUnit: String, precipitationUnit: String, models: String?): ArchiveResponseDto {
+            timezone: String, windSpeedUnit: String, precipitationUnit: String, models: String?, hourly: String?): ArchiveResponseDto {
             calls += "$startDate/$endDate"
             beforeArchive()
             return response(startDate, endDate, archiveThrough)
         }
         override suspend fun recentHistory(latitude: Double, longitude: Double, startDate: String, endDate: String,
-            daily: String, timezone: String, models: String): ArchiveResponseDto {
+            daily: String, timezone: String, models: String, hourly: String?): ArchiveResponseDto {
             recentCalls += "$startDate/$endDate"
             return response(startDate, endDate, null)
         }
@@ -194,7 +206,13 @@ class HistoricalWeatherRepositoryTest {
             val size = dates.size
             return ArchiveResponseDto(48.85, 2.35, "UTC", ArchiveDailyDto(dates.map(LocalDate::toString),
                 List(size) { 12.0 }, List(size) { 5.0 }, List(size) { 0.0 }, List(size) { 12.0 },
-                List(size) { 20.0 }, List(size) { 3600.0 }, List(size) { 1 }))
+                List(size) { 20.0 }, List(size) { 3600.0 }, List(size) { 1 },
+                apparentMax = List(size) { 11.0 }, apparentMin = List(size) { 4.0 },
+                cloudCoverMean = List(size) { 40.0 }, humidityMean = List(size) { 70.0 },
+                dewPointMean = List(size) { 3.0 }, pressureMean = List(size) { 1013.0 }, windDirection = List(size) { 90.0 }),
+                utcOffsetSeconds = 0, hourly = ArchiveHourlyDto(
+                    dates.flatMap { date -> (0..23).map { hour -> date.atTime(hour, 0).toString() } },
+                    List(size * 24) { 0.0 }))
         }
     }
 }

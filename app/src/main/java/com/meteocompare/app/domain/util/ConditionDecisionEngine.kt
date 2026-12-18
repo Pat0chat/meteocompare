@@ -1,3 +1,5 @@
+@file:kotlinx.serialization.UseSerializers(com.meteocompare.app.core.util.ArchiveInstantSerializer::class, com.meteocompare.app.core.util.ArchiveDateSerializer::class, com.meteocompare.app.core.util.ArchiveZoneSerializer::class)
+
 package com.meteocompare.app.domain.util
 
 import com.meteocompare.app.domain.model.ForecastSeries
@@ -21,8 +23,10 @@ import kotlin.math.min
  * Never convert a lack of observations into a seemingly precise weather icon.
  */
 /** Occurrence is independent of the ability to identify a precipitation phase. */
+@kotlinx.serialization.Serializable
 enum class PrecipitationEvidence { DRY, WET, UNCERTAIN, UNKNOWN }
 /** Amount category uses the same strict >0.1 mm event as numeric consensus. */
+@kotlinx.serialization.Serializable
 enum class PrecipitationAmountEvidence { UNKNOWN, ZERO, TRACE, MEASURABLE, MIXED }
 
 internal fun precipitationAmountEvidence(amount: Double?): PrecipitationAmountEvidence = when {
@@ -33,6 +37,7 @@ internal fun precipitationAmountEvidence(amount: Double?): PrecipitationAmountEv
 }
 
 /** Weighted evidence shares among contributing model families, not probabilities. */
+@kotlinx.serialization.Serializable
 data class ConditionAgreementDetails(
     val occurrenceAgreement: Double?,
     val skyAgreement: Double?,
@@ -58,6 +63,7 @@ data class ConditionAgreementDetails(
 )
 
 /** Only retained for an explicitly requested diagnostic export. */
+@kotlinx.serialization.Serializable
 data class ConditionVoteDetail(
     val model: WeatherModel,
     val condition: WeatherCondition?,
@@ -76,10 +82,14 @@ data class ConditionVoteDetail(
 
 /** How the actual sky-selection branch chose its leaf. Independent evidence is
  * labelled separately and must not be presented as the winning categorical vote. */
+@kotlinx.serialization.Serializable
 enum class SkySelectionReason { MAJORITY, CLOUD_DEPARTURE, CLOUD_INTERPOLATION, CATEGORY_MODE, INDEPENDENT_EVIDENCE }
 
+@kotlinx.serialization.Serializable
 enum class ConditionStatus { RELIABLE, ESTIMATED, INCOMPLETE, AMBIGUOUS, UNAVAILABLE }
+@kotlinx.serialization.Serializable
 enum class ConditionOrigin { HOURLY_WMO, SAME_MODEL_VARIABLES, HOURLY_DOMINANT, DAILY_WMO_MAXIMUM, MODEL_CONSENSUS, NONE }
+@kotlinx.serialization.Serializable
 enum class ConditionReason {
     MISSING_DATA, INVALID_WMO, INVALID_PHYSICAL_VALUE, PARTIAL_CLOUD_LAYERS,
     PRECEDING_HOUR_PRECIPITATION, UPCOMING_HOUR_PRECIPITATION, PRECIPITATION_PHASE_UNCERTAIN,
@@ -93,7 +103,9 @@ enum class ConditionReason {
  * HOURLY_MIXED: a multi-model vote uses both instantaneous and preceding-hour data.
  * PERIOD: daily or solar aggregation over [start, endExclusive), including DST.
  */
+@kotlinx.serialization.Serializable
 enum class ConditionWindowKind { HOURLY, HOURLY_PRECEDING, HOURLY_MIXED, PERIOD }
+@kotlinx.serialization.Serializable
 data class ConditionTimeWindow(
     val start: Instant,
     val endExclusive: Instant,
@@ -107,6 +119,7 @@ data class ConditionTimeWindow(
 internal fun ConditionDecision.inZone(zone: ZoneId): ConditionDecision =
     copy(timeWindow = timeWindow?.copy(zone = zone))
 
+@kotlinx.serialization.Serializable
 data class ConditionDecision(
     val condition: WeatherCondition?,
     val status: ConditionStatus,

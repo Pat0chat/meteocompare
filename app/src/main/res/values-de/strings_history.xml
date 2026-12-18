@@ -43,4 +43,20 @@
     <string name="history_stats_summary_hint">Unter jedem Fehler: vergleichbare Tage / Zeitraum. Tippen Sie auf ein Modell, um dessen Bias zu sehen.</string>
     <string name="history_forecast">Prognose</string>
     <string name="history_review_short">Bilanz</string>
+    <string name="history_mode_weather">Historisches Wetter</string>
+    <string name="history_mode_forecast">Frühere Prognosen</string>
+    <string name="history_forecast_hint">Der Konsens wird vor dem Zieldatum lokal gespeichert. Die letzte verfügbare Prognose bleibt erhalten; vergangene Daten werden nicht rekonstruiert.</string>
+    <string name="history_snapshot_lead">Prognose T−%1$d</string>
+    <string name="history_snapshot_lead_short">T−%1$d</string>
+    <string name="history_snapshot_missing_short">Nicht archiviert</string>
+    <string name="history_snapshot_missing">Für dieses Datum wurde kein Konsens gespeichert. Öffnen Sie regelmäßig die Stadtdetails, um den Verlauf aufzubauen.</string>
+    <string name="history_snapshot_captured">Gespeichert am %1$s</string>
+    <string name="history_snapshot_fetched">Daten abgerufen am %1$s</string>
+    <string name="history_snapshot_read_error">Gespeicherte Prognosen können nicht gelesen werden.</string>
+    <string name="history_compare_cached">Mit gespeicherter Referenz vergleichen</string>
+    <string name="history_compare_missing">Keine gespeicherte Referenz für dieses Datum. Öffnen Sie Historisches Wetter, um sie abzurufen.</string>
+    <string name="history_compare_error">Lokale Referenz konnte nicht gelesen werden.</string>
+    <string name="history_compare_delta">Abweichung = Vorhersage − Referenz. Für vorläufige Schätzungen wird keine Abweichung berechnet.</string>
+    <string name="history_consensus_score">Konvergenz</string>
+    <string name="history_weather_details">Wetterdetails</string>
 </resources>

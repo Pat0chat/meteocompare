@@ -88,6 +88,7 @@ fun forecastIsNightAt(forecast: CityForecast, instant: Instant): Boolean? =
     forecastNightFlags(forecast, listOf(instant)).first()
 
 /** Classification of the whole upcoming slot, not just its start. */
+@kotlinx.serialization.Serializable
 enum class SolarSlotPhase { DAY, NIGHT, SUNRISE_TRANSITION, SUNSET_TRANSITION, BOTH_TRANSITIONS, UNKNOWN }
 fun solarSlotPhase(window: ForecastSolarWindow, start: Instant, end: Instant = start.plusSeconds(3600)): SolarSlotPhase {
     if (!window.isValid || end <= start) return SolarSlotPhase.UNKNOWN

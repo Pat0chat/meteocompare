@@ -120,4 +120,15 @@ class TimelineThermalDataTest {
         assertEquals("0.0 °C", timelineThermalDeltaLabel(ThermalAnomaly(19.99, 20.0, 1), metric, Locale.US))
         assertEquals("—", timelineThermalDeltaLabel(ThermalAnomaly(Double.NaN, 20.0, 1), metric, Locale.US))
     }
+    @Test fun historicalExtremesUseSameNormalsWithoutModelSpread() {
+        val result = historicalTimelineThermalAnomalies(listOf(
+            SimplifiedTimelinePoint(date = date, tempMaxC = 24.0, tempMinC = 8.0),
+            SimplifiedTimelinePoint(date = leap, tempMaxC = 21.0),
+            SimplifiedTimelinePoint(date = march.plusDays(1), tempMaxC = 30.0)), normals)
+        assertEquals(4.0, result.getValue(date).max!!.deltaC, 0.0)
+        assertEquals(-2.0, result.getValue(date).min!!.deltaC, 0.0)
+        assertEquals(1, result.getValue(date).max!!.modelCount)
+        assertNull(result.getValue(leap).min)
+        assertFalse(result.containsKey(march.plusDays(1)))
+    }
 }

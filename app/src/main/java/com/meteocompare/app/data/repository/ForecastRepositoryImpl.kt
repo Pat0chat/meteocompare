@@ -383,6 +383,7 @@ class ForecastRepositoryImpl @Inject constructor(
                 cacheDao.deleteForCity(cityId)
                 evolutionRecorder.clearCity(cityId)
                 runSuspendCatching { HistoricalWeatherRepository.clearCityCache(context, cityId) }
+                runSuspendCatching { com.meteocompare.app.ui.citydetail.PastForecastStore.clearCity(context, cityId) }
             }
         }
         Unit

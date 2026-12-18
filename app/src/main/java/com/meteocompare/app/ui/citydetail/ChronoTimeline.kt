@@ -117,7 +117,8 @@ internal fun ChronoTimelineView(
     thermalReadingWidth: Dp? = null,
     onConvergenceClick: (() -> Unit)? = null,
     pastCount: Int = 0,
-    onPastDayClick: ((LocalDate) -> Unit)? = null
+    onPastDayClick: ((LocalDate) -> Unit)? = null,
+    pastForecastMode: Boolean = false
 ) {
     if (points.isEmpty()) return
 
@@ -139,8 +140,8 @@ internal fun ChronoTimelineView(
             ?.takeIf { it >= 0 }
     }
     val ariaLabel = stringResource(R.string.timeline_layout_chrono)
-    val showRainPeak = remember(points) { points.any { it.precipitationPeak != null } }
-    val showCape = remember(points) { points.any { it.convectivePotential != null } }
+    val showRainPeak = remember(points) { points.any { it.precipitationPeak != null || it.historicalPrecipitationPeakMm != null } }
+    val showCape = remember(points) { points.any { it.convectivePotential != null || it.historicalCapeMax != null } }
     val showThermal = remember(points, mode, thermalAnomalies) {
         mode == DisplayMode.DAILY && points.any { it.date?.let(thermalAnomalies::get) != null }
     }
@@ -202,7 +203,8 @@ internal fun ChronoTimelineView(
                             currentHour = currentHour,
                             highlightedIndex = highlightedIndex,
                             pastCount = pastCount,
-                            onPastDayClick = onPastDayClick
+                            onPastDayClick = onPastDayClick,
+                            pastForecastMode = pastForecastMode
                         )
                         ChronoTemperaturePlot(
                             points = points,
@@ -587,7 +589,8 @@ private fun ChronoDateLane(
     currentHour: Instant,
     highlightedIndex: Int?,
     pastCount: Int = 0,
-    onPastDayClick: ((LocalDate) -> Unit)? = null
+    onPastDayClick: ((LocalDate) -> Unit)? = null,
+    pastForecastMode: Boolean = false
 ) {
     Row(
         modifier = Modifier
@@ -623,7 +626,11 @@ private fun ChronoDateLane(
                     verticalArrangement = Arrangement.Center,
                     modifier = Modifier.padding(horizontal = 6.dp)
                 ) {
-                    (if (pastDate != null) stringResource(R.string.history_past) else labels.contextLabel)?.let { context ->
+                    (if (pastDate != null) {
+                        if (!pastForecastMode) stringResource(R.string.history_past)
+                        else point.pastForecastLeadDays?.let { stringResource(R.string.history_snapshot_lead_short, it) }
+                            ?: stringResource(R.string.history_snapshot_missing_short)
+                    } else labels.contextLabel)?.let { context ->
                         Text(
                             text = context,
                             style = MaterialTheme.typography.labelSmall,
@@ -1020,7 +1027,7 @@ private fun ChronoConditionsLane(points: List<SimplifiedTimelinePoint>, mode: Di
                         modifier = Modifier.height(if (mode == DisplayMode.DAILY) 48.dp else 34.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (index < pastCount) {
+                        if (index < pastCount && point.pastForecastLeadDays == null) {
                             if (point.condition == null) Text("—", style = MaterialTheme.typography.labelMedium)
                             else WeatherIconDecorative(point.condition, size = 32.dp, tint = point.condition.semanticTint())
                         } else if (mode == DisplayMode.DAILY) {
@@ -1327,7 +1334,7 @@ private fun ChronoAgreementLane(
             .height(CHRONO_AGREEMENT_HEIGHT)
     ) {
         points.forEachIndexed { index, point ->
-            if (index < pastCount) {
+            if (index < pastCount && point.pastForecastLeadDays == null) {
                 val date = point.date
                 ChronoCell(modifier = if (date != null && onPastDayClick != null)
                     Modifier.clickable(role = Role.Button) { onPastDayClick(date) } else Modifier) {
@@ -1343,7 +1350,9 @@ private fun ChronoAgreementLane(
             } else {
                 scheme.onSurfaceVariant
             }
-            val clickModifier = if (onConvergenceClick != null) {
+            val clickModifier = if (index < pastCount && point.date != null && onPastDayClick != null) {
+                Modifier.clickable(role = Role.Button) { onPastDayClick(point.date) }
+            } else if (onConvergenceClick != null) {
                 Modifier.clickable(role = Role.Button, onClickLabel = openInfoLabel,
                     onClick = onConvergenceClick)
             } else Modifier

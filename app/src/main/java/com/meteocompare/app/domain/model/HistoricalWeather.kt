@@ -19,10 +19,22 @@ data class HistoricalDay(
     val gust: Double? = null,
     val sunshineSeconds: Double? = null,
     val weatherCode: Int? = null,
-    val fetchedAtEpochMs: Long? = null
+    val fetchedAtEpochMs: Long? = null,
+    val apparentMax: Double? = null,
+    val apparentMin: Double? = null,
+    val cloudCoverPercent: Int? = null,
+    val humidityPercent: Int? = null,
+    val dewPointC: Double? = null,
+    val pressureHpa: Double? = null,
+    val windDirectionDeg: Int? = null,
+    val uvIndex: Double? = null,
+    val capeMax: Double? = null,
+    val precipitationPeakMm: Double? = null
 ) {
     val hasData: Boolean get() = tempMax != null || tempMin != null || precipitation != null ||
-        wind != null || gust != null || sunshineSeconds != null || weatherCode != null
+        wind != null || gust != null || sunshineSeconds != null || weatherCode != null ||
+        apparentMax != null || apparentMin != null || cloudCoverPercent != null || humidityPercent != null ||
+        dewPointC != null || pressureHpa != null || windDirectionDeg != null || uvIndex != null || capeMax != null || precipitationPeakMm != null
     fun reference(variable: String): Double? = if (source == HistoricalSource.RECENT_MODEL_ESTIMATE) null else when (variable) {
         "TEMPERATURE" -> tempMax
         "PRECIPITATION" -> precipitation

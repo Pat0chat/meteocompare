@@ -68,7 +68,7 @@ class FetchBiasObservationsUseCaseTest {
         coEvery { history.cachedCalibrationReferences(city, date, date) } returns listOf(record)
         assertEquals(1, useCase(city, today))
         coVerify(exactly = 1) { repository.recordObservations(listOf(record)) }
-        coVerify(exactly = 0) { api.archive(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { api.archive(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -80,14 +80,14 @@ class FetchBiasObservationsUseCaseTest {
         assertEquals(0, useCase(city, today))
 
         coVerify(exactly = 0) {
-            api.archive(any(), any(), any(), any(), any(), any(), any(), any(), any())
+            api.archive(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
         }
     }
 
     @Test
     fun `une série optionnelle absente ne bloque pas les autres observations`() = runTest {
         coEvery {
-            api.archive(any(), any(), any(), any(), any(), any(), any(), any(), any())
+            api.archive(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
         } returns ArchiveResponseDto(
             latitude = city.latitude,
             longitude = city.longitude,
@@ -118,7 +118,7 @@ class FetchBiasObservationsUseCaseTest {
     @Test
     fun `listes partielles sont traitées indépendamment`() = runTest {
         coEvery {
-            api.archive(any(), any(), any(), any(), any(), any(), any(), any(), any())
+            api.archive(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
         } returns ArchiveResponseDto(
             latitude = city.latitude,
             longitude = city.longitude,
@@ -149,7 +149,7 @@ class FetchBiasObservationsUseCaseTest {
     @Test
     fun `references physiques invalides ne sont pas persistees`() = runTest {
         coEvery {
-            api.archive(any(), any(), any(), any(), any(), any(), any(), any(), any())
+            api.archive(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
         } returns ArchiveResponseDto(
             latitude = city.latitude,
             longitude = city.longitude,
@@ -173,7 +173,7 @@ class FetchBiasObservationsUseCaseTest {
             repository.earliestMissingReferenceDate(city.id, today.minusDays(1))
         } returns LocalDate.of(2026, 7, 11)
         coEvery {
-            api.archive(any(), any(), any(), any(), any(), any(), any(), any(), any())
+            api.archive(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
         } returns emptyArchive()
 
         useCase(city, today)
@@ -198,7 +198,7 @@ class FetchBiasObservationsUseCaseTest {
             repository.earliestMissingReferenceDate(city.id, today.minusDays(1))
         } returns today.minusDays(60)
         coEvery {
-            api.archive(any(), any(), any(), any(), any(), any(), any(), any(), any())
+            api.archive(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
         } returns emptyArchive()
 
         useCase(city, today)
@@ -226,7 +226,7 @@ class FetchBiasObservationsUseCaseTest {
         assertEquals(0, useCase(city, today))
 
         coVerify(exactly = 0) {
-            api.archive(any(), any(), any(), any(), any(), any(), any(), any(), any())
+            api.archive(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
         }
     }
 

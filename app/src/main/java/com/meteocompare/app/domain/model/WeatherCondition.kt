@@ -19,6 +19,7 @@ package com.meteocompare.app.domain.model
  *
  * Voir https://open-meteo.com/en/docs (section "Weather variable documentation").
  */
+@kotlinx.serialization.Serializable
 enum class WeatherCondition {
     CLEAR,
     MAINLY_CLEAR,

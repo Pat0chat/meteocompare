@@ -30,7 +30,8 @@ interface ClimateArchiveApi {
         @Query("wind_speed_unit") windSpeedUnit: String = "kmh",
         @Query("precipitation_unit") precipitationUnit: String = "mm",
         /** Source de réanalyse explicite si le caller a besoin d'une série homogène. */
-        @Query("models") models: String? = null
+        @Query("models") models: String? = null,
+        @Query("hourly") hourly: String? = null
     ): ArchiveResponseDto
 
     /** Recent model estimates only, never a verification reference. */
@@ -40,13 +41,18 @@ interface ClimateArchiveApi {
         @Query("longitude") longitude: Double,
         @Query("start_date") startDate: String,
         @Query("end_date") endDate: String,
-        @Query("daily") daily: String = HISTORY_DAILY_VARS,
+        @Query("daily") daily: String = RECENT_HISTORY_DAILY_VARS,
         @Query("timezone") timezone: String,
-        @Query("models") models: String = "ecmwf_ifs"
+        @Query("models") models: String = "ecmwf_ifs",
+        @Query("hourly") hourly: String? = null
     ): ArchiveResponseDto
 
     companion object {
-        const val HISTORY_DAILY_VARS = "temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max,wind_gusts_10m_max,sunshine_duration,weather_code"
+        const val HISTORY_DAILY_VARS = "temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max,wind_gusts_10m_max,sunshine_duration,weather_code," +
+            "apparent_temperature_max,apparent_temperature_min,cloud_cover_mean,relative_humidity_2m_mean,dew_point_2m_mean,pressure_msl_mean,wind_direction_10m_dominant"
+
+        // CAPE and UV are forecast variables, not part of the archive/reanalysis contract.
+        const val RECENT_HISTORY_DAILY_VARS = "$HISTORY_DAILY_VARS,uv_index_max,cape_max"
 
         /** Repères calendaires : mêmes unités/semantiques que Tmin/Tmax daily du forecast. */
         const val NORMALS_DAILY_VARS = "temperature_2m_max,temperature_2m_min"

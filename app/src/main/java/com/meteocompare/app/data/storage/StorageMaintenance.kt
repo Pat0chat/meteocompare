@@ -53,6 +53,7 @@ internal class StorageMaintenance @Inject constructor(
             }
             stage("database") { if (context.getDatabasePath(DB_NAME).isFile) pruneDatabase(database, active, now) }
             stage("history") { HistoricalWeatherRepository.pruneCacheFiles(context, json, cities, now) }
+            stage("daily-consensus") { com.meteocompare.app.ui.citydetail.PastForecastStore.prune(context, cities, java.time.Instant.ofEpochMilli(now)) }
             stage("preferences") { prunePreferences(cities, now) }
             stage("notifications") { NotificationDedupStore(context).pruneExpired(clock.instant()) }
             if (BuildConfig.DEBUG && context.getDatabasePath(DB_NAME).isFile) stage("diagnostics") { logDatabaseStats() }

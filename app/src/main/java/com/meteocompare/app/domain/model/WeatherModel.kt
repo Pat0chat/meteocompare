@@ -19,6 +19,7 @@ package com.meteocompare.app.domain.model
  *           dans la page Settings ("tous les modèles de Météo-France ensemble") et pour
  *           afficher la crédit d'attribution.
  */
+@kotlinx.serialization.Serializable
 enum class WeatherModel(
     val apiKey: String,
     val displayName: String,

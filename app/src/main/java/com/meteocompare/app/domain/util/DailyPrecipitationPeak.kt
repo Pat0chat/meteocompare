@@ -1,3 +1,5 @@
+@file:kotlinx.serialization.UseSerializers(com.meteocompare.app.core.util.ArchiveInstantSerializer::class, com.meteocompare.app.core.util.ArchiveDateSerializer::class, com.meteocompare.app.core.util.ArchiveZoneSerializer::class)
+
 package com.meteocompare.app.domain.util
 
 import com.meteocompare.app.domain.model.CityForecast
@@ -10,6 +12,7 @@ import java.time.ZoneId
 import java.time.Duration
 
 /** Amount for the strongest available one-hour accumulation, not an instantaneous rate. */
+@kotlinx.serialization.Serializable
 internal data class HourlyPrecipitationPeak(
     val amountMm: Double,
     val start: Instant,
@@ -20,7 +23,9 @@ internal data class HourlyPrecipitationPeak(
     val complete: Boolean get() = validHours == expectedHours
 }
 
+@kotlinx.serialization.Serializable
 internal data class DailyPrecipitationPeak(val byModel: Map<WeatherModel, HourlyPrecipitationPeak>) {
+    @kotlinx.serialization.Transient
     private val amounts = byModel.values.map { it.amountMm }.sorted()
     val medianMm: Double? get() = amounts.takeIf { it.isNotEmpty() }?.let {
         if (it.size % 2 == 1) it[it.size / 2] else it[it.size / 2 - 1] / 2 + it[it.size / 2] / 2

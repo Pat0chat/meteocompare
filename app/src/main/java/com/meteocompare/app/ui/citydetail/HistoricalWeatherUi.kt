@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
@@ -61,7 +62,11 @@ internal data class TimelineHistory(
     val onCount: (Int) -> Unit,
     val onVisible: () -> Unit,
     val onDay: (LocalDate) -> Unit,
-    val onHidden: () -> Unit = {}
+    val onHidden: () -> Unit = {},
+    val mode: HistoryMode = HistoryMode.HISTORICAL_WEATHER,
+    val forecasts: List<PastForecastSnapshot> = emptyList(),
+    val onMode: (HistoryMode) -> Unit = {},
+    val loading: Boolean = false
 )
 
 @Composable
@@ -72,28 +77,75 @@ private fun historySource(source: HistoricalSource?): String = stringResource(wh
     null -> R.string.history_missing
 })
 
-/** Same compact segmented treatment as the timeline's range/layout selectors. */
-@OptIn(ExperimentalLayoutApi::class)
+private val HistoryControlInset = 3.dp
+private val HistoryControlMinHeight = 40.dp
+private val HistoryControlSpacing = 6.dp
+
+/** One history toolbar; the full mode names are available in the compact menu. */
 @Composable
 internal fun HistoryDurationSelector(count: Int, onCount: (Int) -> Unit,
-                                     onPast: (() -> Unit)? = null, onToday: (() -> Unit)? = null) {
-    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(stringResource(R.string.history_title), style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            HistorySegments(listOf(0 to stringResource(R.string.history_off), 3 to stringResource(R.string.history_days, 3),
-                5 to stringResource(R.string.history_days, 5)), count, onCount, "history_count_")
-        }
-        if (onPast != null && onToday != null) Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onPast, modifier = Modifier.testTag("history_show_past"),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
-                Text("‹ ${stringResource(R.string.history_past)}", style = MaterialTheme.typography.labelMedium)
+                                     onPast: (() -> Unit)? = null, onToday: (() -> Unit)? = null,
+                                     mode: HistoryMode = HistoryMode.HISTORICAL_WEATHER,
+                                     onMode: (HistoryMode) -> Unit = {}) {
+    val scheme = MaterialTheme.colorScheme
+    // Share the tallest control's height, including when a translated label wraps
+    // or the system font size increases. Keep the compact controls on one line.
+    // Center the full group, including any space left unused by the weighted
+    // history label (fill = false), without changing the inter-control gaps.
+    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp).height(IntrinsicSize.Min).testTag("history_toolbar"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(HistoryControlSpacing, Alignment.CenterHorizontally)) {
+        Text(stringResource(R.string.history_title), style = MaterialTheme.typography.labelSmall,
+            color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(if (count > 0) 0.8f else 1f, fill = false).testTag("history_toolbar_title"))
+        HistorySegments(listOf(0 to stringResource(R.string.history_off), 3 to stringResource(R.string.history_days, 3),
+            5 to stringResource(R.string.history_days, 5)), count, onCount, "history_count_", compact = true,
+            modifier = Modifier.testTag("history_duration_selector"))
+        if (count > 0) {
+            var menuOpen by remember { mutableStateOf(false) }
+            val current = stringResource(if (mode == HistoryMode.HISTORICAL_WEATHER) R.string.history_mode_weather else R.string.history_mode_forecast)
+            Box(Modifier.weight(1.7f).fillMaxHeight()
+                .clip(RoundedCornerShape(14.dp)).background(scheme.surfaceContainerLow)
+                .testTag("history_mode_selector").padding(HistoryControlInset)) {
+                Row(Modifier.fillMaxWidth().heightIn(min = HistoryControlMinHeight).fillMaxHeight()
+                    .clip(RoundedCornerShape(11.dp)).background(scheme.primaryContainer)
+                    .clickable(role = Role.Button) { menuOpen = true }
+                    .testTag("history_mode_menu").semantics { contentDescription = current }
+                    .padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(current, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis, color = scheme.onPrimaryContainer)
+                    Icon(Icons.Filled.KeyboardArrowDown, null, Modifier.size(16.dp), tint = scheme.onPrimaryContainer)
+                }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    HistoryMode.entries.forEach { option ->
+                        DropdownMenuItem(text = { Text(stringResource(if (option == HistoryMode.HISTORICAL_WEATHER)
+                            R.string.history_mode_weather else R.string.history_mode_forecast)) },
+                            modifier = Modifier.testTag("history_mode_${option.ordinal}"),
+                            trailingIcon = { if (option == mode) Text("✓", color = scheme.primary) },
+                            onClick = { menuOpen = false; if (mode != option) onMode(option) })
+                    }
+                }
             }
-            TextButton(onClick = onToday, modifier = Modifier.testTag("history_show_today"),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
-                Text(stringResource(R.string.history_today), style = MaterialTheme.typography.labelMedium)
+            if (onPast != null && onToday != null) {
+                val pastLabel = stringResource(R.string.history_past)
+                val todayLabel = stringResource(R.string.history_today)
+                Row(Modifier.fillMaxHeight()
+                    .clip(RoundedCornerShape(14.dp)).background(scheme.surfaceContainerLow)
+                    .testTag("history_navigation").padding(vertical = HistoryControlInset),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.width(36.dp).heightIn(min = HistoryControlMinHeight).fillMaxHeight()
+                        .clip(RoundedCornerShape(11.dp))
+                        .clickable(role = Role.Button, onClick = onPast).testTag("history_show_past")
+                        .semantics { contentDescription = pastLabel }, contentAlignment = Alignment.Center) {
+                        Text("‹", style = MaterialTheme.typography.titleLarge, color = scheme.primary)
+                    }
+                    Box(Modifier.width(36.dp).heightIn(min = HistoryControlMinHeight).fillMaxHeight()
+                        .clip(RoundedCornerShape(11.dp))
+                        .clickable(role = Role.Button, onClick = onToday).testTag("history_show_today")
+                        .semantics { contentDescription = todayLabel }, contentAlignment = Alignment.Center) {
+                        Text("›", style = MaterialTheme.typography.titleLarge, color = scheme.primary)
+                    }
+                }
             }
         }
     }
@@ -101,18 +153,22 @@ internal fun HistoryDurationSelector(count: Int, onCount: (Int) -> Unit,
 
 @Composable
 private fun HistorySegments(options: List<Pair<Int, String>>, selected: Int, onSelect: (Int) -> Unit,
-                            tagPrefix: String, equalWidth: Boolean = false) {
+                            tagPrefix: String, equalWidth: Boolean = false, compact: Boolean = false,
+                            modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
-    Row(Modifier.then(if (equalWidth) Modifier.fillMaxWidth() else Modifier)
+    Row(modifier.then(if (equalWidth) Modifier.fillMaxWidth() else Modifier)
+        .then(if (compact) Modifier.fillMaxHeight() else Modifier)
         .clip(RoundedCornerShape(14.dp)).background(scheme.surfaceContainerLow)
-        .padding(3.dp).selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
+        .padding(HistoryControlInset).selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
         options.forEach { (key, label) ->
             val active = key == selected
             Box(Modifier.then(if (equalWidth) Modifier.weight(1f) else Modifier)
                 .clip(RoundedCornerShape(11.dp))
                 .background(if (active) scheme.primaryContainer else Color.Transparent)
                 .selectable(selected = active, role = Role.RadioButton, onClick = { if (!active) onSelect(key) })
-                .heightIn(min = 40.dp).padding(horizontal = 8.dp, vertical = 6.dp).testTag("$tagPrefix$key"),
+                .heightIn(min = HistoryControlMinHeight)
+                .then(if (compact) Modifier.fillMaxHeight() else Modifier)
+                .padding(horizontal = if (compact) 4.dp else 8.dp, vertical = 6.dp).testTag("$tagPrefix$key"),
                 contentAlignment = Alignment.Center) {
                 Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center,
                     fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
@@ -442,6 +498,31 @@ private fun HistoryWeatherSummary(day: HistoricalDay?) {
             HistoryMetric(Icons.Outlined.Air, stringResource(R.string.history_wind), units.format(day?.wind, WeatherUnit.WIND_SPEED, 1, locale), windMetricAccent(), Modifier.weight(1f))
             HistoryMetric(Icons.Outlined.Air, stringResource(R.string.history_gust_short), units.format(day?.gust, WeatherUnit.WIND_SPEED, 1, locale), windMetricAccent(), Modifier.weight(1f))
         }
+        if (day?.hasData == true) {
+            var details by remember(day.date) { mutableStateOf(false) }
+            TextButton(onClick = { details = !details }, modifier = Modifier.fillMaxWidth().testTag("history_reference_details")) {
+                Text(stringResource(R.string.history_weather_details))
+                Icon(if (details) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null)
+            }
+            if (details) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HistoryValue(stringResource(R.string.today_apparent_max_short), units.format(day.apparentMax, WeatherUnit.TEMPERATURE, 1, locale), Modifier.weight(1f))
+                    HistoryValue(stringResource(R.string.today_apparent_min_short), units.format(day.apparentMin, WeatherUnit.TEMPERATURE, 1, locale), Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HistoryValue(stringResource(R.string.metric_humidity), units.format(day.humidityPercent?.toDouble(), WeatherUnit.PERCENT, 0, locale), Modifier.weight(1f))
+                    HistoryValue(stringResource(R.string.metric_pressure_short), units.format(day.pressureHpa, WeatherUnit.PRESSURE, 1, locale), Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HistoryValue(stringResource(R.string.compare_cloud_cover), units.format(day.cloudCoverPercent?.toDouble(), WeatherUnit.PERCENT, 0, locale), Modifier.weight(1f))
+                    HistoryValue(stringResource(R.string.metric_dew_point_short), units.format(day.dewPointC, WeatherUnit.TEMPERATURE, 1, locale), Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HistoryValue(stringResource(R.string.uv_index_title), day.uvIndex?.let { units.number(it, 1, locale) } ?: "—", Modifier.weight(1f))
+                    HistoryValue(stringResource(R.string.adaptation_cape_daily), day.capeMax?.let { units.number(it, 0, locale) + " J/kg" } ?: "—", Modifier.weight(1f))
+                }
+            }
+        }
     }
 }
 
@@ -539,5 +620,138 @@ private fun HistoryEvolutionPlot(samples: List<HistoricalSnapshot>, reference: D
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("━ ${stringResource(R.string.history_predicted)}", color = color, style = MaterialTheme.typography.labelSmall)
         if (reference != null) Text("┄ ${stringResource(R.string.history_reference_short)}", color = scheme.tertiary, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
+internal fun PastForecastDialog(state: HistoryUiState, onDismiss: () -> Unit, timezone: String?,
+                                onCompare: (() -> Unit)? = null, onRetry: (() -> Unit)? = null) {
+    val date = state.selected ?: return
+    val zone = com.meteocompare.app.core.util.resolveZoneOrUtc(timezone)
+    val locale = LocalConfiguration.current.locales[0]
+    val snapshot = state.forecasts.firstOrNull { it.point.date == date }
+    val reference = state.days.firstOrNull { it.date == date.toString() && it.hasData }
+    val formatter = DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.MEDIUM, java.time.format.FormatStyle.SHORT)
+        .withLocale(locale).withZone(zone)
+    AlertDialog(onDismissRequest = onDismiss, modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(0.94f).testTag("past_forecast_dialog"),
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        title = { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(stringResource(R.string.history_mode_forecast), style = MaterialTheme.typography.titleLarge)
+            Text(date.format(DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.FULL).withLocale(locale)),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (snapshot != null) {
+                    PastForecastSummary(snapshot.point)
+                    HistoryPanel {
+                        Text(stringResource(R.string.history_snapshot_lead, snapshot.leadDays(zone)), fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.history_snapshot_captured, formatter.format(Instant.ofEpochMilli(snapshot.capturedAtEpochMs))))
+                        Text(stringResource(R.string.history_snapshot_fetched, formatter.format(Instant.ofEpochMilli(snapshot.fetchedAtEpochMs))))
+                        Text(zone.id, style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (reference != null) {
+                        PastForecastComparison(snapshot.point, reference)
+                    } else if (onCompare != null) {
+                        OutlinedButton(onClick = onCompare, enabled = !state.reportLoading && (!state.comparisonAttempted || state.comparisonFailed), modifier = Modifier.fillMaxWidth().testTag("history_compare_cached")) {
+                            Text(stringResource(R.string.history_compare_cached))
+                        }
+                        if (state.reportLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                        else if (state.comparisonAttempted) Text(stringResource(if (state.comparisonFailed) R.string.history_compare_error else R.string.history_compare_missing),
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                } else if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                else if (state.failed) {
+                    Text(stringResource(R.string.history_snapshot_read_error), color = MaterialTheme.colorScheme.error)
+                    if (onRetry != null) TextButton(onClick = onRetry) { Text(stringResource(R.string.history_load)) }
+                } else Text(stringResource(R.string.history_snapshot_missing))
+                Text(stringResource(R.string.history_forecast_hint), style = MaterialTheme.typography.bodySmall)
+            }
+        }, confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.condition_explanation_close)) } })
+}
+
+@Composable
+private fun PastForecastSummary(point: SimplifiedTimelinePoint) {
+    val units = LocalWeatherUnits.current
+    val locale = LocalConfiguration.current.locales[0]
+    fun fmt(value: Double?, unit: WeatherUnit, range: TimelineRangeMetric? = null): String {
+        val main = units.format(value, unit, 1, locale)
+        return if (value != null && range != null) timelineMetricRange(point, range, units, locale)?.let { "$main $it" } ?: main else main
+    }
+    HistoryPanel {
+        Row(Modifier.fillMaxWidth().testTag("history_saved_summary"), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            point.condition?.let { WeatherIconDecorative(it, size = 40.dp) }
+            Text(stringResource(weatherConditionLabelRes(point.condition)), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        }
+        if (point.dayCondition != null || point.nightCondition != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                HistoryValue(stringResource(R.string.condition_period_day), stringResource(weatherConditionLabelRes(point.dayCondition)), Modifier.weight(1f))
+                HistoryValue(stringResource(R.string.condition_period_night), stringResource(weatherConditionLabelRes(point.nightCondition)), Modifier.weight(1f))
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            HistoryValue(stringResource(R.string.today_summary_temp_max_short), fmt(point.tempMaxC, WeatherUnit.TEMPERATURE, TimelineRangeMetric.HIGH_TEMPERATURE), Modifier.weight(1f))
+            HistoryValue(stringResource(R.string.today_summary_temp_min_short), fmt(point.tempMinC, WeatherUnit.TEMPERATURE, TimelineRangeMetric.LOW_TEMPERATURE), Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            HistoryValue(stringResource(R.string.compare_rain_probability), point.displayPrecipitationLabel ?: "—", Modifier.weight(1f))
+            HistoryValue(stringResource(R.string.history_rain), fmt(point.precipitationMm, WeatherUnit.PRECIPITATION, TimelineRangeMetric.RAIN_AMOUNT), Modifier.weight(1f))
+        }
+        point.precipitationConditionalMm?.takeIf { it.isFinite() && it != point.precipitationMm }?.let {
+            Text(stringResource(R.string.timeline_precip_amount_if_rain, units.value(it, WeatherUnit.PRECIPITATION, 1, locale), units.precipitationUnit),
+                style = MaterialTheme.typography.bodySmall)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            HistoryValue(stringResource(R.string.history_wind), fmt(point.windKmh, WeatherUnit.WIND_SPEED, TimelineRangeMetric.WIND), Modifier.weight(1f))
+            HistoryValue(stringResource(R.string.history_gust_short), fmt(point.displayWindGustKmh, WeatherUnit.WIND_SPEED, TimelineRangeMetric.WIND_GUST), Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            HistoryValue(stringResource(R.string.history_consensus_score), units.format(point.consensusPercent?.toDouble(), WeatherUnit.PERCENT, 0, locale), Modifier.weight(1f))
+            HistoryValue(stringResource(R.string.compare_cloud_cover), units.format(point.cloudCoverPercent?.toDouble(), WeatherUnit.PERCENT, 0, locale), Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            HistoryValue(stringResource(R.string.today_apparent_max_short), fmt(point.apparentMaxC, WeatherUnit.TEMPERATURE), Modifier.weight(1f))
+            HistoryValue(stringResource(R.string.today_apparent_min_short), fmt(point.apparentMinC, WeatherUnit.TEMPERATURE), Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            HistoryValue(stringResource(R.string.metric_humidity), units.format(point.humidityPercent?.toDouble(), WeatherUnit.PERCENT, 0, locale), Modifier.weight(1f))
+            HistoryValue(stringResource(R.string.metric_pressure_short), fmt(point.pressureHpa, WeatherUnit.PRESSURE), Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            HistoryValue(stringResource(R.string.metric_dew_point_short), fmt(point.dewPointC, WeatherUnit.TEMPERATURE), Modifier.weight(1f))
+            HistoryValue(stringResource(R.string.uv_index_title), point.uvIndex?.let { units.number(it, 1, locale) } ?: "—", Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun PastForecastComparison(point: SimplifiedTimelinePoint, reference: HistoricalDay) {
+    val units = LocalWeatherUnits.current
+    val locale = LocalConfiguration.current.locales[0]
+    HistoryPanel {
+        Text(stringResource(R.string.history_compare_cached), Modifier.testTag("history_cached_comparison"), fontWeight = FontWeight.SemiBold)
+        Text(historySource(reference.source), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+        Text(stringResource(R.string.history_reference_explanation), style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.history_compare_delta), style = MaterialTheme.typography.bodySmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Spacer(Modifier.weight(1.2f))
+            Text(stringResource(R.string.history_predicted), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall)
+            Text(stringResource(R.string.history_reference_short), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall)
+            Text("Δ", Modifier.weight(0.8f), style = MaterialTheme.typography.labelSmall)
+        }
+        @Composable fun Metric(label: Int, predicted: Double?, observed: Double?, unit: WeatherUnit) {
+            val delta = if (reference.source != HistoricalSource.RECENT_MODEL_ESTIMATE && predicted != null && observed != null) predicted - observed else null
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(label), Modifier.weight(1.2f), style = MaterialTheme.typography.labelSmall)
+                Text(units.format(predicted, unit, 1, locale), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                Text(units.format(observed, unit, 1, locale), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                Text(units.signedDelta(delta, unit, 1, locale), Modifier.weight(0.8f), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        Metric(R.string.today_summary_temp_max_short, point.tempMaxC, reference.tempMax, WeatherUnit.TEMPERATURE)
+        Metric(R.string.today_summary_temp_min_short, point.tempMinC, reference.tempMin, WeatherUnit.TEMPERATURE)
+        Metric(R.string.history_rain, point.precipitationMm, reference.precipitation, WeatherUnit.PRECIPITATION)
+        Metric(R.string.history_wind, point.windKmh, reference.wind, WeatherUnit.WIND_SPEED)
+        Metric(R.string.history_gust_short, point.displayWindGustKmh, reference.gust, WeatherUnit.WIND_SPEED)
     }
 }

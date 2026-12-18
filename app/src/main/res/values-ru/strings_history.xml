@@ -43,4 +43,20 @@
     <string name="history_stats_summary_hint">Под каждой ошибкой: сопоставимые дни / период. Нажмите на модель, чтобы увидеть смещение.</string>
     <string name="history_forecast">Прогноз</string>
     <string name="history_review_short">Итоги</string>
+    <string name="history_mode_weather">История погоды</string>
+    <string name="history_mode_forecast">Прошлые прогнозы</string>
+    <string name="history_forecast_hint">Консенсус сохраняется локально до целевой даты. Хранится последний доступный прогноз; прошлые данные не восстанавливаются.</string>
+    <string name="history_snapshot_lead">Прогноз Д−%1$d</string>
+    <string name="history_snapshot_lead_short">Д−%1$d</string>
+    <string name="history_snapshot_missing_short">Нет в архиве</string>
+    <string name="history_snapshot_missing">Для этой даты нет сохранённого консенсуса. Регулярно открывайте сведения о городе, чтобы накопить историю.</string>
+    <string name="history_snapshot_captured">Сохранено %1$s</string>
+    <string name="history_snapshot_fetched">Данные получены %1$s</string>
+    <string name="history_snapshot_read_error">Не удалось прочитать сохранённые прогнозы.</string>
+    <string name="history_compare_cached">Сравнить с сохранёнными данными</string>
+    <string name="history_compare_missing">Нет сохранённых эталонных данных за эту дату. Откройте режим исторической погоды для загрузки.</string>
+    <string name="history_compare_error">Не удалось прочитать локальные эталонные данные.</string>
+    <string name="history_compare_delta">Разница = прогноз − эталон. Для предварительных оценок разница не рассчитывается.</string>
+    <string name="history_consensus_score">Сходимость</string>
+    <string name="history_weather_details">Подробности погоды</string>
 </resources>

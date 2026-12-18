@@ -43,4 +43,20 @@
     <string name="history_stats_summary_hint">Her hatanın altında: karşılaştırılabilir günler / dönem. Sapmayı görmek için modele dokunun.</string>
     <string name="history_forecast">Tahmin</string>
     <string name="history_review_short">Özet</string>
+    <string name="history_mode_weather">Geçmiş hava durumu</string>
+    <string name="history_mode_forecast">Geçmiş tahminler</string>
+    <string name="history_forecast_hint">Uzlaşı hedef tarihten önce yerel olarak kaydedilir. Mevcut en son tahmin korunur; geçmiş veriler yeniden oluşturulmaz.</string>
+    <string name="history_snapshot_lead">Tahmin G−%1$d</string>
+    <string name="history_snapshot_lead_short">G−%1$d</string>
+    <string name="history_snapshot_missing_short">Arşivlenmedi</string>
+    <string name="history_snapshot_missing">Bu tarih için kayıtlı uzlaşı yok. Geçmişi oluşturmak için şehir ayrıntılarını düzenli olarak açın.</string>
+    <string name="history_snapshot_captured">Kaydedilme: %1$s</string>
+    <string name="history_snapshot_fetched">Veri alınma: %1$s</string>
+    <string name="history_snapshot_read_error">Kaydedilmiş tahminler okunamadı.</string>
+    <string name="history_compare_cached">Önbellekteki referansla karşılaştır</string>
+    <string name="history_compare_missing">Bu tarih için önbellekte referans yok. Almak için geçmiş hava durumu modunu açın.</string>
+    <string name="history_compare_error">Yerel referans okunamadı.</string>
+    <string name="history_compare_delta">Fark = tahmin − referans. Geçici tahminler için fark hesaplanmaz.</string>
+    <string name="history_consensus_score">Uyum</string>
+    <string name="history_weather_details">Hava durumu ayrıntıları</string>
 </resources>
