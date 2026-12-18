@@ -66,9 +66,26 @@ class HistoricalUiContract(unittest.TestCase):
         self.assertIn('if (dailyPhase == null && !isLast)', COLUMNS)
         self.assertIn('columns_today_label', COLUMNS)
         self.assertIn('columns_forecast_label', COLUMNS)
-        self.assertIn('history_review_pill', COLUMNS)
-        self.assertIn('onClickLabel = stringResource(R.string.history_verification)', COLUMNS)
-        self.assertIn('Modifier.height(26.dp)', COLUMNS)
+        column = COLUMNS.split('private fun TimelinePointColumn(', 1)[1].split(
+            'private fun TemperatureHeatmapBand(', 1)[0]
+        # Both history modes open the selected day's popup, with an appropriate
+        # accessibility action label. Only real archived forecasts show consensus.
+        self.assertIn('onClickLabel = stringResource(if (pastForecastMode) '
+                      'R.string.history_mode_forecast else R.string.history_verification)', column)
+        self.assertIn('onClick = requireNotNull(onHistoricalClick)', column)
+        review, consensus = column.rsplit('if (historical && point.pastForecastLeadDays == null)', 1)[1].split(
+            '} else TimelineConsensus(point, onConvergenceClick)', 1)
+        self.assertIn('history_review_pill', review)
+        self.assertIn('Modifier.height(26.dp)', review)
+        self.assertIn('if (pastForecastMode) R.string.history_snapshot_missing_short '
+                      'else R.string.history_review_short', review)
+        self.assertNotIn('history_review_pill', consensus)
+        self.assertIn('Modifier.height(26.dp)', COLUMNS.split('private fun TimelineConsensus(', 1)[1])
+        # Screen-level routing preserves the historical verification dialog
+        # while opening the dedicated archive popup for Past forecasts.
+        screen = (UI / 'CityDetailScreen.kt').read_text(encoding="utf-8")
+        self.assertIn('if (past.mode == HistoryMode.PAST_FORECASTS) PastForecastDialog(', screen)
+        self.assertIn('else HistoricalVerificationDialog(', screen)
 
     def test_popup_uses_one_contextual_menu_per_tab_and_all_metrics(self):
         for obsolete in ('history_variable_', 'history_window_', 'mutableIntStateOf(0) }\n    var variable'):

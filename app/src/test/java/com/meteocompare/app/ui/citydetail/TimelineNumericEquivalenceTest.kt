@@ -67,17 +67,31 @@ class TimelineNumericEquivalenceTest {
                     val daily = buildSimplifiedTimeline(forecast, DisplayMode.DAILY, now, context)
                     val enrichedHour = hourly.withAdaptationMetrics(forecast, DisplayMode.HOURLY, now).withUvIndex(uv)
                     val enrichedDay = daily.withAdaptationMetrics(forecast, DisplayMode.DAILY, now).withUvIndex(uv)
-                    fun numeric(points: List<SimplifiedTimelinePoint>) = points.map { point -> point.copy(
-                        estimatedSunHours = null, sunshineEstimate = null, solarSlotPhase = null, precipitationProbabilityRaw = null, condition = null, conditionDiagnostic = null,
-                        dayCondition = null, dayConditionDiagnostic = null, nightCondition = null,
-                        nightConditionDiagnostic = null, conditionModelCount = 0, familyCount = 0,
-                        hasMultiModelEvidence = false, consensusPercent = null, consensusLevel = null,
-                        metricConsensus = point.metricConsensus.filterKeys { it != ForecastMetric.CONDITION },
-                        divergenceReasons = point.divergenceReasons - DivergenceReason.CONDITION
-                    ) }
-                    // Preserve the original serialized projection layout: solarSlotPhase is new nonnumeric metadata.
+                    fun numeric(points: List<SimplifiedTimelinePoint>) = points.map { point ->
+                        // History-only fields must never leak into a live forecast or its enrichment.
+                        check(point.historicalCapeMax == null && point.historicalPrecipitationPeakMm == null &&
+                            point.pastForecastLeadDays == null) {
+                            "Historical metadata leaked into forecast at ${point.instant ?: point.date}"
+                        }
+                        point.copy(
+                            estimatedSunHours = null, sunshineEstimate = null, solarSlotPhase = null, precipitationProbabilityRaw = null, condition = null, conditionDiagnostic = null,
+                            dayCondition = null, dayConditionDiagnostic = null, nightCondition = null,
+                            nightConditionDiagnostic = null, conditionModelCount = 0, familyCount = 0,
+                            hasMultiModelEvidence = false, consensusPercent = null, consensusLevel = null,
+                            metricConsensus = point.metricConsensus.filterKeys { it != ForecastMetric.CONDITION },
+                            divergenceReasons = point.divergenceReasons - DivergenceReason.CONDITION
+                        )
+                    }
+                    // Kotlin data-class toString includes new constructor fields even when null.
+                    // Keep the frozen v1.25.1 projection: remove only validated history-only
+                    // fields and the previously excluded solar/reliability metadata.
                     val bytes = listOf(hourly, daily, enrichedHour, enrichedDay).map(::numeric)
-                        .toString().replace(", solarSlotPhase=null", "").replace(", precipitationProbabilityRaw=null", "").replace(", sunshineEstimate=null", "").toByteArray(Charsets.UTF_8)
+                        .toString()
+                        .replace(", solarSlotPhase=null", "")
+                        .replace(", precipitationProbabilityRaw=null", "")
+                        .replace(", sunshineEstimate=null", "")
+                        .replace(", historicalCapeMax=null, historicalPrecipitationPeakMm=null, pastForecastLeadDays=null)", ")")
+                        .toByteArray(Charsets.UTF_8)
                     val digest = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
                     add("$locationIndex/$variant/${engine.name}\t$digest")
                 }

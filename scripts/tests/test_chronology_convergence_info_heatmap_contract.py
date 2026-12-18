@@ -32,10 +32,24 @@ class ChronologyConvergenceInfoHeatmapContract(unittest.TestCase):
         self.assertIn('TAG_TIMELINE_CONSENSUS_BADGE', COLUMNS)
         self.assertIn('TAG_TIMELINE_DIVERGENCE_REASON', COLUMNS)
         self.assertIn('ChronoAgreementLane(points = points, onConvergenceClick = onConvergenceClick,', CHRONO)
-        self.assertIn('if (index < pastCount)', CHRONO.split('private fun ChronoAgreementLane(', 1)[1])
         self.assertIn('interactionTag = TAG_TIMELINE_CHRONO_CONVERGENCE_TITLE', CHRONO)
-        self.assertIn('TAG_TIMELINE_CHRONO_CONVERGENCE_CELL', CHRONO)
-        self.assertIn('onClickLabel = openInfoLabel', CHRONO)
+        lane = CHRONO.split('private fun ChronoAgreementLane(', 1)[1].split(
+            'private fun RowScope.ChronoCell(', 1)[0]
+        # Historical weather and missing snapshots show a history-details action
+        # rather than inventing a consensus. A saved forecast keeps its consensus.
+        no_snapshot, consensus = lane.split('return@forEachIndexed', 1)
+        self.assertIn('if (index < pastCount && point.pastForecastLeadDays == null)', no_snapshot)
+        self.assertIn('R.string.history_verification', no_snapshot)
+        self.assertIn('onPastDayClick(date)', no_snapshot)
+        self.assertIn('point.consensusPercent', consensus)
+        self.assertIn('TAG_TIMELINE_CHRONO_CONVERGENCE_CELL', consensus)
+        # Archived dates open their own detail popup; current/future dates retain
+        # the shared convergence explanation.
+        self.assertIn('if (index < pastCount && point.date != null && onPastDayClick != null)', consensus)
+        self.assertIn('Modifier.clickable(role = Role.Button) { onPastDayClick(point.date) }', consensus)
+        self.assertIn('else if (onConvergenceClick != null)', consensus)
+        self.assertIn('onClickLabel = openInfoLabel', consensus)
+        self.assertIn('onClick = onConvergenceClick', consensus)
 
     def test_daily_heatmap_has_one_height_regardless_of_ranges(self):
         heatmap = COLUMNS.split('private fun TemperatureHeatmapBand(', 1)[1].split(

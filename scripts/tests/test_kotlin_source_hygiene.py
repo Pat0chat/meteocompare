@@ -61,9 +61,13 @@ class KotlinSourceHygieneTest(unittest.TestCase):
     def test_history_viewmodel_retains_application_context_qualifier(self):
         source = (ROOT / "app/src/main/java/com/meteocompare/app/ui/citydetail/HistoricalWeatherViewModel.kt").read_text(encoding="utf-8")
         self.assertIn("import dagger.hilt.android.qualifiers.ApplicationContext", source)
-        self.assertIn("@ApplicationContext context: Context,", source)
-        self.assertNotIn("@param:ApplicationContext context: Context,", source)
-        self.assertIn('@HiltViewModel\nclass HistoricalWeatherViewModel @Inject constructor(', source)
+        # The ViewModel now retains the context for the local forecast archive.
+        # Keep the Hilt qualifier explicitly on the constructor parameter, not
+        # the backing field, so future Kotlin default targets cannot change it.
+        self.assertRegex(source, r"@HiltViewModel\s+class HistoricalWeatherViewModel @Inject constructor\(\s*"
+                                 r"@param:ApplicationContext\s+private\s+val\s+context:\s*Context,")
+        self.assertNotRegex(source, r"@ApplicationContext\s+(?:private\s+val\s+)?context:\s*Context")
+        self.assertNotRegex(source, r"@field:ApplicationContext\b")
 
     def test_debug_weather_gallery_uses_all_conditions_and_shared_labels(self):
         source = (ROOT / "app/src/debug/java/com/meteocompare/app/ui/components/AnimatedWeatherIconPreview.kt").read_text(encoding="utf-8")
