@@ -1,0 +1,1 @@
+Ağ tanılaması: daha açık DNS, bağlantı, TLS, zaman aşımı, HTTP ve yanıt hataları. Hata ekranından veya ayarlardan anonimleştirilmiş raporu kopyalayın; otomatik gönderim ve ek istek yok. Günlük geçmiş (3/5 gün): geçmiş hava durumu veya yerel olarak kaydedilmiş ortak tahminler, daha ayrıntılı bilgiler ve kompakt denetimler. Düzeltmeler ve ek testler.

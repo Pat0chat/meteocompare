@@ -30,6 +30,13 @@ class NetworkDiagnosticsContractTest(unittest.TestCase):
         for forbidden in (".message", ".stackTrace", ".url", ".request(", ".body", "latitude", "longitude"):
             self.assertNotIn(forbidden, report)
 
+    def test_protocol_exception_names_are_preserved_for_minified_release(self):
+        diagnostics = (MAIN / "core/network/NetworkDiagnostics.kt").read_text(encoding="utf-8")
+        rules = (ROOT / "app/proguard-rules.pro").read_text(encoding="utf-8")
+        for exception in ("StreamResetException", "ConnectionShutdownException"):
+            self.assertIn(f'"{exception}"', diagnostics)
+            self.assertIn(f"-keepnames class okhttp3.internal.http2.{exception}", rules)
+
     def test_copy_available_for_search_detail_home_and_settings(self):
         for file in ("citylist/AddCitySheet.kt", "citylist/CityListScreen.kt",
                      "citydetail/CityDetailScreen.kt", "settings/SettingsScreen.kt"):

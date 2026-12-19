@@ -1,0 +1,1 @@
+Network diagnostics: clearer DNS, connection, TLS, timeout, HTTP and response errors. Copy a privacy-preserving report from errors or Settings, with no automatic sending or extra requests. Daily history (3/5 days): historical weather or locally saved past consensus forecasts, richer details and compact controls. Fixes and stronger tests.

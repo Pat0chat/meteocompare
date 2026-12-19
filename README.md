@@ -394,6 +394,7 @@ Fait :
 - ✅ v1.25.1 — Optimisation de la chronologie, des calculs d'ensoleillement et des historiques climatiques ERA5. Réduction des allocations temporaires et amélioration du rendu des cartes météo. Tests de non-régression renforcés sur les quatre moteurs de prévision. Écarts thermiques locaux min/max dans les deux chronologies journalières.
 - ✅ v1.26.0 — Prévisions et scénarios réconciliés, horizons effectifs, ensoleillement cohérent, popups pédagogiques, événements secondaires, export diagnostique v7, thème des widgets et 23 corpus réels.
 - ✅ v1.27.0 — Historique journalier des 3/5 derniers jours (#73), bilan de précision et évolution des prévisions, chronologie modernisée, incertitude solaire expliquée, connectivité stabilisée, réutilisation des données et maintenance locale du stockage. CI/CD optimisé et tests renforcés.
+- ✅ v1.28.0 — Deux modes pour l’historique journalier : météo historique et prévisions passées (consensus sauvegardé localement), sélecteurs harmonisés et détails des jours passés enrichis. Messages d’erreur réseau plus précis et rapport de diagnostic anonymisé à copier, également en Release. Correctifs et tests renforcés.
 
 ## Licence
 

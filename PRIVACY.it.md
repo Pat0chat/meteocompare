@@ -1,6 +1,6 @@
 # Informativa sulla privacy — MeteoCompare
 
-*Ultimo aggiornamento: 22 ottobre 2026*
+*Ultimo aggiornamento: 19 dicembre 2026*
 
 **Langues / Languages / Sprachen / Idiomas / Lingue:** [Français](PRIVACY.md) · [English](PRIVACY.en.md) · [Deutsch](PRIVACY.de.md) · [Español](PRIVACY.es.md) · [Italiano](PRIVACY.it.md)
 
@@ -109,6 +109,26 @@ Android può eseguire il backup o trasferire questi elementi sul tuo account o d
 I database Room della cache meteo, la cache HTTP in `cacheDir` e gli altri file non espressamente inclusi nelle regole di backup non fanno parte di questo backup selettivo dell'app.
 
 La disinstallazione elimina i dati locali dell'app presenti sul dispositivo. Un backup Android già creato rimane gestito da Android e dalle impostazioni del tuo account.
+
+### Archivio delle previsioni e diagnostica di rete (v1.28.0)
+
+L'archivio delle precedenti previsioni di consenso è privato e locale,
+escluso dal backup Android. Contiene l'identità e le coordinate del preferito,
+le previsioni salvate e le date di acquisizione. È limitato a cinque giorni
+passati e cinque futuri, più oggi, e a un massimo di 32 file da 128 KiB. Viene
+ripulito quando si elimina una città e non viene alimentato per la posizione
+attuale o per località configurate soltanto nei widget. Consultarlo non avvia
+richieste o trasferimenti.
+
+La diagnostica di rete conserva fino a 60 voci in memoria durante la sessione
+del processo dell'applicazione. Il rapporto esclude i nomi cercati, le
+coordinate, gli URL, gli indirizzi IP, i contenuti di richieste/risposte, i
+messaggi di eccezione originali e gli identificativi personali. Include la
+versione dell'app, il livello API Android, i servizi, le categorie di errore,
+le fasi e i metadati tecnici della connessione. Non viene salvato su disco né
+inviato automaticamente. Se scegli di copiarlo, viene inserito negli appunti
+di Android; decidi tu se condividerlo e il trattamento successivo dipende dal
+sistema e dal destinatario scelto.
 
 ## 6. Autorizzazioni Android
 

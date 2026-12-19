@@ -1,6 +1,6 @@
 # Datenschutzerklärung — MeteoCompare
 
-*Letzte Aktualisierung: 22. Oktober 2026*
+*Letzte Aktualisierung: 19. Dezember 2026*
 
 **Langues / Languages / Sprachen / Idiomas / Lingue:** [Français](PRIVACY.md) · [English](PRIVACY.en.md) · [Deutsch](PRIVACY.de.md) · [Español](PRIVACY.es.md) · [Italiano](PRIVACY.it.md)
 
@@ -109,6 +109,26 @@ Je nach Systemeinstellungen kann Android diese Informationen in Ihrem Konto oder
 Die Room-Datenbanken des Wetter-Caches, der HTTP-Cache im `cacheDir` und andere Dateien, die nicht ausdrücklich in den Sicherungsregeln genannt sind, gehören nicht zu dieser selektiven App-Sicherung.
 
 Beim Deinstallieren werden die lokalen App-Daten auf dem Gerät entfernt. Bereits erstellte Android-Sicherungen unterliegen weiterhin Android und Ihren Kontoeinstellungen.
+
+### Prognosearchiv und Netzwerkdiagnose (v1.28.0)
+
+Das Archiv früherer Konsensprognosen ist eine private Datei auf dem Gerät
+(ohne Android-Sicherung). Es enthält Kennung und Koordinaten des Favoriten,
+gespeicherte Prognosen und Aufnahmedaten. Es ist auf fünf vergangene und fünf
+zukünftige Tage sowie heute und insgesamt 32 Dateien à 128 KiB begrenzt. Beim
+Entfernen einer Stadt wird es bereinigt; für den aktuellen Standort oder reine
+Widget-Orte wird es nicht befüllt. Das Anzeigen des Archivs löst keine Anfrage
+oder Übertragung aus.
+
+Die Netzwerkdiagnose hält höchstens 60 Einträge während der Sitzung des
+App-Prozesses im Arbeitsspeicher. Der Bericht enthält keine Suchbegriffe,
+Koordinaten, URLs, IP-Adressen, Anfrage- oder Antwortinhalte, rohen
+Ausnahmemeldungen oder persönlichen Kennungen. Er enthält unter anderem
+App-Version, Android-API-Level, Dienste, Fehlerkategorien, Phasen und technische
+Verbindungsmetadaten. Er wird weder auf dem Datenträger gespeichert noch
+automatisch gesendet. Beim freiwilligen Kopieren wird er in die
+Android-Zwischenablage gelegt; die weitere Verarbeitung hängt vom System
+und dem von Ihnen gewählten Empfänger ab.
 
 ## 6. Android-Berechtigungen
 

@@ -1,6 +1,6 @@
 # Politique de confidentialité — MeteoCompare
 
-*Dernière mise à jour : 22 octobre 2026*
+*Dernière mise à jour : 19 décembre 2026*
 
 **Langues / Languages / Sprachen / Idiomas / Lingue :** [Français](PRIVACY.md) · [English](PRIVACY.en.md) · [Deutsch](PRIVACY.de.md) · [Español](PRIVACY.es.md) · [Italiano](PRIVACY.it.md)
 
@@ -173,6 +173,27 @@ cette sauvegarde applicative sélective.
 La désinstallation supprime les données locales de l'application présentes sur
 l'appareil. Une sauvegarde Android déjà créée reste gérée par Android et par les
 réglages du compte de l'utilisateur.
+
+### Historique des prévisions et diagnostic réseau (v1.28.0)
+
+L'archive des consensus de prévisions passées est un fichier privé sur
+l'appareil (hors sauvegarde Android), contenant l'identité et les coordonnées
+du favori ainsi que ses prévisions et leurs dates de capture. Elle est bornée à
+cinq jours passés et cinq jours futurs, plus aujourd'hui, et à 32 fichiers de
+128 Kio au maximum. Elle est nettoyée lors de la suppression d'une ville et
+n'est pas alimentée pour « Ma position » ou une localité uniquement configurée
+dans un widget. La consultation de cette archive ne déclenche pas de requête
+ni de transfert.
+
+Le diagnostic réseau conserve en mémoire au maximum 60 entrées pendant la
+session du processus de l'application. Le rapport technique ne contient pas les
+noms recherchés, coordonnées, URL, IP, contenus des requêtes/réponses, messages
+bruts d'exception ni identifiants. Il indique notamment la version de
+l'application, le niveau API Android, les services, catégories d'erreur, phases
+et métadonnées techniques de connexion. Il n'est ni enregistré sur disque ni
+envoyé automatiquement. Si vous choisissez de le copier, il est placé dans le
+presse-papiers Android ; vous décidez ensuite de son partage et le traitement
+ultérieur dépend du système et du destinataire choisi.
 
 ## 6. Permissions Android
 

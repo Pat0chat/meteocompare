@@ -200,6 +200,17 @@ class NetworkDiagnosticsTest {
     }
 
     @Test
+    fun `platform security failure has a fixed safe exception label`() {
+        val privateMessage = "Permission denied for private.example at 192.0.2.1"
+        store.recordApplicationFailure(NetworkService.GEOCODING, SecurityException(privateMessage))
+        val report = store.report("1.28.0", 36, false)
+        assertTrue(report.contains("SecurityException"))
+        assertFalse(report.contains(privateMessage))
+        assertFalse(report.contains("private.example"))
+        assertFalse(report.contains("192.0.2.1"))
+    }
+
+    @Test
     fun `factory tracks approved hosts and never starts a new call`() {
         val client = OkHttpClient.Builder()
             .eventListenerFactory(NetworkDiagnosticListener.factory(store))

@@ -24,3 +24,9 @@
 }
 -dontwarn org.codehaus.mojo.animal_sniffer.IgnoreJRERequirement
 -dontwarn javax.annotation.**
+
+# Network diagnostics identifies these OkHttp protocol exceptions by name rather
+# than importing internal OkHttp APIs. Keep only the names in minified Release
+# builds; shrinking of unused classes remains allowed.
+-keepnames class okhttp3.internal.http2.StreamResetException
+-keepnames class okhttp3.internal.http2.ConnectionShutdownException

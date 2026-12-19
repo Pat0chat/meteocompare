@@ -1,0 +1,1 @@
+Diagnóstico de red: errores más precisos de DNS, conexión, TLS, tiempo de espera, HTTP y respuesta. Copia un informe anonimizado desde los errores o los ajustes, sin envío automático ni solicitudes adicionales. Historial diario (3/5 días): tiempo histórico o pronósticos de consenso guardados localmente, más detalles y controles compactos. Correcciones y más pruebas.

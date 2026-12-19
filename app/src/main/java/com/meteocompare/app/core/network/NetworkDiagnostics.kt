@@ -86,6 +86,9 @@ private fun Throwable.safeExceptionTypes(): List<String> = safeCauses().map {
         is InterruptedIOException -> "InterruptedIOException"
         is HttpException -> "HttpException"
         is SerializationException -> "SerializationException"
+        // Android can reject a socket/request before OkHttp sees any bytes.
+        // Expose only the fixed type, never the platform's raw message.
+        is SecurityException -> "SecurityException"
         else -> when (it.javaClass.simpleName) {
             "StreamResetException" -> "StreamResetException"
             "ConnectionShutdownException" -> "ConnectionShutdownException"

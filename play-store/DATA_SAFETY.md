@@ -1,6 +1,6 @@
 # Google Play — fiche « Sécurité des données »
 
-*Référence de préparation pour MeteoCompare 1.21.0 — 6 novembre 2026. La déclaration définitive relève de la Play Console.*
+*Référence de préparation pour MeteoCompare 1.28.0 — 19 décembre 2026. La déclaration définitive relève de la Play Console.*
 
 Ce fichier est une **checklist de déclaration**, pas une exportation automatique de
 la Play Console. La déclaration finale doit être revue dans la Console au moment de
@@ -16,7 +16,7 @@ politique de confidentialité est également requise.
 Référence officielle :
 `https://support.google.com/googleplay/android-developer/answer/10787469`
 
-## Inventaire MeteoCompare 1.21.0
+## Inventaire MeteoCompare 1.28.0
 
 MeteoCompare n’intègre aucun SDK publicitaire, analytics ou crash reporting et ne
 crée aucun compte. La fonction **facultative** « Ma position » demande, après
@@ -42,6 +42,20 @@ IP source et des métadonnées HTTP nécessaires au transport.
 L'ajout de CHMI ALADIN utilise le fournisseur déjà référencé, Open-Meteo ;
 il ne crée pas, en lui-même, une nouvelle catégorie de données transmises.
 La déclaration doit toutefois être revalidée dans Play Console.
+
+### Évolutions locales de la v1.28.0
+
+- L'archive locale des consensus passés des favoris contient des données
+  géographiques et météo, mais ne déclenche aucun nouveau flux réseau. Elle se
+  trouve dans un dossier privé hors sauvegarde Android et sa rétention est bornée.
+- Le diagnostic réseau observe les appels existants et conserve au maximum 60
+  entrées en mémoire. Aucun nouveau destinataire, envoi automatique, SDK de
+  télémétrie ou permission. Le rapport exclut les données de localisation,
+  requêtes brutes et identifiants ; il peut être copié volontairement vers le
+  presse-papiers Android puis partagé par l'utilisateur s'il le souhaite.
+- Ces constats portent sur le code de l'application ; la déclaration finale
+  des flux existants et les conditions des fournisseurs doivent toujours être
+  revérifiées dans la Play Console avant publication.
 
 ## Points de décision dans la Play Console
 

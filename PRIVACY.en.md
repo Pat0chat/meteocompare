@@ -1,6 +1,6 @@
 # Privacy Policy — MeteoCompare
 
-*Last updated: October 22, 2026*
+*Last updated: December 19, 2026*
 
 **Langues / Languages / Sprachen / Idiomas / Lingue:** [Français](PRIVACY.md) · [English](PRIVACY.en.md) · [Deutsch](PRIVACY.de.md) · [Español](PRIVACY.es.md) · [Italiano](PRIVACY.it.md)
 
@@ -109,6 +109,24 @@ Android may back up or transfer these items to your account or device depending 
 Room weather-cache databases, the HTTP cache in `cacheDir`, and other files not explicitly included in the backup rules are not part of this selective app backup.
 
 Uninstalling the app removes its local data from the device. An Android backup already created remains subject to Android and your account settings.
+
+### Past forecast archive and network diagnostics (v1.28.0)
+
+The past consensus forecast archive is a private file on the device, excluded
+from Android backup. It contains the favorite place's identity and coordinates,
+its saved forecasts and capture dates. It is limited to five past and five
+future days plus today, and at most 32 files of 128 KiB. It is cleaned when a
+city is removed and is not populated for Current location or a widget-only
+location. Viewing this archive does not initiate a request or transfer.
+
+Network diagnostics retain up to 60 entries in memory during the app process
+session. The report excludes searched names, coordinates, URLs, IP addresses,
+request/response contents, raw exception messages and identifiers. It includes
+the app version, Android API level, service labels, error categories, phases
+and technical connection metadata. It is neither stored on disk nor sent
+automatically. If you choose to copy it, the report is placed in Android's
+clipboard; you decide whether to share it, and subsequent handling depends on
+the system and the destination you choose.
 
 ## 6. Android permissions
 

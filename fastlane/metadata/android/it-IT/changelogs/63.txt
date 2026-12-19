@@ -1,0 +1,1 @@
+Diagnostica di rete: errori più precisi per DNS, connessione, TLS, timeout, HTTP e risposta. Copia un rapporto anonimizzato dagli errori o dalle impostazioni, senza invio automatico né richieste aggiuntive. Storico giornaliero (3/5 giorni): meteo storico o previsioni di consenso salvate localmente, dettagli più ricchi e comandi compatti. Correzioni e più test.

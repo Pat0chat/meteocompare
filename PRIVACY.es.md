@@ -1,6 +1,6 @@
 # Política de privacidad — MeteoCompare
 
-*Última actualización: 22 de octubre de 2026*
+*Última actualización: 19 de diciembre de 2026*
 
 **Langues / Languages / Sprachen / Idiomas / Lingue:** [Français](PRIVACY.md) · [English](PRIVACY.en.md) · [Deutsch](PRIVACY.de.md) · [Español](PRIVACY.es.md) · [Italiano](PRIVACY.it.md)
 
@@ -109,6 +109,26 @@ Android puede hacer una copia de estos elementos o transferirlos a tu cuenta o d
 Las bases Room de caché meteorológica, la caché HTTP de `cacheDir` y los demás archivos no incluidos expresamente en las reglas de copia de seguridad no forman parte de esta copia selectiva.
 
 Al desinstalar la aplicación se eliminan los datos locales presentes en el dispositivo. Las copias de seguridad de Android ya creadas siguen gestionadas por Android y por la configuración de tu cuenta.
+
+### Archivo de pronósticos y diagnóstico de red (v1.28.0)
+
+El archivo de pronósticos de consenso anteriores es privado y local, excluido
+de las copias de seguridad de Android. Contiene la identidad y las coordenadas
+del favorito, los pronósticos guardados y las fechas de captura. Se limita a
+cinco días anteriores y cinco posteriores, además de hoy, y a 32 archivos de
+128 KiB como máximo. Se limpia al eliminar una ciudad y no se genera para la
+ubicación actual ni para lugares exclusivos de widgets. Consultarlo no inicia
+solicitudes ni transferencias.
+
+El diagnóstico de red conserva hasta 60 entradas en memoria durante la sesión
+del proceso de la aplicación. El informe excluye nombres buscados, coordenadas,
+URL, direcciones IP, contenidos de solicitudes/respuestas, mensajes de
+excepción sin procesar e identificadores personales. Incluye la versión de
+la aplicación, el nivel de API de Android, servicios, categorías de error, fases
+y metadatos técnicos de conexión. No se guarda en disco ni se envía
+automáticamente. Si decides copiarlo, se coloca en el portapapeles de Android;
+tú decides si lo compartes, y su tratamiento posterior depende del sistema y
+del destinatario elegido.
 
 ## 6. Permisos de Android
 
