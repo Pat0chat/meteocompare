@@ -263,3 +263,11 @@ private fun ConvergenceRingPreview() {
         }
     }
 }
+
+@MeteoComponentPreview
+@Composable
+private fun NetworkDiagnosticsCopyButtonPreview() {
+    MeteoPreviewSurface {
+        NetworkDiagnosticsCopyButton()
+    }
+}

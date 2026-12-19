@@ -30,6 +30,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.meteocompare.app.ui.components.NetworkDiagnosticsCopyButton
+import com.meteocompare.app.core.network.NetworkService
 import com.meteocompare.app.R
 import com.meteocompare.app.domain.model.City
 import com.meteocompare.app.ui.components.CitySearchLocationDetails
@@ -86,12 +88,13 @@ fun AddCitySheet(
             // Contenu : trois états possibles
             when {
                 state.error != null -> {
-                    Box(modifier = Modifier.padding(16.dp).testTag(TAG_ADD_CITY_ERROR)) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(16.dp).testTag(TAG_ADD_CITY_ERROR)) {
                         Text(
                             text = state.error,
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodyMedium
                         )
+                        NetworkDiagnosticsCopyButton(service = NetworkService.GEOCODING)
                     }
                 }
                 state.isSearching -> {

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="error_network_dns">Errore DNS: impossibile risolvere il nome del server.</string>
+    <string name="error_network_connect">Impossibile stabilire una connessione con il server.</string>
+    <string name="error_network_tls">Connessione sicura non riuscita (TLS o certificato).</string>
+    <string name="error_network_protocol">Errore del protocollo di rete.</string>
+    <string name="error_network_read">Lettura della risposta del server interrotta.</string>
+    <string name="error_network_invalid_response">Risposta del server non valida o incompatibile.</string>
+    <string name="network_diagnostics_title">Diagnostica di rete</string>
+    <string name="network_diagnostics_description">Il rapporto contiene gli ultimi tentativi di connessione della sessione, senza nomi di città, coordinate, indirizzi IP, URL o identificativi personali. Rimane in memoria e non viene mai inviato automaticamente.</string>
+    <string name="network_diagnostics_copy">Copia rapporto di rete</string>
+    <string name="network_diagnostics_copied">Rapporto di rete copiato</string>
+    <string name="network_diagnostics_copy_failed">Impossibile copiare il rapporto di rete</string>
+</resources>

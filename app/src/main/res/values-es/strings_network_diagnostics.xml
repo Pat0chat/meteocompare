@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="error_network_dns">Error de DNS: no se pudo resolver el nombre del servidor.</string>
+    <string name="error_network_connect">No se pudo establecer una conexión con el servidor.</string>
+    <string name="error_network_tls">Error de conexión segura (TLS o certificado).</string>
+    <string name="error_network_protocol">Error de protocolo de red.</string>
+    <string name="error_network_read">Se interrumpió la lectura de la respuesta del servidor.</string>
+    <string name="error_network_invalid_response">Respuesta del servidor no válida o incompatible.</string>
+    <string name="network_diagnostics_title">Diagnóstico de red</string>
+    <string name="network_diagnostics_description">El informe contiene los intentos de conexión recientes de esta sesión, sin nombres de ciudades, coordenadas, direcciones IP, URL ni identificadores personales. Permanece en memoria y nunca se envía automáticamente.</string>
+    <string name="network_diagnostics_copy">Copiar informe de red</string>
+    <string name="network_diagnostics_copied">Informe de red copiado</string>
+    <string name="network_diagnostics_copy_failed">No se pudo copiar el informe de red</string>
+</resources>

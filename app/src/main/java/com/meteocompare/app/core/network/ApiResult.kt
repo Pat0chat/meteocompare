@@ -54,13 +54,19 @@ suspend inline fun <T> apiCall(
  * Avant on hardcodait du français ; maintenant on lit les string resources
  * pour matcher la langue courante (FR/EN selon la sélection user).
  */
-fun Throwable.toUserMessage(context: Context): String = when (this) {
-    is java.net.SocketTimeoutException -> context.getString(R.string.error_timeout)
-    // DNS, TLS, I/O and connection failures are not proof that the device is offline.
-    // Repositories use error_no_network for their explicit connectivity guard.
-    is java.io.IOException -> context.getString(R.string.error_connection_unreachable)
-    is retrofit2.HttpException -> context.getString(R.string.error_server, code())
-    // Les détails de parsing/implémentation ne doivent pas être exposés dans
-    // l'interface. Ils restent disponibles dans les logs debug/Crash reports.
-    else -> context.getString(R.string.error_unknown)
+fun Throwable.toUserMessage(context: Context): String = when (networkErrorCategory()) {
+    NetworkErrorCategory.OFFLINE -> context.getString(R.string.error_no_network)
+    NetworkErrorCategory.DNS -> context.getString(R.string.error_network_dns)
+    NetworkErrorCategory.CONNECT -> context.getString(R.string.error_network_connect)
+    NetworkErrorCategory.TLS -> context.getString(R.string.error_network_tls)
+    NetworkErrorCategory.TIMEOUT -> context.getString(R.string.error_timeout)
+    NetworkErrorCategory.HTTP -> networkHttpStatus()?.let {
+        context.getString(R.string.error_server, it)
+    } ?: context.getString(R.string.error_unknown)
+    NetworkErrorCategory.PROTOCOL -> context.getString(R.string.error_network_protocol)
+    NetworkErrorCategory.RESPONSE_READ -> context.getString(R.string.error_network_read)
+    NetworkErrorCategory.INVALID_RESPONSE -> context.getString(R.string.error_network_invalid_response)
+    // An I/O error is not proof that Android has no Internet connection.
+    NetworkErrorCategory.IO -> context.getString(R.string.error_connection_unreachable)
+    NetworkErrorCategory.UNKNOWN, NetworkErrorCategory.CANCELLED -> context.getString(R.string.error_unknown)
 }

@@ -7,6 +7,8 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.meteocompare.app.R
 import com.meteocompare.app.core.locale.applyPersistedLocale
 import com.meteocompare.app.core.network.ApiResult
+import com.meteocompare.app.core.network.NetworkDiagnostics
+import com.meteocompare.app.core.network.NetworkService
 import com.meteocompare.app.core.network.NetworkMonitor
 import com.meteocompare.app.core.network.apiCall
 import com.meteocompare.app.core.network.toUserMessage
@@ -76,6 +78,7 @@ class MarineRepositoryImpl @Inject constructor(
                 // La page détail peut relire un cache même expiré hors ligne,
                 // mais une activation / actualisation forcée exige une validation réseau fraîche.
                 if (!forceRefresh && cached != null) return@withLock ApiResult.Success(cached)
+                NetworkDiagnostics.store.recordOffline(NetworkService.MARINE)
                 return@withLock ApiResult.Error(
                     IOException("No network"),
                     localizedContext.getString(R.string.error_no_network)
@@ -89,6 +92,8 @@ class MarineRepositoryImpl @Inject constructor(
                         runCatching { ZoneId.of(tz) }.isSuccess
                     } ?: "auto"
                 ).toDomain(city, fetchedAtEpochMs = clock.millis())
+            }.onError { error, _ ->
+                NetworkDiagnostics.store.recordApplicationFailure(NetworkService.MARINE, error)
             }
             // La disponibilité côtière est elle aussi mise en cache : la Home
             // peut afficher sa pastille sans revalider une ville intérieure à

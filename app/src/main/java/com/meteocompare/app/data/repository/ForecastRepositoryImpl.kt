@@ -4,6 +4,8 @@ import android.content.Context
 import com.meteocompare.app.BuildConfig
 import com.meteocompare.app.R
 import com.meteocompare.app.core.network.ApiResult
+import com.meteocompare.app.core.network.NetworkDiagnostics
+import com.meteocompare.app.core.network.NetworkService
 import com.meteocompare.app.core.network.NetworkMonitor
 import com.meteocompare.app.core.network.toUserMessage
 import com.meteocompare.app.core.util.runSuspendCatching
@@ -551,6 +553,7 @@ class ForecastRepositoryImpl @Inject constructor(
 
         // Court-circuit hors-ligne : évite un timeout de 15s pour rien.
         if (!networkMonitor.isOnline()) {
+            NetworkDiagnostics.store.recordOffline(NetworkService.FORECAST)
             return@withContext ApiResult.Error(
                 IOException("No network"),
                 context.getString(R.string.error_no_network)
@@ -839,6 +842,8 @@ class ForecastRepositoryImpl @Inject constructor(
             response = batched,
             processed = processed
         )
+    }.onFailure { error ->
+        NetworkDiagnostics.store.recordApplicationFailure(NetworkService.FORECAST, error)
     }
 
     private data class BatchAttempt(

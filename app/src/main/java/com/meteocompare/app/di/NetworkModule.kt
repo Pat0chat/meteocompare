@@ -4,6 +4,8 @@ import android.content.Context
 import android.util.Log
 import com.meteocompare.app.BuildConfig
 import com.meteocompare.app.core.network.CanonicalMetricUnitsInterceptor
+import com.meteocompare.app.core.network.NetworkDiagnosticListener
+import com.meteocompare.app.core.network.NetworkService
 import com.meteocompare.app.core.network.MeteoCompareClientHeaderInterceptor
 import com.meteocompare.app.core.network.OpenMeteoClockDebugInterceptor
 import com.meteocompare.app.core.network.OsmCacheDiagnosticsInterceptor
@@ -88,6 +90,7 @@ object NetworkModule {
         }
         return OkHttpClient.Builder()
             .dispatcher(dispatcher)
+            .eventListenerFactory(NetworkDiagnosticListener.factory())
             .addInterceptor(CanonicalMetricUnitsInterceptor())
             .apply {
                 if (BuildConfig.DEBUG) {
@@ -117,6 +120,7 @@ object NetworkModule {
     @MeteoCompareOkHttp
     fun provideMeteoCompareOkHttp(client: OkHttpClient): OkHttpClient =
         client.newBuilder()
+            .eventListenerFactory(NetworkDiagnosticListener.factory(serviceFor = { NetworkService.METEOCOMPARE }))
             .addInterceptor(MeteoCompareClientHeaderInterceptor())
             .build()
 

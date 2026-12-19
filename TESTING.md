@@ -853,3 +853,49 @@ réutiliser les anciens APK ni substituer des résultats de diagnostic aux
 Les mesures obtenues avec le nouveau rendu et le nouveau moteur graphique
 constituent une nouvelle référence ; les comparaisons anciennes restent
 indicatives.
+
+## Network diagnostics (Debug and Release)
+
+The shared OkHttp client attaches a per-call `NetworkDiagnosticListener`
+for the Open-Meteo geocoding, forecast, marine, archive and previous-runs APIs.
+The dedicated MeteoCompare Worker client uses the same listener with its own
+service label. Radar/map tile calls are excluded. It does not send new requests
+or inspect response contents.
+
+To investigate a device-specific problem (preferably with the affected Release
+build):
+
+1. Open the app, reproduce the failed city search, then select **Copy network
+   report** directly under the error. For a forecast failure, use the same
+   action on the Home error card or the full city detail error.
+2. Alternatively, open Settings → About → Network diagnostics to copy the
+   recent attempts for all tracked services in the current app process.
+3. Paste the report into an issue after reviewing it. Do not restart the app
+   before copying: the history is intentionally volatile.
+4. Check the error category and last observed phase (`DNS`, `CONNECT`, `TLS`,
+   `RESPONSE_HEADERS`, `RESPONSE_BODY`, or application-level processing).
+   The report distinguishes HTTP status errors, parsing errors, and explicit
+   offline guards. An OK HTTP call followed by an application error can mean
+   that the bytes arrived but could not be decoded or processed.
+5. The report must not include the searched name, selected city, coordinates,
+   IP addresses, request URL, response body, raw exception message, headers,
+   device ID or stack traces. No report is sent automatically.
+6. Rapidly change the city query and verify cancelled requests do not clutter
+   the report. Retry with Wi-Fi and mobile data. Check that later successful
+   forecasts do not evict the earlier geocoding failure.
+
+A reused connection may skip DNS and TLS callbacks. Retries/parallel connection
+attempts can interleave; the phase is the last observed stage, refined by
+recognizable DNS/TLS/connect exceptions, not a full packet trace. For a normal
+cancelled search no event is retained; an OkHttp call timeout is retained.
+Per service, the report keeps at most two successes, four HTTP/transport
+failures, and four application failures (60 records total, no disk writes).
+
+Focused JVM tests (no external network required by the tests themselves):
+
+```bash
+./gradlew :app:testDebugUnitTest --tests com.meteocompare.app.core.network.NetworkDiagnosticsTest
+```
+
+The existing `AddCitySheetTest` verifies that the copy action is visible on the
+search error. Test the actual clipboard action on a physical Android device.

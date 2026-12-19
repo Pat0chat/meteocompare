@@ -8,6 +8,8 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.meteocompare.app.R
 import com.meteocompare.app.core.locale.applyPersistedLocale
 import com.meteocompare.app.core.network.ApiResult
+import com.meteocompare.app.core.network.NetworkDiagnostics
+import com.meteocompare.app.core.network.NetworkService
 import com.meteocompare.app.core.network.NetworkMonitor
 import com.meteocompare.app.core.network.apiCall
 import com.meteocompare.app.core.util.runSuspendCatching
@@ -90,6 +92,7 @@ class CityRepositoryImpl @Inject constructor(
             // Court-circuit hors-ligne — évite un timeout 30s sur chaque keystroke
             // déclenchant la recherche debounced.
             if (!networkMonitor.isOnline()) {
+                NetworkDiagnostics.store.recordOffline(NetworkService.GEOCODING)
                 return@withContext ApiResult.Error(
                     IOException("No network"),
                     localizedContext.getString(R.string.error_no_network)
@@ -104,6 +107,8 @@ class CityRepositoryImpl @Inject constructor(
                     .results
                     .orEmpty()
                     .map { it.toDomain() }
+            }.onError { error, _ ->
+                NetworkDiagnostics.store.recordApplicationFailure(NetworkService.GEOCODING, error)
             }
         }
 

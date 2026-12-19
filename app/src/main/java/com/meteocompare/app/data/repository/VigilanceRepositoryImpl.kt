@@ -7,6 +7,8 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.meteocompare.app.core.locale.applyPersistedLocale
 import com.meteocompare.app.core.network.ApiResult
+import com.meteocompare.app.core.network.NetworkDiagnostics
+import com.meteocompare.app.core.network.NetworkService
 import com.meteocompare.app.core.network.NetworkMonitor
 import com.meteocompare.app.core.network.apiCall
 import com.meteocompare.app.core.network.toUserMessage
@@ -141,6 +143,7 @@ class VigilanceRepositoryImpl @Inject constructor(
                     ApiResult.Success(domain)
                 }
                 is ApiResult.Error -> {
+                    NetworkDiagnostics.store.recordApplicationFailure(NetworkService.METEOCOMPARE, result.exception)
                     cached?.takeIf {
                         cachedAge != null && VigilanceCachePolicy.isUsableFallback(cachedAge)
                     }

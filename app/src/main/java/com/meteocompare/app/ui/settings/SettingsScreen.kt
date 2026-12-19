@@ -88,6 +88,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.meteocompare.app.ui.components.NetworkDiagnosticsCopyButton
 import com.meteocompare.app.R
 import com.meteocompare.app.domain.model.Coverage
 import com.meteocompare.app.domain.model.ForecastEngine
@@ -602,6 +603,20 @@ internal fun SettingsContent(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = stringResource(R.string.network_diagnostics_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.network_diagnostics_description),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                NetworkDiagnosticsCopyButton()
 
                 Spacer(Modifier.height(20.dp))
 

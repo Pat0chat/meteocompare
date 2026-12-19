@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="error_network_dns">DNS hatası: sunucu adı çözümlenemedi.</string>
+    <string name="error_network_connect">Sunucuya bağlantı kurulamadı.</string>
+    <string name="error_network_tls">Güvenli bağlantı başarısız (TLS veya sertifika).</string>
+    <string name="error_network_protocol">Ağ protokolü hatası.</string>
+    <string name="error_network_read">Sunucu yanıtı okunurken bağlantı kesildi.</string>
+    <string name="error_network_invalid_response">Geçersiz veya uyumsuz sunucu yanıtı.</string>
+    <string name="network_diagnostics_title">Ağ tanılama</string>
+    <string name="network_diagnostics_description">Rapor, bu oturumdaki son bağlantı denemelerini şehir adları, koordinatlar, IP adresleri, URL’ler veya kişisel tanımlayıcılar olmadan içerir. Bellekte kalır ve hiçbir zaman otomatik olarak gönderilmez.</string>
+    <string name="network_diagnostics_copy">Ağ raporunu kopyala</string>
+    <string name="network_diagnostics_copied">Ağ raporu kopyalandı</string>
+    <string name="network_diagnostics_copy_failed">Ağ raporu kopyalanamadı</string>
+</resources>

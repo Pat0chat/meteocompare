@@ -3,6 +3,8 @@ package com.meteocompare.app.data.repository
 import android.content.Context
 import com.meteocompare.app.R
 import com.meteocompare.app.core.network.ApiResult
+import com.meteocompare.app.core.network.NetworkDiagnostics
+import com.meteocompare.app.core.network.NetworkService
 import com.meteocompare.app.core.network.NetworkMonitor
 import com.meteocompare.app.core.network.apiCall
 import com.meteocompare.app.core.network.toUserMessage
@@ -125,6 +127,7 @@ class ClimateNormalsRepositoryImpl @Inject constructor(
                 return@withContext if (fallbackCache.isNotEmpty()) {
                     ApiResult.Success(fallbackCache.map { it.toDomain() })
                 } else {
+                    NetworkDiagnostics.store.recordOffline(NetworkService.ARCHIVE)
                     ApiResult.Error(
                         IOException("No network"),
                         context.getString(R.string.error_no_network)
@@ -146,6 +149,8 @@ class ClimateNormalsRepositoryImpl @Inject constructor(
                     daily = ClimateArchiveApi.NORMALS_DAILY_VARS,
                     models = NORMALS_REANALYSIS_MODEL
                 )
+            }.onError { error, _ ->
+                NetworkDiagnostics.store.recordApplicationFailure(NetworkService.ARCHIVE, error)
             }
 
             when (result) {

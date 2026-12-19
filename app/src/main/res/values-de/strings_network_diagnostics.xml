@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="error_network_dns">DNS-Fehler: Der Servername konnte nicht aufgelöst werden.</string>
+    <string name="error_network_connect">Die Verbindung zum Server konnte nicht hergestellt werden.</string>
+    <string name="error_network_tls">Sichere Verbindung fehlgeschlagen (TLS oder Zertifikat).</string>
+    <string name="error_network_protocol">Netzwerkprotokollfehler.</string>
+    <string name="error_network_read">Das Lesen der Serverantwort wurde unterbrochen.</string>
+    <string name="error_network_invalid_response">Ungültige oder inkompatible Serverantwort.</string>
+    <string name="network_diagnostics_title">Netzwerkdiagnose</string>
+    <string name="network_diagnostics_description">Der Bericht enthält die letzten Verbindungsversuche dieser Sitzung, ohne Ortsnamen, Koordinaten, IP-Adressen, URLs oder persönliche Kennungen. Er bleibt im Arbeitsspeicher und wird nie automatisch gesendet.</string>
+    <string name="network_diagnostics_copy">Netzwerkbericht kopieren</string>
+    <string name="network_diagnostics_copied">Netzwerkbericht kopiert</string>
+    <string name="network_diagnostics_copy_failed">Netzwerkbericht konnte nicht kopiert werden</string>
+</resources>

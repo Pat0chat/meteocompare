@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="error_network_dns">DNS error: unable to resolve the server name.</string>
+    <string name="error_network_connect">Unable to establish a connection to the server.</string>
+    <string name="error_network_tls">Secure connection failed (TLS or certificate).</string>
+    <string name="error_network_protocol">Network protocol error.</string>
+    <string name="error_network_read">Reading the server response was interrupted.</string>
+    <string name="error_network_invalid_response">Invalid or incompatible server response.</string>
+    <string name="network_diagnostics_title">Network diagnostics</string>
+    <string name="network_diagnostics_description">The report contains recent connection attempts from this session, without city names, coordinates, IP addresses, URLs or personal identifiers. It stays in memory and is never sent automatically.</string>
+    <string name="network_diagnostics_copy">Copy network report</string>
+    <string name="network_diagnostics_copied">Network report copied</string>
+    <string name="network_diagnostics_copy_failed">Unable to copy the network report</string>
+</resources>

@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import com.meteocompare.app.testutil.TestFixtures
+import com.meteocompare.app.ui.components.TAG_COPY_NETWORK_DIAGNOSTICS
 import com.meteocompare.app.ui.theme.MeteoCompareTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -105,6 +106,7 @@ class AddCitySheetTest {
         }
         composeRule.onNodeWithTag(TAG_ADD_CITY_ERROR).assertIsDisplayed()
         composeRule.onNodeWithText("Réseau indisponible").assertIsDisplayed()
+        composeRule.onNodeWithTag(TAG_COPY_NETWORK_DIAGNOSTICS).assertIsDisplayed()
     }
 
     @Test

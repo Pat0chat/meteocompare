@@ -123,6 +123,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.meteocompare.app.ui.components.NetworkDiagnosticsCopyButton
+import com.meteocompare.app.core.network.NetworkService
 import com.meteocompare.app.R
 import com.meteocompare.app.data.worker.BiasHistoryRefreshState
 import com.meteocompare.app.core.locale.forecastConditionLabelRes
@@ -625,6 +627,7 @@ private fun ErrorView(message: String, onRetry: () -> Unit, padding: PaddingValu
                 Spacer(Modifier.width(4.dp))
                 Text(stringResource(R.string.action_retry))
             }
+            NetworkDiagnosticsCopyButton(service = NetworkService.FORECAST)
         }
     }
 }

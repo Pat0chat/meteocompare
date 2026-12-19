@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="error_network_dns">Ошибка DNS: не удалось разрешить имя сервера.</string>
+    <string name="error_network_connect">Не удалось установить соединение с сервером.</string>
+    <string name="error_network_tls">Ошибка защищённого соединения (TLS или сертификат).</string>
+    <string name="error_network_protocol">Ошибка сетевого протокола.</string>
+    <string name="error_network_read">Чтение ответа сервера было прервано.</string>
+    <string name="error_network_invalid_response">Недопустимый или несовместимый ответ сервера.</string>
+    <string name="network_diagnostics_title">Диагностика сети</string>
+    <string name="network_diagnostics_description">Отчёт содержит последние попытки подключения в текущем сеансе без названий городов, координат, IP-адресов, URL и личных идентификаторов. Он хранится в памяти и никогда не отправляется автоматически.</string>
+    <string name="network_diagnostics_copy">Копировать отчёт о сети</string>
+    <string name="network_diagnostics_copied">Отчёт о сети скопирован</string>
+    <string name="network_diagnostics_copy_failed">Не удалось скопировать отчёт о сети</string>
+</resources>
