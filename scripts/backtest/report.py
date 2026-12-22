@@ -1,30 +1,30 @@
-"""Mise en forme Markdown des résultats du banc d'essai."""
+"""Markdown formatting of the test bench results."""
 from __future__ import annotations
 
 from typing import List
 
 LABELS = {
-    'MULTI': 'Multi-consensus (app, défaut)',
-    'SCENARIOS': 'Scénarios (app)',
-    'CALIB_REANALYSE': 'Calibration (app, réanalyse)',
-    'ADAPTIVE_REANALYSE': 'Adaptatif (app, réanalyse)',
-    'CALIB_OBS': 'Calibration, profils sur stations',
-    'ADAPTIVE_OBS': 'Adaptatif, profils sur stations',
-    'DECROISSANT_OBS': 'Proposé : biais décroissant',
-    'DECROISSANT_POIDS_OBS': 'Proposé : biais décroissant + poids',
-    'DECROISSANT_POIDS_OBS_30J': 'Proposé : biais décroissant + poids, 30 jours (app)',
-    'PROBA_RECALIBREE_VILLE': 'Proposé : probabilité recalibrée par ville, 30 j, réanalyse (app)',
-    'EMPIRIQUE_CALIB_OBS': 'Proposé : fourchette empirique autour de la Calibration, 30 j (app)',
-    'MEDIANE_SIMPLE': 'Repère : médiane simple',
-    'ECMWF_SEUL': 'Repère : ECMWF IFS seul',
-    'MEILLEUR_RECENT': 'Repère : meilleur modèle récent',
-    'PROBA_RECALIBREE': 'Proposé : probabilité recalibrée',
-    'EMPIRIQUE': 'Proposé : fourchette empirique',
+    'MULTI': 'Multi-consensus (app, default)',
+    'SCENARIOS': 'Scenarios (app)',
+    'CALIB_REANALYSIS': 'Calibration (app, reanalysis)',
+    'ADAPTIVE_REANALYSIS': 'Adaptive (app, reanalysis)',
+    'CALIB_OBS': 'Calibration, station-based profiles',
+    'ADAPTIVE_OBS': 'Adaptive, station-based profiles',
+    'DECAY_OBS': 'Proposed: decaying bias',
+    'DECAY_WEIGHTS_OBS': 'Proposed: decaying bias + weights',
+    'DECAY_WEIGHTS_OBS_30D': 'Proposed: decaying bias + weights, 30 days (app)',
+    'RECALIBRATED_PROBA_CITY': 'Proposed: probability recalibrated per city, 30 d, reanalysis (app)',
+    'EMPIRICAL_CALIB_OBS': 'Proposed: empirical range around Calibration, 30 d (app)',
+    'SIMPLE_MEDIAN': 'Baseline: plain median',
+    'ECMWF_ONLY': 'Baseline: ECMWF IFS alone',
+    'BEST_RECENT': 'Baseline: best recent model',
+    'RECALIBRATED_PROBA': 'Proposed: recalibrated probability',
+    'EMPIRICAL': 'Proposed: empirical range',
 }
 VARIABLE_TITLES = {
-    'tmax': ('Température maximale', '°C'),
-    'tmin': ('Température minimale', '°C'),
-    'wind': ('Vent moyen maximal', 'km/h'),
+    'tmax': ('Maximum temperature', '°C'),
+    'tmin': ('Minimum temperature', '°C'),
+    'wind': ('Maximum mean wind', 'km/h'),
 }
 
 
@@ -51,31 +51,31 @@ def render(results: dict) -> str:
     config = results['config']
     leads = config['leads']
     lines = [
-        '# Banc d\'essai des moteurs MeteoCompare',
+        '# MeteoCompare engine test bench',
         '',
-        f"Période évaluée : {config['start']} → {config['end']} · échéances J+{', J+'.join(map(str, leads))} · "
-        f"{len(config['cities'])} stations · modèles : sélection par défaut de l'app.",
+        f"Period evaluated: {config['start']} → {config['end']} · lead times D+{', D+'.join(map(str, leads))} · "
+        f"{len(config['cities'])} stations · models: the app's default selection.",
         '',
-        'Vérité terrain : METAR horaires (Tmax, Tmin, vent) et GHCN-Daily (pluie). Erreur = prévision − observation.',
+        'Ground truth: hourly METARs (Tmax, Tmin, wind) and GHCN-Daily (rain). Error = forecast − observation.',
         '',
-        '## La référence de calibration actuelle face aux stations',
+        '## The current calibration reference against the stations',
         '',
-        '| Variable | Écart moyen réanalyse − station | Écart absolu moyen | Jours |',
+        '| Variable | Mean gap reanalysis − station | Mean absolute gap | Days |',
         '|---|---:|---:|---:|',
     ]
-    for variable, label in (('tmax', 'Tmax (°C)'), ('tmin', 'Tmin (°C)'), ('wind', 'Vent max (km/h)'),
-                            ('precip', 'Pluie (mm)')):
+    for variable, label in (('tmax', 'Tmax (°C)'), ('tmin', 'Tmin (°C)'), ('wind', 'Max wind (km/h)'),
+                            ('precip', 'Rain (mm)')):
         gap = results['reference_gap'].get(variable, {})
         if gap.get('n'):
             lines.append(f"| {label} | {gap['bias']:+.2f} | {gap['mae']:.2f} | {gap['n']} |")
     lines.append('')
 
-    order = ['MULTI', 'SCENARIOS', 'CALIB_REANALYSE', 'ADAPTIVE_REANALYSE', 'CALIB_OBS', 'ADAPTIVE_OBS',
-             'DECROISSANT_OBS', 'DECROISSANT_POIDS_OBS', 'DECROISSANT_POIDS_OBS_30J', 'MEDIANE_SIMPLE', 'ECMWF_SEUL', 'MEILLEUR_RECENT']
+    order = ['MULTI', 'SCENARIOS', 'CALIB_REANALYSIS', 'ADAPTIVE_REANALYSIS', 'CALIB_OBS', 'ADAPTIVE_OBS',
+             'DECAY_OBS', 'DECAY_WEIGHTS_OBS', 'DECAY_WEIGHTS_OBS_30D', 'SIMPLE_MEDIAN', 'ECMWF_ONLY', 'BEST_RECENT']
     for variable, (title, unit) in VARIABLE_TITLES.items():
-        lines += [f'## {title} — erreur absolue moyenne ({unit})', '',
-                  'Entre parenthèses : écart relatif au Multi-consensus (négatif = mieux).', '',
-                  '| Méthode | ' + ' | '.join(f'J+{l}' for l in leads) + ' | Villes gagnées J+1 | Biais J+1 |',
+        lines += [f'## {title} — mean absolute error ({unit})', '',
+                  'In parentheses: relative gap to Multi-consensus (negative = better).', '',
+                  '| Method | ' + ' | '.join(f'D+{l}' for l in leads) + ' | Cities won D+1 | Bias D+1 |',
                   '|---|' + '---:|' * len(leads) + '---:|---:|']
         for method in order:
             cells = []
@@ -93,18 +93,18 @@ def render(results: dict) -> str:
             lines.append(f'| {LABELS[method]} | ' + ' | '.join(cells) + f' | {wins} | {bias} |')
         lines.append('')
 
-    lines += ['## Pluie', '', '### Probabilité de pluie — score de Brier (plus bas = mieux)', '',
-              '| Méthode | ' + ' | '.join(f'J+{l}' for l in leads) + ' |', '|---|' + '---:|' * len(leads)]
-    for method in ('MULTI', 'CALIB_REANALYSE', 'ADAPTIVE_REANALYSE', 'CALIB_OBS', 'ADAPTIVE_OBS', 'PROBA_RECALIBREE',
-                   'PROBA_RECALIBREE_VILLE'):
+    lines += ['## Rain', '', '### Rain probability — Brier score (lower = better)', '',
+              '| Method | ' + ' | '.join(f'D+{l}' for l in leads) + ' |', '|---|' + '---:|' * len(leads)]
+    for method in ('MULTI', 'CALIB_REANALYSIS', 'ADAPTIVE_REANALYSIS', 'CALIB_OBS', 'ADAPTIVE_OBS', 'RECALIBRATED_PROBA',
+                   'RECALIBRATED_PROBA_CITY'):
         cells = []
         for lead in leads:
             metric = _get(results, 'precip_brier', lead, method)
             cells.append(f"{metric['rmse'] ** 2:.3f}" if metric.get('n') else '—')
         lines.append(f'| {LABELS[method]} | ' + ' | '.join(cells) + ' |')
-    lines += ['', '### Quantité affichée — erreur absolue moyenne (mm)', '',
-              '| Méthode | ' + ' | '.join(f'J+{l}' for l in leads) + ' |', '|---|' + '---:|' * len(leads)]
-    for method in ('MULTI', 'CALIB_REANALYSE', 'CALIB_OBS'):
+    lines += ['', '### Displayed amount — mean absolute error (mm)', '',
+              '| Method | ' + ' | '.join(f'D+{l}' for l in leads) + ' |', '|---|' + '---:|' * len(leads)]
+    for method in ('MULTI', 'CALIB_REANALYSIS', 'CALIB_OBS'):
         cells = []
         for lead in leads:
             metric = _get(results, 'precip_mm', lead, method)
@@ -113,15 +113,15 @@ def render(results: dict) -> str:
     shifts = {c: s for c, s in config.get('precip_shift_days', {}).items() if s is not None}
     if shifts:
         shifted = sorted(c for c, s in shifts.items() if s)
-        lines += ['', f"Fenêtre GHCN décalée d'un jour pour : {', '.join(shifted) if shifted else 'aucune station'}."]
+        lines += ['', f"GHCN window shifted by one day for: {', '.join(shifted) if shifted else 'no station'}."]
     lines.append('')
 
-    lines += ['## Fourchettes : part des observations à l\'intérieur', '',
-              'La fourchette de l\'app n\'a pas de niveau de confiance déclaré ; la fourchette empirique vise 80 %.', '',
-              '| Variable | Fourchette | ' + ' | '.join(f'J+{l}' for l in leads) + ' | Largeur moyenne J+1 |',
+    lines += ['## Ranges: share of observations inside', '',
+              'The app\'s range has no declared confidence level; the empirical range targets 80 %.', '',
+              '| Variable | Range | ' + ' | '.join(f'D+{l}' for l in leads) + ' | Mean width D+1 |',
               '|---|---|' + '---:|' * len(leads) + '---:|']
     for variable, (title, unit) in VARIABLE_TITLES.items():
-        for kind in ('MULTI', 'CALIB_REANALYSE', 'EMPIRIQUE', 'EMPIRIQUE_CALIB_OBS'):
+        for kind in ('MULTI', 'CALIB_REANALYSIS', 'EMPIRICAL', 'EMPIRICAL_CALIB_OBS'):
             cells = []
             for lead in leads:
                 stat = results['intervals'].get(f'{variable}|{lead}|{kind}', {})

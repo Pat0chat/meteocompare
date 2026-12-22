@@ -1,4 +1,4 @@
-"""Portage Python du moteur V3 : dérive face au Kotlin et comportements de référence."""
+"""Python port of the V3 engine: drift against Kotlin and reference behaviours."""
 import re
 import sys
 import unittest
@@ -19,7 +19,7 @@ def kotlin(relative: str) -> str:
 
 
 class CatalogueDriftTest(unittest.TestCase):
-    """Le portage doit rester aligné sur le catalogue et les lignées de l'app."""
+    """The port must stay aligned with the app's catalogue and lineages."""
 
     def test_api_keys_and_horizons_match_weather_model(self):
         source = kotlin('domain/model/WeatherModel.kt')

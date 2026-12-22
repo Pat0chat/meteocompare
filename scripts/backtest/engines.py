@@ -1,13 +1,13 @@
-"""Portage Python fidèle du moteur de prévision V3 de l'application.
+"""Faithful Python port of the application's V3 forecast engine.
 
-Source Kotlin :
+Kotlin source:
 - app/src/main/java/com/meteocompare/app/domain/usecase/ForecastConsensus.kt
 - app/src/main/java/com/meteocompare/app/domain/usecase/ForecastEngineV3.kt
 
-Ce module ne doit rien « améliorer » : il sert de référence pour mesurer le
-comportement ACTUEL de l'app. Toute divergence avec le Kotlin est un bug,
-détecté par le corpus de parité (voir parity.py et ForecastEngineV3ParityTest).
-Les propositions d'amélioration vivent dans variants.py.
+This module must not "improve" anything: it is the reference used to measure
+the app's CURRENT behaviour. Any divergence from the Kotlin code is a bug,
+caught by the parity corpus (see parity.py and ForecastEngineV3ParityTest).
+Proposed improvements live in variants.py.
 """
 from __future__ import annotations
 
@@ -33,10 +33,10 @@ CONSENSUS_EPS = 1e-12
 
 
 def ksum(values: Iterable[float]) -> float:
-    """Somme naïve de gauche à droite, comme Kotlin `sumOf`.
+    """Naive left-to-right sum, like Kotlin `sumOf`.
 
-    Python 3.12+ compense les erreurs d'arrondi dans `sum()` : les résultats
-    pourraient alors différer du Kotlin dans le dernier bit.
+    Python 3.12+ compensates rounding errors in `sum()`: the results could
+    then differ from Kotlin in the last bit.
     """
     total = 0.0
     for value in values:
@@ -45,7 +45,7 @@ def ksum(values: Iterable[float]) -> float:
 
 
 def kotlin_round(value: float) -> int:
-    """Équivalent de Kotlin `roundToInt` (Math.round : demi vers +∞)."""
+    """Equivalent of Kotlin `roundToInt` (Math.round: half towards +∞)."""
     return math.floor(value + 0.5)
 
 
@@ -574,7 +574,7 @@ def continuous(entries: Sequence[Entry], options: ContinuousOptions = Continuous
     return _multi_consensus(entries, options)
 
 
-# ─────────────────────────────────── Pluie ───────────────────────────────────
+# ─────────────────────────────────── Rain ────────────────────────────────────
 
 @dataclass(frozen=True)
 class PrecipitationRow:

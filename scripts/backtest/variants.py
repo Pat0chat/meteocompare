@@ -1,19 +1,19 @@
-"""Variantes proposées, évaluées à côté du comportement actuel de l'app.
+"""Proposed variants, evaluated next to the app's current behaviour.
 
-Rien ici n'est utilisé par l'application : ce sont des candidats à mesurer
-avant tout portage en Kotlin.
+Nothing here is used by the application: these are candidates to measure
+before any port to Kotlin.
 
-- Biais à décroissance exponentielle : `b ← (1 − α)·b + α·erreur`, démarré à
-  0, donc naturellement prudent tant qu'il y a peu de jours (le poids des
-  données vaut 1 − (1 − α)^n). Aucun seuil brutal à 14 jours.
-- Poids de fiabilité : proportionnels à 1 / erreur quadratique (après
-  correction du biais), ramenés vers 1 tant que l'historique est court,
-  bornés entre 0,5 et 2, puis équilibrés par lignée.
-- Fourchette empirique : centrale + quantiles 10 % / 90 % des erreurs passées
-  de cette même centrale, à cette échéance, dans cette ville.
-- Probabilité de pluie recalibrée : la part de modèles « humides » est
-  convertie en fréquence observée, par classes, sur l'historique récent de
-  tout le panel (table qui pourrait être livrée avec l'app).
+- Exponentially decaying bias: `b ← (1 − α)·b + α·error`, started at 0, so
+  naturally cautious while there are few days (the data weight is
+  1 − (1 − α)^n). No hard threshold at 14 days.
+- Reliability weights: proportional to 1 / squared error (after bias
+  correction), pulled towards 1 while the history is short, bounded between
+  0.5 and 2, then balanced per lineage.
+- Empirical range: central value + 10 % / 90 % quantiles of the past errors
+  of that same central value, at that lead time, in that city.
+- Recalibrated rain probability: the share of "wet" models is converted into
+  an observed frequency, per bin, over the recent history of the whole panel
+  (a table that could ship with the app).
 """
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ class DecayState:
 
 
 class DecaySeries:
-    """États successifs du biais décroissant d'un modèle, indexés par date cible."""
+    """Successive states of a model's decaying bias, indexed by target date."""
 
     def __init__(self, samples: Sequence[Tuple[date, float]], alpha: float = ALPHA):
         self.dates: List[date] = []
@@ -54,7 +54,7 @@ class DecaySeries:
             self.states.append(DecayState(bias, mse, 1.0 - retained))
 
     def as_of(self, issue_date: date) -> Optional[DecayState]:
-        """Dernier état dont la date cible est strictement antérieure à l'émission."""
+        """Last state whose target date is strictly before the issue date."""
         index = bisect.bisect_left(self.dates, issue_date) - 1
         return self.states[index] if index >= 0 else None
 
@@ -102,7 +102,7 @@ def decayed_consensus(entries: Sequence[engines.Entry], states: Dict[str, Option
 
 def empirical_interval(central: float, past_errors: Sequence[float],
                        minimum_samples: int = 10) -> Optional[Tuple[float, float]]:
-    """Fourchette 80 % : centrale + quantiles 10 % et 90 % des erreurs (obs − centrale)."""
+    """80 % range: central value + 10 % and 90 % quantiles of the errors (obs − central value)."""
     if len(past_errors) < minimum_samples:
         return None
     ordered = sorted(past_errors)
@@ -125,7 +125,7 @@ def probability_bin(probability: float) -> int:
 
 def recalibrated_probability(probability: float, history: Sequence[Tuple[float, bool]],
                              prior_weight: float = 4.0) -> float:
-    """Fréquence observée dans la classe de `probability`, tirée vers la valeur brute si peu de cas."""
+    """Observed frequency in the bin of `probability`, pulled towards the raw value when cases are few."""
     target = probability_bin(probability)
     wet = 0
     count = 0

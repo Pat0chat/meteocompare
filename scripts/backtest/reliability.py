@@ -1,9 +1,9 @@
-"""Portage des profils de calibration de l'application.
+"""Port of the application's calibration profiles.
 
-Source Kotlin :
+Kotlin source:
 - domain/model/ModelReliability.kt (ModelReliabilityCalculator.compute)
 - domain/usecase/ForecastEngineContextProvider.kt (buildProfile)
-- data/local/BiasSampleDao.kt (fenêtre [asOf - 30 j, asOf[ par échéance)
+- data/local/BiasSampleDao.kt (window [asOf - 30 d, asOf) per lead time)
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from .engines import ksum, CalibrationProfile, FULL_CALIBRATION_SAMPLES, kotlin_
 MIN_SAMPLES_FOR_BIAS = 14
 WET_DAY_THRESHOLD_MM = 0.1
 
-# (tolérance, échelle MAE, échelle biais, échelle écart-type)
+# (tolerance, MAE scale, bias scale, standard deviation scale)
 SCALES = {
     'TEMPERATURE': (1.5, 2.4, 1.2, 3.0),
     'PRECIPITATION': (1.0, 3.0, 1.5, 4.0),
@@ -111,6 +111,6 @@ def build_profile(variable: str, lead_day: int, samples: Sequence[Sample]) -> Op
 
 def window_samples(history: Dict[date, Sample], issue_date: date,
                    window_days: int = FULL_CALIBRATION_SAMPLES) -> List[Sample]:
-    """Échantillons visibles le jour d'émission : cible dans [émission - 30 j, émission[."""
+    """Samples visible on the issue day: target in [issue - 30 d, issue)."""
     start = issue_date - timedelta(days=window_days)
     return [s for d, s in history.items() if start <= d < issue_date]

@@ -1,8 +1,8 @@
-"""Catalogue des modèles, tel que défini dans l'application.
+"""Model catalogue, as defined in the application.
 
-Miroir de WeatherModel.kt (clé API, couverture, horizon) et de
-ForecastConsensus.groupFor (lignée). scripts/tests/test_backtest_catalogue.py
-compare ce fichier au code Kotlin : toute dérive casse le test.
+Mirror of WeatherModel.kt (API key, coverage, horizon) and of
+ForecastConsensus.groupFor (lineage). scripts/tests/test_backtest_engines.py
+compares this file with the Kotlin code: any drift breaks the test.
 """
 from __future__ import annotations
 
@@ -47,7 +47,7 @@ MODELS: Tuple[Model, ...] = (
 BY_NAME: Dict[str, Model] = {m.name: m for m in MODELS}
 BY_API_KEY: Dict[str, Model] = {m.api_key: m for m in MODELS}
 
-# Sélection activée par défaut dans l'app (WeatherModel.MVP_SELECTION).
+# Selection enabled by default in the app (WeatherModel.MVP_SELECTION).
 DEFAULT_SELECTION: Tuple[str, ...] = (
     'AROME_FRANCE_HD', 'ARPEGE_EUROPE', 'ICON_EU', 'GFS', 'ECMWF',
     'UKMO_GLOBAL', 'ECMWF_AIFS', 'JMA_GSM', 'NCEP_AIGFS',

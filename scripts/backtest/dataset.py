@@ -1,15 +1,15 @@
-"""Construction du jeu de données journalier du banc d'essai.
+"""Builds the daily dataset of the test bench.
 
-Prévisions : reproduction de BootstrapBiasHistoryUseCase. Les séries horaires
-`_previous_dayN` sont agrégées sur la journée civile locale, et une journée
-n'est retenue que si toutes ses heures (23 à 25) sont présentes.
+Forecasts: reproduces BootstrapBiasHistoryUseCase. The hourly
+`_previous_dayN` series are aggregated over the local calendar day, and a day
+is kept only if all its hours (23 to 25) are present.
 
-Observations : journée civile locale reconstruite à partir des METAR, avec un
-relevé par heure (le plus proche de l'heure pleine). Tmax, Tmin et vent max
-sont ainsi définis exactement comme côté prévision (maximum de valeurs
-horaires). La pluie vient de GHCN-Daily, dont la fenêtre de cumul (souvent
-06 h–06 h UTC) ne coïncide pas avec la journée civile : le décalage d'un jour
-qui colle le mieux à la réanalyse est choisi par station et documenté.
+Observations: local calendar day rebuilt from the METARs, with one report per
+hour (the closest to the top of the hour). Tmax, Tmin and max wind are thus
+defined exactly as on the forecast side (maximum of hourly values). Rain
+comes from GHCN-Daily, whose accumulation window (often 06:00–06:00 UTC) does
+not match the calendar day: the one-day shift that best fits the reanalysis
+is chosen per station and documented.
 """
 from __future__ import annotations
 
@@ -33,9 +33,9 @@ class CityData:
     icao: str
     name: str
     timezone: str
-    # forecasts[lead][model][variable][date] = valeur
+    # forecasts[lead][model][variable][date] = value
     forecasts: Dict[int, Dict[str, Dict[str, Dict[date, float]]]] = field(default_factory=dict)
-    # observed / reanalysis[variable][date] = valeur
+    # observed / reanalysis[variable][date] = value
     observed: Dict[str, Dict[date, float]] = field(default_factory=dict)
     reanalysis: Dict[str, Dict[date, float]] = field(default_factory=dict)
     precip_shift_days: Optional[int] = None
@@ -102,7 +102,7 @@ def aggregate_previous_runs(hourly: Dict[str, list], models: Sequence[str], lead
 
 def metar_daily(rows: List[dict], tz_name: str) -> Dict[str, Dict[date, float]]:
     zone = ZoneInfo(tz_name)
-    # Un relevé par heure locale : le plus proche de l'heure pleine.
+    # One report per local hour: the closest to the top of the hour.
     best: Dict[datetime, tuple] = {}
     for row in rows:
         try:

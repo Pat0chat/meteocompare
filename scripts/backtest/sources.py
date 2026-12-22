@@ -1,17 +1,17 @@
-"""Téléchargement des données du banc d'essai, avec cache disque.
+"""Downloads the test bench data, with an on-disk cache.
 
-Sources (toutes gratuites et sans clé) :
-- Open-Meteo Previous Runs : ce que chaque modèle prévoyait 1 à 7 jours avant
-  (exactement l'API utilisée par l'app pour son historique de biais) ;
-- Open-Meteo Archive : la réanalyse que l'app utilise aujourd'hui comme
-  référence de calibration ;
-- Iowa Environmental Mesonet (IEM) : archive mondiale des METAR, relevés
-  horaires de température et de vent des aéroports ;
-- NOAA NCEI GHCN-Daily : cumuls de pluie journaliers des stations
-  synoptiques (les METAR hors États-Unis ne transmettent pas la pluie).
+Sources (all free and keyless):
+- Open-Meteo Previous Runs: what each model forecast 1 to 7 days ahead
+  (exactly the API the app uses for its bias history);
+- Open-Meteo Archive: the reanalysis the app uses today as its calibration
+  reference;
+- Iowa Environmental Mesonet (IEM): worldwide METAR archive, hourly
+  temperature and wind reports from airports;
+- NOAA NCEI GHCN-Daily: daily rain totals from synoptic stations (METARs
+  outside the United States do not report rain).
 
-Chaque réponse est mise en cache sous un nom dérivé de l'URL : relancer le
-banc d'essai ne refait aucune requête.
+Each response is cached under a name derived from the URL: rerunning the
+test bench makes no request.
 """
 from __future__ import annotations
 
@@ -50,7 +50,7 @@ class Fetcher:
         if path.exists():
             return path.read_bytes()
         if self.offline:
-            raise SourceError(f'Absent du cache (mode hors ligne) : {full}')
+            raise SourceError(f'Not in the cache (offline mode): {full}')
         last_error: Optional[Exception] = None
         for attempt in range(self.retries):
             try:
@@ -67,7 +67,7 @@ class Fetcher:
             except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as error:
                 last_error = error
                 time.sleep(min(30.0, 2.0 ** attempt))
-        raise SourceError(f'Échec après {self.retries} tentatives : {full} ({last_error})')
+        raise SourceError(f'Failed after {self.retries} attempts: {full} ({last_error})')
 
     @staticmethod
     def _raise_for_api_error(body: bytes, url: str) -> None:
@@ -78,7 +78,7 @@ class Fetcher:
         except ValueError:
             return
         if isinstance(payload, dict) and payload.get('error'):
-            raise SourceError(f"Erreur API ({payload.get('reason')}) : {url}")
+            raise SourceError(f"API error ({payload.get('reason')}): {url}")
 
 
 def _chunks(start: date, end: date, days: int) -> Iterable[tuple]:
@@ -91,7 +91,7 @@ def _chunks(start: date, end: date, days: int) -> Iterable[tuple]:
 
 def previous_runs(fetcher: Fetcher, lat: float, lon: float, timezone: str, model_keys: Sequence[str],
                   leads: Sequence[int], start: date, end: date, chunk_days: int = 31) -> Dict[str, list]:
-    """Séries horaires `<variable>_previous_day<lead>_<modèle>` fusionnées sur la période."""
+    """Hourly `<variable>_previous_day<lead>_<model>` series merged over the period."""
     hourly_vars = ','.join(f'{var}_previous_day{lead}' for lead in leads
                            for var in ('temperature_2m', 'precipitation', 'wind_speed_10m'))
     chunks = []
@@ -124,7 +124,7 @@ def reanalysis_daily(fetcher: Fetcher, lat: float, lon: float, timezone: str,
 
 
 def metar_hourly(fetcher: Fetcher, icao: str, start: date, end: date) -> List[dict]:
-    """Relevés METAR de routine en UTC : température (°C) et vent moyen (nœuds)."""
+    """Routine METAR reports in UTC: temperature (°C) and mean wind (knots)."""
     last = end + timedelta(days=1)
     body = fetcher.get('https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py', {
         'station': icao, 'data': ['tmpc', 'sknt'],

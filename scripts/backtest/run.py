@@ -1,12 +1,13 @@
-"""Banc d'essai des moteurs de prévision MeteoCompare.
+"""Test bench for the MeteoCompare forecast engines.
 
-Rejoue, jour par jour et sans regarder l'avenir, ce que l'app aurait affiché
-pour chaque ville du panel, puis le compare aux observations des stations.
+Replays, day by day and without looking at the future, what the app would
+have displayed for each city of the panel, then compares it with the station
+observations.
 
     python3 -m scripts.backtest.run --start 2026-05-01 --end 2026-09-30
 
-Le premier lancement télécharge les données (cache dans build/backtest-cache) ;
-les suivants tournent hors ligne avec --offline.
+The first run downloads the data (cached in build/backtest-cache); later
+runs work offline with --offline.
 """
 from __future__ import annotations
 
@@ -27,20 +28,20 @@ from .sources import Fetcher, SourceError
 
 WARMUP_DAYS = 37
 CONTINUOUS = {
-    # variable : (variable de biais app, serré, large, minimum, calibrée par l'app)
+    # variable: (app bias variable, tight, wide, minimum, calibrated by the app)
     'tmax': ('TEMPERATURE', 0.5, 3.0, None, True),
     'tmin': ('TEMPERATURE', 0.5, 3.0, None, False),
     'wind': ('WIND_SPEED', 2.0, 12.0, 0.0, True),
 }
 METHODS = (
-    'MULTI', 'SCENARIOS', 'CALIB_REANALYSE', 'ADAPTIVE_REANALYSE',
-    'CALIB_OBS', 'ADAPTIVE_OBS', 'DECROISSANT_OBS', 'DECROISSANT_POIDS_OBS',
-    'DECROISSANT_POIDS_OBS_30J', 'MEDIANE_SIMPLE', 'ECMWF_SEUL', 'MEILLEUR_RECENT',
+    'MULTI', 'SCENARIOS', 'CALIB_REANALYSIS', 'ADAPTIVE_REANALYSIS',
+    'CALIB_OBS', 'ADAPTIVE_OBS', 'DECAY_OBS', 'DECAY_WEIGHTS_OBS',
+    'DECAY_WEIGHTS_OBS_30D', 'SIMPLE_MEDIAN', 'ECMWF_ONLY', 'BEST_RECENT',
 )
-PRECIP_METHODS = ('MULTI', 'CALIB_REANALYSE', 'ADAPTIVE_REANALYSE', 'CALIB_OBS', 'ADAPTIVE_OBS',
-                  'PROBA_RECALIBREE', 'PROBA_RECALIBREE_VILLE')
-INTERVALS = ('MULTI', 'CALIB_REANALYSE', 'EMPIRIQUE', 'EMPIRIQUE_CALIB_OBS')
-# L'app ne conserve que 30 jours d'historique par ville (purge à 35 jours).
+PRECIP_METHODS = ('MULTI', 'CALIB_REANALYSIS', 'ADAPTIVE_REANALYSIS', 'CALIB_OBS', 'ADAPTIVE_OBS',
+                  'RECALIBRATED_PROBA', 'RECALIBRATED_PROBA_CITY')
+INTERVALS = ('MULTI', 'CALIB_REANALYSIS', 'EMPIRICAL', 'EMPIRICAL_CALIB_OBS')
+# The app keeps only 30 days of history per city (purged at 35 days).
 APP_WINDOW_DAYS = 30
 
 
@@ -88,7 +89,7 @@ def evaluate(cities: List[CityData], leads, eval_start: date, eval_end: date) ->
     city_metrics = defaultdict(Metric)         # (var, lead, method, icao)
     interval_stats = defaultdict(lambda: [0, 0, 0.0])  # (var, lead, kind) -> n, inside, width
     precip_records = []
-    reference_gap = defaultdict(Metric)        # var -> réanalyse − observation
+    reference_gap = defaultdict(Metric)        # var -> reanalysis − observation
     days = [eval_start + timedelta(days=i) for i in range((eval_end - eval_start).days + 1)]
 
     for city in cities:
@@ -125,9 +126,9 @@ def evaluate(cities: List[CityData], leads, eval_start: date, eval_end: date) ->
                         'MULTI': engines.continuous(entries, options),
                         'SCENARIOS': engines.continuous(entries, engines.ContinuousOptions(
                             engine=engines.SCENARIOS, tight=tight, wide=wide, min=minimum)),
-                        'CALIB_REANALYSE': engines.continuous(entries, engines.ContinuousOptions(
+                        'CALIB_REANALYSIS': engines.continuous(entries, engines.ContinuousOptions(
                             engine=engines.CALIBRATION, calibration=prof_rea, tight=tight, wide=wide, min=minimum)),
-                        'ADAPTIVE_REANALYSE': engines.continuous(entries, engines.ContinuousOptions(
+                        'ADAPTIVE_REANALYSIS': engines.continuous(entries, engines.ContinuousOptions(
                             engine=engines.ADAPTIVE, calibration=prof_rea, tight=tight, wide=wide, min=minimum)),
                         'CALIB_OBS': engines.continuous(entries, engines.ContinuousOptions(
                             engine=engines.CALIBRATION, calibration=prof_obs, tight=tight, wide=wide, min=minimum)),
@@ -137,25 +138,25 @@ def evaluate(cities: List[CityData], leads, eval_start: date, eval_end: date) ->
                     centrals = {name: result.central for name, result in results.items()}
                     states = {e.model: decay[e.model].as_of(issue) if e.model in decay else None
                               for e in entries}
-                    centrals['DECROISSANT_OBS'] = variants.decayed_consensus(
+                    centrals['DECAY_OBS'] = variants.decayed_consensus(
                         entries, states, tight, wide, skill_weights=False, minimum=minimum)
-                    centrals['DECROISSANT_POIDS_OBS'] = variants.decayed_consensus(
+                    centrals['DECAY_WEIGHTS_OBS'] = variants.decayed_consensus(
                         entries, states, tight, wide, skill_weights=True, minimum=minimum)
-                    # Même variante, avec seulement les 30 jours que l'app conserve.
+                    # Same variant, with only the 30 days the app keeps.
                     since = issue - timedelta(days=APP_WINDOW_DAYS)
                     states_30 = {}
                     for entry in entries:
                         window = [(d, e) for d, e in errors_obs.get(entry.model, []) if since <= d < issue]
                         states_30[entry.model] = variants.DecaySeries(window).as_of(issue) if window else None
-                    centrals['DECROISSANT_POIDS_OBS_30J'] = variants.decayed_consensus(
+                    centrals['DECAY_WEIGHTS_OBS_30D'] = variants.decayed_consensus(
                         entries, states_30, tight, wide, skill_weights=True, minimum=minimum)
                     values = sorted(e.value for e in entries)
                     middle = len(values) // 2
-                    centrals['MEDIANE_SIMPLE'] = (values[middle] if len(values) % 2
+                    centrals['SIMPLE_MEDIAN'] = (values[middle] if len(values) % 2
                                                   else (values[middle - 1] + values[middle]) / 2)
                     ecmwf = by_model.get('ECMWF', {}).get(variable, {}).get(day)
-                    centrals['ECMWF_SEUL'] = ecmwf
-                    centrals['MEILLEUR_RECENT'] = _best_recent(entries, hist_obs, issue) or centrals['MULTI']
+                    centrals['ECMWF_ONLY'] = ecmwf
+                    centrals['BEST_RECENT'] = _best_recent(entries, hist_obs, issue) or centrals['MULTI']
 
                     for name, central in centrals.items():
                         if central is None:
@@ -163,24 +164,24 @@ def evaluate(cities: List[CityData], leads, eval_start: date, eval_end: date) ->
                         metrics[(variable, lead, name)].add(central - truth)
                         city_metrics[(variable, lead, name, city.icao)].add(central - truth)
 
-                    # Fourchettes : celles de l'app et la fourchette empirique proposée.
+                    # Ranges: the app's own and the proposed empirical range.
                     for kind, interval in (('MULTI', results['MULTI'].interval),
-                                           ('CALIB_REANALYSE', results['CALIB_REANALYSE'].interval)):
+                                           ('CALIB_REANALYSIS', results['CALIB_REANALYSIS'].interval)):
                         _record_interval(interval_stats, (variable, lead, kind), interval.low, interval.high, truth)
-                    best = centrals['DECROISSANT_POIDS_OBS']
+                    best = centrals['DECAY_WEIGHTS_OBS']
                     window = [e for d, e in past_errors if issue - timedelta(days=30) <= d < issue]
                     empirical = variants.empirical_interval(best, window) if best is not None else None
                     if empirical:
-                        _record_interval(interval_stats, (variable, lead, 'EMPIRIQUE'), empirical[0],
+                        _record_interval(interval_stats, (variable, lead, 'EMPIRICAL'), empirical[0],
                                          empirical[1], truth)
                     if best is not None:
                         past_errors.append((day, truth - best))
-                    # Fourchette empirique autour de la centrale Calibration (ce que l'app calcule).
+                    # Empirical range around the Calibration central value (what the app computes).
                     calib = centrals['CALIB_OBS']
                     window = [e for d, e in past_calib_errors if issue - timedelta(days=APP_WINDOW_DAYS) <= d < issue]
                     empirical = variants.empirical_interval(calib, window) if calib is not None else None
                     if empirical:
-                        _record_interval(interval_stats, (variable, lead, 'EMPIRIQUE_CALIB_OBS'), empirical[0],
+                        _record_interval(interval_stats, (variable, lead, 'EMPIRICAL_CALIB_OBS'), empirical[0],
                                          empirical[1], truth)
                     if calib is not None:
                         past_calib_errors.append((day, truth - calib))
@@ -234,12 +235,12 @@ def _precipitation(city: CityData, lead: int, days, metrics, city_metrics, recor
             continue
         issue = day - timedelta(days=lead)
         wet = truth > 0.1
-        profiles = {'REANALYSE': _profiles(hist_rea, 'PRECIPITATION', lead, issue),
+        profiles = {'REANALYSIS': _profiles(hist_rea, 'PRECIPITATION', lead, issue),
                     'OBS': _profiles(hist_obs, 'PRECIPITATION', lead, issue)}
         results = {
             'MULTI': engines.precipitation(rows, engines.MULTI_CONSENSUS),
-            'CALIB_REANALYSE': engines.precipitation(rows, engines.CALIBRATION, calibration=profiles['REANALYSE']),
-            'ADAPTIVE_REANALYSE': engines.precipitation(rows, engines.ADAPTIVE, calibration=profiles['REANALYSE']),
+            'CALIB_REANALYSIS': engines.precipitation(rows, engines.CALIBRATION, calibration=profiles['REANALYSIS']),
+            'ADAPTIVE_REANALYSIS': engines.precipitation(rows, engines.ADAPTIVE, calibration=profiles['REANALYSIS']),
             'CALIB_OBS': engines.precipitation(rows, engines.CALIBRATION, calibration=profiles['OBS']),
             'ADAPTIVE_OBS': engines.precipitation(rows, engines.ADAPTIVE, calibration=profiles['OBS']),
         }
@@ -275,19 +276,19 @@ def _recalibrate_precipitation(records, metrics, city_metrics, window_days: int 
             start = record['issue'] - timedelta(days=window_days)
             history = [(r['p'], r['wet']) for r in items if start <= r['day'] < record['issue']]
             p = variants.recalibrated_probability(record['p'], history)
-            metrics[('precip_brier', lead, 'PROBA_RECALIBREE')].add((p - record['wet']) ** 2)
-            city_metrics[('precip_brier', lead, 'PROBA_RECALIBREE', record['city'])].add((p - record['wet']) ** 2)
-            # Ce que l'app peut faire : sa ville, ses 30 derniers jours, pluie de la réanalyse.
+            metrics[('precip_brier', lead, 'RECALIBRATED_PROBA')].add((p - record['wet']) ** 2)
+            city_metrics[('precip_brier', lead, 'RECALIBRATED_PROBA', record['city'])].add((p - record['wet']) ** 2)
+            # What the app can do: its own city, its last 30 days, rain from the reanalysis.
             since = record['issue'] - timedelta(days=APP_WINDOW_DAYS)
             local = [(r['p'], r['wet_reanalysis']) for r in items
                      if r['city'] == record['city'] and since <= r['day'] < record['issue']
                      and r['wet_reanalysis'] is not None]
             p_city = variants.recalibrated_probability(record['p'], local)
-            metrics[('precip_brier', lead, 'PROBA_RECALIBREE_VILLE')].add((p_city - record['wet']) ** 2)
-            city_metrics[('precip_brier', lead, 'PROBA_RECALIBREE_VILLE', record['city'])].add(
+            metrics[('precip_brier', lead, 'RECALIBRATED_PROBA_CITY')].add((p_city - record['wet']) ** 2)
+            city_metrics[('precip_brier', lead, 'RECALIBRATED_PROBA_CITY', record['city'])].add(
                 (p_city - record['wet']) ** 2)
             if record['amount'] is not None:
-                metrics[('precip_mm', lead, 'PROBA_RECALIBREE')].add(record['amount'] - record['truth'])
+                metrics[('precip_mm', lead, 'RECALIBRATED_PROBA')].add(record['amount'] - record['truth'])
 
 
 def main() -> None:
@@ -295,9 +296,9 @@ def main() -> None:
     parser.add_argument('--start', type=date.fromisoformat, default=date(2026, 5, 1))
     parser.add_argument('--end', type=date.fromisoformat, default=date(2026, 9, 30))
     parser.add_argument('--leads', default='1,3,5,7')
-    parser.add_argument('--stations', default='', help='Liste ICAO séparée par des virgules (défaut : tout le panel)')
+    parser.add_argument('--stations', default='', help='Comma-separated ICAO list (default: the whole panel)')
     parser.add_argument('--cache-dir', default='build/backtest-cache')
-    parser.add_argument('--offline', action='store_true', help='Utiliser uniquement le cache')
+    parser.add_argument('--offline', action='store_true', help='Use the cache only')
     parser.add_argument('--json', default='build/backtest/results.json')
     parser.add_argument('--report', default='build/backtest/report.md')
     args = parser.parse_args()
@@ -313,7 +314,7 @@ def main() -> None:
             cities.append(load_city(fetcher, station, DEFAULT_SELECTION, leads,
                                     args.start - timedelta(days=WARMUP_DAYS), args.end))
         except SourceError as error:
-            print(f"{station['icao']} ignorée : {error}")
+            print(f"{station['icao']} skipped: {error}")
     results = evaluate(cities, leads, args.start, args.end)
     results['config'] = {'start': args.start.isoformat(), 'end': args.end.isoformat(), 'leads': leads,
                          'models': DEFAULT_SELECTION, 'cities': [c.icao for c in cities],

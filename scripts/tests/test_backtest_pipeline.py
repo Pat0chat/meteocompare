@@ -1,4 +1,4 @@
-"""Banc d'essai : agrégation des données et variantes proposées (hors ligne)."""
+"""Test bench: data aggregation and proposed variants (offline)."""
 import csv
 import sys
 import unittest

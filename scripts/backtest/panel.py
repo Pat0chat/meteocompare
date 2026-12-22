@@ -1,12 +1,12 @@
-"""Panel de villes du banc d'essai.
+"""City panel of the test bench.
 
-Chaque point est placé SUR la station d'observation (aéroport) : on mesure
-ainsi la qualité des prévisions, sans mélanger l'écart de représentativité
-entre un centre-ville et sa station la plus proche.
+Each point is placed ON the observation station (airport): this measures
+forecast quality, without mixing in the representativeness gap between a
+city centre and its nearest station.
 
-`python3 -m scripts.backtest.panel --refresh` reconstruit panel.json :
-coordonnées METAR (aviationweather.gov) et station GHCN-Daily la plus proche
-qui publie la pluie (moins de 25 km et 150 m de dénivelé).
+`python3 -m scripts.backtest.panel --refresh` rebuilds panel.json:
+METAR coordinates (aviationweather.gov) and the nearest GHCN-Daily station
+that publishes rain (less than 25 km away and 150 m of elevation difference).
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from .sources import USER_AGENT, Fetcher, ghcn_daily
 
 PANEL_FILE = Path(__file__).with_name('panel.json')
 
-# (ICAO, nom, fuseau) : France d'abord, puis tous les continents et climats.
+# (ICAO, name, time zone): France first, then every continent and climate.
 STATIONS = (
     ('LFPO', 'Paris-Orly', 'Europe/Paris'),
     ('LFLL', 'Lyon', 'Europe/Paris'),
@@ -31,7 +31,7 @@ STATIONS = (
     ('LFST', 'Strasbourg', 'Europe/Paris'),
     ('LFMN', 'Nice', 'Europe/Paris'),
     ('LFLS', 'Grenoble', 'Europe/Paris'),
-    ('EGLL', 'Londres', 'Europe/London'),
+    ('EGLL', 'London', 'Europe/London'),
     ('EDDM', 'Munich', 'Europe/Berlin'),
     ('LEMD', 'Madrid', 'Europe/Madrid'),
     ('LIRF', 'Rome', 'Europe/Rome'),
@@ -78,8 +78,8 @@ def refresh(cache_dir: Path) -> list:
     with urllib.request.urlopen(request, timeout=60) as response:
         info = {row['icaoId']: row for row in json.loads(response.read())}
     inventory = _ghcn_inventory(fetcher)
-    # GHCN-Daily publie avec plusieurs semaines de retard : on vérifie la
-    # présence de la pluie sur la période d'évaluation par défaut.
+    # GHCN-Daily publishes several weeks late: check that rain is present
+    # over the default evaluation period.
     probe_start, probe_end = date(2026, 5, 1), date(2026, 9, 30)
     panel = []
     for icao, name, timezone in STATIONS:

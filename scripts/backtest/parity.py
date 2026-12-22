@@ -1,14 +1,13 @@
-"""Corpus de parité entre le portage Python et le moteur Kotlin.
+"""Parity corpus between the Python port and the Kotlin engine.
 
-Les cas sont tirés d'un générateur pseudo-aléatoire à graine fixe (dont des
-situations à deux camps, des profils de calibration partiels et des valeurs
-bornées), puis calculés par le portage Python. ForecastEngineV3ParityTest
-recalcule chaque cas avec le code Kotlin de l'application : si les deux
-implémentations divergent, la CI échoue et le banc d'essai ne mesure plus
-l'app.
+The cases are drawn from a fixed-seed pseudo-random generator (including
+two-camp situations, partial calibration profiles and bounded values), then
+computed by the Python port. ForecastEngineV3ParityTest recomputes each case
+with the application's Kotlin code: if the two implementations diverge, CI
+fails and the test bench no longer measures the app.
 
-    python3 -m scripts.backtest.parity          # régénère
-    python3 -m scripts.backtest.parity --check  # vérifie (CI)
+    python3 -m scripts.backtest.parity          # regenerate
+    python3 -m scripts.backtest.parity --check  # verify (CI)
 """
 from __future__ import annotations
 

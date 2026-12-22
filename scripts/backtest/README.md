@@ -1,151 +1,149 @@
-# Banc d'essai des moteurs de prévision
+# Forecast engine test bench
 
-Ce dossier rejoue, jour par jour, ce que MeteoCompare aurait affiché dans une
-vingtaine de villes, puis le compare à ce que les stations météo ont
-réellement mesuré. Il sert à deux choses :
+This folder replays, day by day, what MeteoCompare would have displayed in
+about twenty cities, then compares it with what the weather stations actually
+measured. It serves two purposes:
 
-1. **mesurer les moteurs actuels** (Multi-consensus, Calibration, Scénarios,
-   Adaptatif) contre des observations réelles, et non contre une réanalyse ;
-2. **évaluer des améliorations avant de les porter en Kotlin** (biais à
-   décroissance, poids de fiabilité, fourchettes calibrées, probabilité de
-   pluie recalibrée, calibration sur stations).
+1. **measure the current engines** (Multi-consensus, Calibration, Scenarios,
+   Adaptive) against real observations, not against a reanalysis;
+2. **evaluate improvements before porting them to Kotlin** (decaying bias,
+   reliability weights, calibrated ranges, recalibrated rain probability,
+   calibration on stations).
 
-Rien ici n'est embarqué dans l'application.
+Nothing here is shipped in the application.
 
-## Premiers résultats (mai–septembre 2026, 20 stations)
+## First results (May–September 2026, 20 stations)
 
-Rapport complet : [`results/2026-05-a-2026-09.md`](results/2026-05-a-2026-09.md).
-Erreur absolue moyenne à J+1, écart relatif au Multi-consensus entre parenthèses :
+Full report: [`results/2026-05-to-2026-09.md`](results/2026-05-to-2026-09.md).
+Mean absolute error at D+1, relative gap to Multi-consensus in parentheses:
 
-| Méthode | Tmax | Tmin | Vent max | Pluie (Brier) |
+| Method | Tmax | Tmin | Max wind | Rain (Brier) |
 |---|---:|---:|---:|---:|
-| Multi-consensus (défaut de l'app) | 0,97 °C | 1,28 °C | 8,1 km/h | 0,111 |
-| Calibration actuelle (réanalyse) | 1,05 (+9 %) | 1,28 (non calibrée) | 8,2 (+2 %) | 0,104 |
-| Adaptatif actuel (réanalyse) | 1,05 (+8 %) | 1,29 (+1 %) | 8,2 (+2 %) | 0,104 |
-| Scénarios | 1,01 (+4 %) | 1,29 (+1 %) | 8,2 (+1 %) | — |
-| Calibration sur stations | 0,79 (−19 %) | 1,01 (−21 %) | 3,6 (−56 %) | 0,089 |
-| Biais décroissant + poids, sur stations | 0,78 (−20 %) | 0,98 (−23 %) | 3,6 (−56 %) | — |
-| Probabilité de pluie recalibrée | — | — | — | 0,071 (−36 %) |
+| Multi-consensus (app default) | 0.97 °C | 1.28 °C | 8.1 km/h | 0.111 |
+| Current Calibration (reanalysis) | 1.05 (+9 %) | 1.28 (not calibrated) | 8.2 (+2 %) | 0.104 |
+| Current Adaptive (reanalysis) | 1.05 (+8 %) | 1.29 (+1 %) | 8.2 (+2 %) | 0.104 |
+| Scenarios | 1.01 (+4 %) | 1.29 (+1 %) | 8.2 (+1 %) | — |
+| Calibration on stations | 0.79 (−19 %) | 1.01 (−21 %) | 3.6 (−56 %) | 0.089 |
+| Decaying bias + weights, on stations | 0.78 (−20 %) | 0.98 (−23 %) | 3.6 (−56 %) | — |
+| Recalibrated rain probability | — | — | — | 0.071 (−36 %) |
 
-Ce que ces chiffres disent :
+What these figures say:
 
-1. **La calibration actuelle dégrade la Tmax à J+1** (+9 %) et n'aide qu'un
-   peu à J+5–J+7. La cause est la référence : face aux stations, la
-   réanalyse est trop froide de 0,5 °C en Tmax et sous-estime le vent max de
-   8 km/h. Corriger les modèles vers elle ajoute ce biais.
-2. **Calibrer sur les observations des stations** fait mieux que le
-   Multi-consensus dans 20 villes sur 20 en Tmax et 18 sur 20 en Tmin
-   (−19 % et −21 % d'erreur), et le biais tombe à presque zéro. Sur le vent, le gain de −56 % vient surtout de l'exposition
-   des anémomètres d'aéroport (voir les limites).
-3. **La méthode d'estimation compte peu à côté de la référence** : biais à
-   décroissance et poids de fiabilité ne gagnent qu'un à deux points de plus
-   que la moyenne sur 30 jours, mais sans seuil à 14 jours.
-4. **Le moteur Adaptatif dilue la calibration** : même avec des profils sur
-   stations, il ne gagne que 7 % en Tmax, contre 19 % pour la Calibration.
-5. **Le moteur Scénarios n'améliore aucune variable journalière** : il est
-   moins bon que le Multi-consensus dans 18 villes sur 20 en Tmax.
-6. **La probabilité de pluie est mal calibrée** : la convertir en fréquence
-   observée par classe réduit le score de Brier de 36 %.
-7. **Les fourchettes de l'app sont trop étroites et le deviennent de plus en
-   plus avec l'échéance** : 74 % des Tmax observées tombent dedans à J+1,
-   56 % à J+7, et seulement 23 % pour le vent. La fourchette empirique tient
-   73–75 % à toutes les échéances.
+1. **The current calibration degrades Tmax at D+1** (+9 %) and helps only a
+   little at D+5–D+7. The cause is the reference: against the stations, the
+   reanalysis is 0.5 °C too cold in Tmax and underestimates max wind by
+   8 km/h. Correcting the models towards it adds that bias.
+2. **Calibrating on station observations** beats Multi-consensus in 20 cities
+   out of 20 in Tmax and 18 out of 20 in Tmin (−19 % and −21 % error), and
+   the bias drops to almost zero. On wind, the −56 % gain comes mostly from
+   the exposure of airport anemometers (see the limitations).
+3. **The estimation method matters little next to the reference**: decaying
+   bias and reliability weights gain only one to two more points than the
+   30-day mean, but without a 14-day threshold.
+4. **The Adaptive engine dilutes the calibration**: even with station-based
+   profiles, it gains only 7 % in Tmax, against 19 % for Calibration.
+5. **The Scenarios engine improves no daily variable**: it is worse than
+   Multi-consensus in 18 cities out of 20 in Tmax.
+6. **The rain probability is poorly calibrated**: converting it into an
+   observed frequency per bin cuts the Brier score by 36 %.
+7. **The app's ranges are too narrow and get more so as the lead time
+   grows**: 74 % of observed Tmax fall inside at D+1, 56 % at D+7, and only
+   23 % for wind. The empirical range holds 73–75 % at every lead time.
 
-### Ce que l'app peut reproduire
+### What the app can reproduce
 
-L'app ne garde que 30 jours d'historique par ville et observe la pluie sur la
-réanalyse. Rejouées dans ces conditions, les variantes donnent :
+The app keeps only 30 days of history per city and observes rain on the
+reanalysis. Replayed under these conditions, the variants give:
 
-- **Tmax calibrée sur stations** : désormais faite par l'app, avec la même
-  définition journalière (`FetchBiasObservationsUseCase`,
-  `MetarDailyMaxTemperature`). Le vent et la pluie restent sur la réanalyse.
-- **Biais décroissant + poids, sur 30 jours** : Tmax 0,78 / 1,02 / 1,40 / 1,92 °C
-  à J+1 / J+3 / J+5 / J+7, contre 0,79 / 1,02 / 1,39 / 1,88 pour la Calibration
-  actuelle sur stations. Aucun gain : la calibration de l'app reste telle quelle.
-- **Probabilité de pluie recalibrée par ville** (30 jours, pluie de la
-  réanalyse) : Brier 0,114 à J+1, moins bon que le Multi-consensus (0,111). Le
-  gain de 36 % venait de l'historique de tout le panel et de la pluie GHCN ;
-  la recalibration n'est pas portée.
-- **Fourchette empirique autour de la Calibration, sur 30 jours** : 73, 72, 71
-  et 72 % des Tmax observées tombent dedans de J+1 à J+7, pour 2,3 °C de large,
-  contre 74 % à J+1 et 56 % à J+7 pour la fourchette actuelle (3,0 °C). C'est la
-  seule de ces trois variantes qui apporte un gain.
+- **Tmax calibrated on stations**: now done by the app, with the same daily
+  definition (`FetchBiasObservationsUseCase`,
+  `MetarDailyMaxTemperature`). Wind and rain stay on the reanalysis.
+- **Decaying bias + weights, over 30 days**: Tmax 0.78 / 1.02 / 1.40 / 1.92 °C
+  at D+1 / D+3 / D+5 / D+7, against 0.79 / 1.02 / 1.39 / 1.88 for the current
+  Calibration on stations. No gain: the app's calibration stays as it is.
+- **Rain probability recalibrated per city** (30 days, rain from the
+  reanalysis): Brier 0.114 at D+1, worse than Multi-consensus (0.111). The
+  36 % gain came from the history of the whole panel and from GHCN rain;
+  the recalibration is not ported.
+- **Empirical range around Calibration, over 30 days**: 73, 72, 71 and 72 %
+  of observed Tmax fall inside from D+1 to D+7, for a width of 2.3 °C,
+  against 74 % at D+1 and 56 % at D+7 for the current range (3.0 °C). It is
+  the only one of these three variants that brings a gain.
 
-## Lancer
+## Running
 
 ```bash
-# Premier lancement : télécharge les données (≈ 20 min, mises en cache dans build/backtest-cache)
+# First run: downloads the data (≈ 20 min, cached in build/backtest-cache)
 python3 -m scripts.backtest.run
 
-# Lancements suivants, sans réseau
+# Later runs, without network
 python3 -m scripts.backtest.run --offline
 
-# Sous-ensemble, autre période ou autres échéances
+# Subset, other period or other lead times
 python3 -m scripts.backtest.run --stations LFPO,LFLL --start 2026-06-01 --end 2026-08-31 --leads 1,2,3
 ```
 
-Le rapport est écrit dans `build/backtest/report.md`, les chiffres bruts dans
+The report is written to `build/backtest/report.md`, the raw figures to
 `build/backtest/results.json`.
 
-## Ce qui est mesuré, et comment
+## What is measured, and how
 
-| Étape | Source | Détail |
+| Step | Source | Detail |
 |---|---|---|
-| Prévisions passées | Open-Meteo Previous Runs | Mêmes requêtes et même agrégation journalière que l'app (`BootstrapBiasHistoryUseCase`) : journée civile locale, toutes les heures présentes. Sélection de modèles par défaut de l'app. |
-| Référence actuelle de l'app | Open-Meteo Archive | Réanalyse utilisée aujourd'hui pour les profils de calibration. |
-| Vérité terrain : Tmax, Tmin, vent | METAR (archive IEM) | Un relevé par heure (le plus proche de l'heure pleine), journée civile locale, au moins 20 heures. Même définition que côté prévision : maximum ou minimum de valeurs horaires. |
-| Vérité terrain : pluie | NOAA GHCN-Daily | Les METAR hors États-Unis ne transmettent pas la pluie. Le cumul GHCN couvre souvent 06 h–06 h UTC : le décalage d'un jour qui colle le mieux est choisi par station et indiqué dans le rapport. |
+| Past forecasts | Open-Meteo Previous Runs | Same requests and same daily aggregation as the app (`BootstrapBiasHistoryUseCase`): local calendar day, all hours present. The app's default model selection. |
+| The app's current reference | Open-Meteo Archive | Reanalysis used today for the calibration profiles. |
+| Ground truth: Tmax, Tmin, wind | METAR (IEM archive) | One report per hour (the closest to the top of the hour), local calendar day, at least 20 hours. Same definition as on the forecast side: maximum or minimum of hourly values. |
+| Ground truth: rain | NOAA GHCN-Daily | METARs outside the United States do not report rain. The GHCN total often covers 06:00–06:00 UTC: the one-day shift that fits best is chosen per station and stated in the report. |
 
-Chaque point du panel est placé **sur l'aéroport** : on mesure la qualité
-des prévisions, sans y mêler l'écart entre un centre-ville et sa station.
+Each point of the panel is placed **on the airport**: this measures forecast
+quality, without mixing in the gap between a city centre and its station.
 
-**Pas de fuite d'information.** Pour une prévision à J+L de la date D, émise
-le jour D − L, les profils de calibration n'utilisent que les dates cibles
-de [D − L − 30 j, D − L[, exactement comme `BiasSampleDao`. Les variantes
-proposées suivent la même règle.
+**No information leak.** For a D+L forecast of date D, issued on day D − L,
+the calibration profiles use only the target dates in
+[D − L − 30 d, D − L), exactly like `BiasSampleDao`. The proposed variants
+follow the same rule.
 
-## Fidélité au code de l'app
+## Fidelity to the app code
 
-`engines.py` et `reliability.py` sont des portages ligne à ligne de
-`ForecastConsensus.kt`, `ForecastEngineV3.kt` et `ModelReliability.kt`
-(y compris l'arrondi `roundToInt` et l'addition naïve de `sumOf`).
-Deux garde-fous tournent en CI :
+`engines.py` and `reliability.py` are line-by-line ports of
+`ForecastConsensus.kt`, `ForecastEngineV3.kt` and `ModelReliability.kt`
+(including the `roundToInt` rounding and the naive addition of `sumOf`).
+Two safeguards run in CI:
 
-- `scripts/tests/test_backtest_engines.py` compare le catalogue, les lignées et les
-  constantes du portage au code Kotlin ;
-- `ForecastEngineV3ParityTest` rejoue 720 cas générés par
-  `python3 -m scripts.backtest.parity` avec le moteur Kotlin et exige les
-  mêmes résultats à 10⁻⁹ près.
+- `scripts/tests/test_backtest_engines.py` compares the catalogue, the
+  lineages and the constants of the port with the Kotlin code;
+- `ForecastEngineV3ParityTest` replays 720 cases generated by
+  `python3 -m scripts.backtest.parity` with the Kotlin engine and requires
+  the same results to within 10⁻⁹.
 
-Toute modification d'un moteur Kotlin doit donc s'accompagner du même
-changement dans le portage, puis de `python3 -m scripts.backtest.parity`.
+Any change to a Kotlin engine must therefore come with the same change in
+the port, followed by `python3 -m scripts.backtest.parity`.
 
-## Fichiers
+## Files
 
-| Fichier | Rôle |
+| File | Role |
 |---|---|
-| `catalogue.py` | Modèles, clés API, lignées, sélection par défaut |
-| `engines.py` | Portage fidèle des quatre moteurs et du moteur pluie |
-| `reliability.py` | Portage du score de fiabilité et des profils de calibration |
-| `variants.py` | Améliorations candidates (jamais utilisées par l'app) |
-| `sources.py` | Téléchargements avec cache disque |
-| `dataset.py` | Agrégation journalière des prévisions et des observations |
-| `panel.py`, `panel.json` | Stations du panel (METAR + GHCN) |
-| `run.py`, `report.py` | Évaluation et rapport |
-| `parity.py` | Corpus de parité Python ↔ Kotlin |
+| `catalogue.py` | Models, API keys, lineages, default selection |
+| `engines.py` | Faithful port of the four engines and of the rain engine |
+| `reliability.py` | Port of the reliability score and of the calibration profiles |
+| `variants.py` | Candidate improvements (never used by the app) |
+| `sources.py` | Downloads with an on-disk cache |
+| `dataset.py` | Daily aggregation of forecasts and observations |
+| `panel.py`, `panel.json` | Panel stations (METAR + GHCN) |
+| `run.py`, `report.py` | Evaluation and report |
+| `parity.py` | Python ↔ Kotlin parity corpus |
 
-## Limites connues
+## Known limitations
 
-- Une seule saison évaluée par défaut (mai–septembre 2026), 20 stations.
-  GHCN-Daily publie avec plusieurs semaines de retard, ce qui borne la fin
-  de la période.
-- Les METAR de nombreux pays donnent la température au degré près.
-- Le vent d'aéroport est mesuré en terrain dégagé, à 10 m : il est souvent
-  plus fort qu'en ville. Calibrer sur ces stations rapproche la prévision du
-  vent « standard », pas du vent ressenti dans une rue abritée.
-- La pluie GHCN n'est pas cumulée sur la même fenêtre que la journée civile.
-  Les comparaisons entre méthodes restent justes, car elles partagent ce
-  défaut, mais les valeurs absolues sont bruitées.
-- Le banc d'essai suppose la réanalyse disponible dès le lendemain. Dans
-  l'app, elle arrive avec quelques jours de retard, ce qui retarde un peu
-  la calibration.
+- A single season evaluated by default (May–September 2026), 20 stations.
+  GHCN-Daily publishes several weeks late, which bounds the end of the
+  period.
+- METARs from many countries give the temperature to the nearest degree.
+- Airport wind is measured in open terrain, at 10 m: it is often stronger
+  than in town. Calibrating on these stations brings the forecast closer to
+  the "standard" wind, not to the wind felt in a sheltered street.
+- GHCN rain is not accumulated over the same window as the calendar day.
+  Comparisons between methods remain fair, because they share this flaw,
+  but the absolute values are noisy.
+- The test bench assumes the reanalysis is available the next day. In the
+  app, it arrives a few days late, which delays the calibration a little.
