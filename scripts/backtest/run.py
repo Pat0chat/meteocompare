@@ -297,6 +297,8 @@ def main() -> None:
     parser.add_argument('--end', type=date.fromisoformat, default=date(2026, 9, 30))
     parser.add_argument('--leads', default='1,3,5,7')
     parser.add_argument('--stations', default='', help='Comma-separated ICAO list (default: the whole panel)')
+    parser.add_argument('--panel', default=None,
+                        help='Panel JSON to use instead of panel.json, for example with a personal station')
     parser.add_argument('--cache-dir', default='build/backtest-cache')
     parser.add_argument('--offline', action='store_true', help='Use the cache only')
     parser.add_argument('--json', default='build/backtest/results.json')
@@ -307,7 +309,7 @@ def main() -> None:
     wanted = {s.strip().upper() for s in args.stations.split(',') if s.strip()}
     fetcher = Fetcher(Path(args.cache_dir), offline=args.offline)
     cities = []
-    for station in load_panel():
+    for station in (load_panel(Path(args.panel)) if args.panel else load_panel()):
         if wanted and station['icao'] not in wanted:
             continue
         try:

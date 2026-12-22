@@ -1,6 +1,7 @@
 """Test bench: data aggregation and proposed variants (offline)."""
 import csv
 import sys
+import tempfile
 import unittest
 from datetime import date, timedelta
 from pathlib import Path
@@ -9,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scripts.backtest import dataset, variants  # noqa: E402
+from scripts.backtest import dataset, panel, variants  # noqa: E402
 
 
 class DatasetTest(unittest.TestCase):
@@ -56,6 +57,21 @@ class DatasetTest(unittest.TestCase):
         precipitation, shift = dataset.ghcn_precipitation(rows, reference)
         self.assertEqual(1, shift)
         self.assertEqual(5.0, precipitation[date(2026, 7, 3)])
+
+
+    def test_personal_station_csv_is_the_ground_truth_and_blank_is_not_zero(self):
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, 'station.csv').write_text(
+                'date,tmax,tmin,wind,precip\n2026-07-01,31.2,24.0,18,12.5\n2026-07-02,30.1,,,\nnot a date,1,1,1,1\n',
+                encoding='utf-8')
+            Path(folder, 'panel.json').write_text(
+                '[{"icao": "IELNID1", "name": "El Nido", "timezone": "Asia/Manila", "lat": 11.2, "lon": 119.4,'
+                ' "observations_csv": "station.csv"}]', encoding='utf-8')
+            station = panel.load_panel(Path(folder, 'panel.json'))[0]
+            observed = dataset.station_csv_daily(station['observations_csv'])
+        self.assertEqual({date(2026, 7, 1): 31.2, date(2026, 7, 2): 30.1}, observed['tmax'])
+        self.assertEqual({date(2026, 7, 1): 12.5}, observed['precip'])
+        self.assertEqual({date(2026, 7, 1): 18.0}, observed['wind'])
 
 
 class VariantTest(unittest.TestCase):

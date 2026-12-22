@@ -13,6 +13,7 @@ is chosen per station and documented.
 """
 from __future__ import annotations
 
+import csv
 import math
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -139,6 +140,27 @@ def metar_daily(rows: List[dict], tz_name: str) -> Dict[str, Dict[date, float]]:
     return out
 
 
+def station_csv_daily(path) -> Dict[str, Dict[date, float]]:
+    """Daily observations of a personal station, for places without METAR.
+
+    CSV with a `date` column (ISO, local calendar day) and any of `tmax`,
+    `tmin` (°C), `wind` (max, km/h) and `precip` (mm). An empty cell is a
+    missing value, never a zero.
+    """
+    out: Dict[str, Dict[date, float]] = {variable: {} for variable in VARIABLES}
+    with open(path, newline='', encoding='utf-8') as handle:
+        for row in csv.DictReader(handle):
+            try:
+                day = date.fromisoformat((row.get('date') or '').strip())
+            except ValueError:
+                continue
+            for variable in VARIABLES:
+                value = _finite(row.get(variable))
+                if value is not None:
+                    out[variable][day] = value
+    return out
+
+
 def _wet_agreement(obs: Dict[date, float], reference: Dict[date, float], shift: int) -> float:
     hits = total = 0
     for day, value in reference.items():
@@ -174,6 +196,9 @@ def load_city(fetcher: Fetcher, station: dict, models: Sequence[str], leads: Seq
     times = [date.fromisoformat(t) for t in daily.get('time', [])]
     for variable, key in mapping.items():
         city.reanalysis[variable] = {d: v for d, v in zip(times, daily.get(key, [])) if _finite(v) is not None}
+    if station.get('observations_csv'):
+        city.observed = station_csv_daily(station['observations_csv'])
+        return city
     city.observed = metar_daily(metar_hourly(fetcher, station['icao'], start, end), station['timezone'])
     city.observed['precip'] = {}
     if station.get('ghcn'):

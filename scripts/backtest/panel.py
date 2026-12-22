@@ -48,8 +48,13 @@ STATIONS = (
 GHCN_STATIONS_URL = 'https://www.ncei.noaa.gov/pub/data/ghcn/daily/ghcnd-stations.txt'
 
 
-def load_panel() -> list:
-    return json.loads(PANEL_FILE.read_text(encoding='utf-8'))
+def load_panel(path: Path = PANEL_FILE) -> list:
+    panel = json.loads(Path(path).read_text(encoding='utf-8'))
+    for station in panel:
+        # A personal station's CSV is given relative to its panel file.
+        if station.get('observations_csv'):
+            station['observations_csv'] = str(Path(path).parent / station['observations_csv'])
+    return panel
 
 
 def _haversine_km(lat1, lon1, lat2, lon2) -> float:

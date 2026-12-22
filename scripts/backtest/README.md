@@ -86,6 +86,37 @@ python3 -m scripts.backtest.run --stations LFPO,LFLL --start 2026-06-01 --end 20
 The report is written to `build/backtest/report.md`, the raw figures to
 `build/backtest/results.json`.
 
+### With your own station
+
+Many places have no airport nearby, and METARs outside the United States do
+not report rain. A personal station (Weather Underground, CWOP, any logger)
+can be the ground truth instead. Export its daily values to a CSV:
+
+```csv
+date,tmax,tmin,wind,precip
+2026-07-01,31.2,24.0,18,12.5
+2026-07-02,30.1,23.6,,0
+```
+
+`date` is the local calendar day; `tmax` and `tmin` are in °C, `wind` is the
+day's maximum in km/h, `precip` in mm. Any column may be absent and an empty
+cell is a missing value. Then describe the station in a panel file next to
+the CSV and pass it to the bench:
+
+```json
+[{"icao": "IELNID1", "name": "El Nido", "timezone": "Asia/Manila",
+  "lat": 11.18, "lon": 119.39, "observations_csv": "elnido_daily.csv"}]
+```
+
+```bash
+python3 -m scripts.backtest.run --panel my_panel.json --start 2026-06-01 --end 2026-11-30
+```
+
+`icao` is only a label here. Forecasts and the reanalysis are read at
+`lat`/`lon`, so give the station's own position. A station's daily maximum
+comes from continuous sampling, slightly above the maximum of hourly values
+used on the forecast side: read small Tmax differences with that in mind.
+
 ## What is measured, and how
 
 | Step | Source | Detail |
