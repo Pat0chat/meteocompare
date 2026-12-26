@@ -1,0 +1,1 @@
+Netzwerkdiagnose v2 (#78): Der datenschutzfreundliche Bericht nennt nun konkrete Gründe für TLS-Zertifikatsprüfungsfehler sowie die Quelle der Diagnose. Auch in Release-Versionen verfügbar, ohne zusätzliche Netzwerkanfragen oder Änderungen der TLS-Sicherheit.

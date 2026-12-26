@@ -1,0 +1,1 @@
+Diagnostic réseau v2 (#78) : le rapport anonymisé précise le motif des échecs de validation TLS (certificat expiré, autorité non reconnue, signature invalide…) et la source du diagnostic. Disponible en Release, sans requête supplémentaire ni modification de la sécurité TLS.

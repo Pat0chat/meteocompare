@@ -10,7 +10,12 @@ import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.security.cert.CertificateException
+import java.security.cert.CertificateExpiredException
+import java.security.cert.CertificateNotYetValidException
+import java.security.cert.CertificateRevokedException
 import java.security.cert.CertPathValidatorException
+import java.security.cert.CertPathValidatorException.BasicReason
+import java.security.cert.PKIXReason
 import java.util.zip.ZipException
 import javax.net.ssl.SSLException
 import javax.net.ssl.SSLHandshakeException
@@ -67,6 +72,75 @@ internal fun Throwable.networkErrorCategory(): NetworkErrorCategory {
 internal fun Throwable.networkHttpStatus(): Int? =
     safeCauses().filterIsInstance<HttpException>().firstOrNull()?.code()
 
+/** Fixed vocabulary only: provider-specific reason implementations, certificate
+ * paths, subjects, issuers, serial numbers and raw messages never enter the report. */
+internal enum class TlsFailureReason {
+    NO_TRUST_ANCHOR, EXPIRED, NOT_YET_VALID, REVOKED, UNDETERMINED_REVOCATION_STATUS,
+    INVALID_SIGNATURE, ALGORITHM_CONSTRAINED, NAME_CHAINING, INVALID_KEY_USAGE,
+    INVALID_POLICY, UNRECOGNIZED_CRIT_EXT, NOT_CA, PATH_TOO_LONG, INVALID_NAME,
+    PEER_UNVERIFIED, UNSPECIFIED
+}
+
+internal enum class TlsFailureReasonSource {
+    VALIDATOR_REASON, EXCEPTION_TYPE, KNOWN_PLATFORM_MESSAGE, UNAVAILABLE
+}
+
+internal data class TlsFailureDetail(val reason: TlsFailureReason, val source: TlsFailureReasonSource)
+
+private fun CertPathValidatorException.standardTlsReason(): TlsFailureReason? = when (reason) {
+    BasicReason.EXPIRED -> TlsFailureReason.EXPIRED
+    BasicReason.NOT_YET_VALID -> TlsFailureReason.NOT_YET_VALID
+    BasicReason.REVOKED -> TlsFailureReason.REVOKED
+    BasicReason.UNDETERMINED_REVOCATION_STATUS -> TlsFailureReason.UNDETERMINED_REVOCATION_STATUS
+    BasicReason.INVALID_SIGNATURE -> TlsFailureReason.INVALID_SIGNATURE
+    BasicReason.ALGORITHM_CONSTRAINED -> TlsFailureReason.ALGORITHM_CONSTRAINED
+    PKIXReason.NO_TRUST_ANCHOR -> TlsFailureReason.NO_TRUST_ANCHOR
+    PKIXReason.NAME_CHAINING -> TlsFailureReason.NAME_CHAINING
+    PKIXReason.INVALID_KEY_USAGE -> TlsFailureReason.INVALID_KEY_USAGE
+    PKIXReason.INVALID_POLICY -> TlsFailureReason.INVALID_POLICY
+    PKIXReason.UNRECOGNIZED_CRIT_EXT -> TlsFailureReason.UNRECOGNIZED_CRIT_EXT
+    PKIXReason.NOT_CA -> TlsFailureReason.NOT_CA
+    PKIXReason.PATH_TOO_LONG -> TlsFailureReason.PATH_TOO_LONG
+    PKIXReason.INVALID_NAME -> TlsFailureReason.INVALID_NAME
+    // Including UNSPECIFIED and any nonstandard provider reason.
+    else -> null
+}
+
+private fun Throwable.safeTlsFailureDetail(category: NetworkErrorCategory): TlsFailureDetail? {
+    if (category != NetworkErrorCategory.TLS) return null
+    val causes = safeCauses().asReversed()
+    val validators = causes.filterIsInstance<CertPathValidatorException>()
+    // Prefer a standardized reason, then a concrete certificate exception,
+    // with the innermost cause winning within each group.
+    validators.firstNotNullOfOrNull { it.standardTlsReason() }?.let {
+        return TlsFailureDetail(it, TlsFailureReasonSource.VALIDATOR_REASON)
+    }
+    causes.firstNotNullOfOrNull {
+        when (it) {
+            is CertificateExpiredException -> TlsFailureReason.EXPIRED
+            is CertificateNotYetValidException -> TlsFailureReason.NOT_YET_VALID
+            is CertificateRevokedException -> TlsFailureReason.REVOKED
+            else -> null
+        }
+    }?.let { return TlsFailureDetail(it, TlsFailureReasonSource.EXCEPTION_TYPE) }
+
+    // Android Conscrypt may throw a CertPathValidatorException with no
+    // structured reason when it cannot build a chain to a trusted root.
+    // Match only the exact, known platform message (not arbitrary snippets).
+    // No raw exception text is ever copied or retained.
+    if (validators.any {
+            it.reason == BasicReason.UNSPECIFIED &&
+                it.message == "Trust anchor for certification path not found."
+        }) {
+        return TlsFailureDetail(TlsFailureReason.NO_TRUST_ANCHOR, TlsFailureReasonSource.KNOWN_PLATFORM_MESSAGE)
+    }
+    if (causes.any { it is SSLPeerUnverifiedException }) {
+        // This is not sufficient evidence to claim a specific hostname mismatch.
+        return TlsFailureDetail(TlsFailureReason.PEER_UNVERIFIED, TlsFailureReasonSource.EXCEPTION_TYPE)
+    }
+    return TlsFailureDetail(TlsFailureReason.UNSPECIFIED, TlsFailureReasonSource.UNAVAILABLE)
+}
+
 /** Fixed vocabulary so even an exception message containing a city cannot leak. */
 private fun Throwable.safeExceptionTypes(): List<String> = safeCauses().map {
     when (it) {
@@ -74,6 +148,9 @@ private fun Throwable.safeExceptionTypes(): List<String> = safeCauses().map {
         is SSLHandshakeException -> "SSLHandshakeException"
         is SSLPeerUnverifiedException -> "SSLPeerUnverifiedException"
         is SSLException -> "SSLException"
+        is CertificateExpiredException -> "CertificateExpiredException"
+        is CertificateNotYetValidException -> "CertificateNotYetValidException"
+        is CertificateRevokedException -> "CertificateRevokedException"
         is CertificateException -> "CertificateException"
         is CertPathValidatorException -> "CertPathValidatorException"
         is SocketTimeoutException -> "SocketTimeoutException"
@@ -130,7 +207,8 @@ internal data class NetworkDiagnostic(
     val elapsedMs: Long? = null,
     val protocol: String? = null,
     val tls: String? = null,
-    val exceptionTypes: List<String> = emptyList()
+    val exceptionTypes: List<String> = emptyList(),
+    val tlsFailure: TlsFailureDetail? = null
 )
 
 /**
@@ -176,7 +254,8 @@ internal class NetworkDiagnosticStore {
                 phase = NetworkPhase.APPLICATION,
                 category = category,
                 status = error.networkHttpStatus(),
-                exceptionTypes = error.safeExceptionTypes()
+                exceptionTypes = error.safeExceptionTypes(),
+                tlsFailure = error.safeTlsFailureDetail(category)
             )
         )
     }
@@ -195,7 +274,7 @@ internal class NetworkDiagnosticStore {
     /** English technical labels make reports comparable across all app locales. */
     fun report(appVersion: String, androidApi: Int, debug: Boolean, service: NetworkService? = null): String =
         buildString {
-            appendLine("MeteoCompare network diagnostic v1")
+            appendLine("MeteoCompare network diagnostic v2")
             appendLine("App: $appVersion (${if (debug) "debug" else "release"})")
             appendLine("Android API: $androidApi")
             appendLine("Scope: ${service?.name ?: "ALL"}")
@@ -211,6 +290,10 @@ internal class NetworkDiagnosticStore {
                 entry.elapsedMs?.let { append(" | duration=${it}ms") }
                 entry.protocol?.let { append(" | protocol=$it") }
                 entry.tls?.let { append(" | TLS=$it") }
+                entry.tlsFailure?.let {
+                    append(" | tlsReason=${it.reason.name}")
+                    append(" | tlsReasonSource=${it.source.name}")
+                }
                 if (entry.exceptionTypes.isNotEmpty()) {
                     append(" | exception=${entry.exceptionTypes.joinToString(" > ")}")
                 }
@@ -249,6 +332,7 @@ internal fun networkFailureDiagnostic(
     }
     return NetworkDiagnostic(
         service, DiagnosticSource.HTTP_CALL, failurePhase, category,
-        status, elapsedMs, protocol, tls, error.safeExceptionTypes()
+        status, elapsedMs, protocol, tls, error.safeExceptionTypes(),
+        error.safeTlsFailureDetail(category)
     )
 }

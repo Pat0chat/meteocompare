@@ -1,0 +1,1 @@
+Diagnóstico de red v2 (#78): el informe anonimizado indica el motivo de los errores de validación de certificados TLS y la fuente del diagnóstico. Disponible en versiones de producción, sin solicitudes de red adicionales ni cambios en la seguridad TLS.

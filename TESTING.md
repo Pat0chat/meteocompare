@@ -876,10 +876,17 @@ build):
    `RESPONSE_HEADERS`, `RESPONSE_BODY`, or application-level processing).
    The report distinguishes HTTP status errors, parsing errors, and explicit
    offline guards. An OK HTTP call followed by an application error can mean
-   that the bytes arrived but could not be decoded or processed.
+   that the bytes arrived but could not be decoded or processed. For TLS
+   failures, report v2 includes a fixed `tlsReason` and `tlsReasonSource`.
+   Confirm that the reason is consistent in the HTTP_CALL and APPLICATION
+   records for the same failure. A Conscrypt missing-trust-anchor failure
+   with an unspecified validator reason must be recognized from the exact
+   known platform message; an unknown reason remains UNSPECIFIED. Do not
+   bypass TLS validation to reproduce or address an error.
 5. The report must not include the searched name, selected city, coordinates,
    IP addresses, request URL, response body, raw exception message, headers,
-   device ID or stack traces. No report is sent automatically.
+   device ID, certificate data (chain, issuer, subject, serial, fingerprint)
+   or stack traces. No report is sent automatically.
 6. Rapidly change the city query and verify cancelled requests do not clutter
    the report. Retry with Wi-Fi and mobile data. Check that later successful
    forecasts do not evict the earlier geocoding failure.

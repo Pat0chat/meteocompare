@@ -1,0 +1,1 @@
+Network diagnostics v2 (#78): the privacy-preserving report now includes specific TLS certificate validation failure reasons and the source of each diagnosis. Available in Release builds, with no extra network requests or changes to TLS security.

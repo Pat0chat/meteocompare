@@ -10,7 +10,18 @@ import java.net.ProtocolException
 import java.net.Proxy
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import java.security.cert.CertificateException
+import java.security.cert.CertificateExpiredException
+import java.security.cert.CertificateNotYetValidException
+import java.security.cert.CertificateRevokedException
+import java.security.cert.CertPathValidatorException
+import java.security.cert.CertPathValidatorException.BasicReason
+import java.security.cert.CRLReason
+import java.security.cert.PKIXReason
+import java.util.Date
+import javax.security.auth.x500.X500Principal
 import javax.net.ssl.SSLHandshakeException
+import javax.net.ssl.SSLPeerUnverifiedException
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerializationException
 import okhttp3.OkHttpClient
@@ -96,6 +107,144 @@ class NetworkDiagnosticsTest {
         val entry = store.snapshot().single()
         assertEquals(NetworkErrorCategory.TLS, entry.category)
         assertEquals(NetworkPhase.RESPONSE_BODY, entry.phase)
+    }
+
+    private fun handshake(cause: Throwable): SSLHandshakeException =
+        SSLHandshakeException("private TLS message https://private.example").apply {
+            initCause(CertificateException("private certificate 192.0.2.1", cause))
+        }
+
+    private fun recordTls(error: IOException): Pair<NetworkDiagnostic, NetworkDiagnostic> {
+        val trace = listener()
+        trace.callStart(call)
+        trace.secureConnectStart(call)
+        trace.callFailed(call, error)
+        store.recordApplicationFailure(NetworkService.GEOCODING, error)
+        val entries = store.snapshot(NetworkService.GEOCODING)
+        return entries.first { it.source == DiagnosticSource.HTTP_CALL } to
+            entries.first { it.source == DiagnosticSource.APPLICATION }
+    }
+
+    @Test
+    fun `validator reasons are preserved in both diagnostic layers`() {
+        val reasons: List<Pair<CertPathValidatorException.Reason, TlsFailureReason>> = listOf(
+            PKIXReason.NO_TRUST_ANCHOR to TlsFailureReason.NO_TRUST_ANCHOR,
+            BasicReason.EXPIRED to TlsFailureReason.EXPIRED,
+            BasicReason.NOT_YET_VALID to TlsFailureReason.NOT_YET_VALID,
+            BasicReason.REVOKED to TlsFailureReason.REVOKED,
+            BasicReason.UNDETERMINED_REVOCATION_STATUS to TlsFailureReason.UNDETERMINED_REVOCATION_STATUS,
+            BasicReason.INVALID_SIGNATURE to TlsFailureReason.INVALID_SIGNATURE,
+            BasicReason.ALGORITHM_CONSTRAINED to TlsFailureReason.ALGORITHM_CONSTRAINED,
+            PKIXReason.NAME_CHAINING to TlsFailureReason.NAME_CHAINING,
+            PKIXReason.INVALID_KEY_USAGE to TlsFailureReason.INVALID_KEY_USAGE,
+            PKIXReason.INVALID_POLICY to TlsFailureReason.INVALID_POLICY,
+            PKIXReason.UNRECOGNIZED_CRIT_EXT to TlsFailureReason.UNRECOGNIZED_CRIT_EXT,
+            PKIXReason.NOT_CA to TlsFailureReason.NOT_CA,
+            PKIXReason.PATH_TOO_LONG to TlsFailureReason.PATH_TOO_LONG,
+            PKIXReason.INVALID_NAME to TlsFailureReason.INVALID_NAME
+        )
+        reasons.forEach { (reason, expected) ->
+            val validator = CertPathValidatorException("private certificate", null, null, -1, reason)
+            val (http, application) = recordTls(handshake(validator))
+            val detail = TlsFailureDetail(expected, TlsFailureReasonSource.VALIDATOR_REASON)
+            assertEquals(NetworkPhase.TLS, http.phase)
+            assertEquals(NetworkPhase.APPLICATION, application.phase)
+            assertEquals(detail, http.tlsFailure)
+            assertEquals(detail, application.tlsFailure)
+        }
+    }
+
+    @Test
+    fun `recognizes Conscrypt trust anchor failure with unspecified validator reason`() {
+        // Reproduces the Android cause chain seen in issue #78; the
+        // four-argument constructor does not specify a validation reason.
+        val validator = CertPathValidatorException("Trust anchor for certification path not found.", null, null, -1)
+        assertEquals(BasicReason.UNSPECIFIED, validator.reason)
+        val (http, app) = recordTls(handshake(validator))
+        val expected = TlsFailureDetail(TlsFailureReason.NO_TRUST_ANCHOR, TlsFailureReasonSource.KNOWN_PLATFORM_MESSAGE)
+        assertEquals(expected, http.tlsFailure)
+        assertEquals(expected, app.tlsFailure)
+        val report = store.report("1.28.0", 36, false)
+        assertTrue(report.startsWith("MeteoCompare network diagnostic v2"))
+        assertTrue(report.contains("tlsReason=NO_TRUST_ANCHOR | tlsReasonSource=KNOWN_PLATFORM_MESSAGE"))
+        assertFalse(report.contains("Trust anchor for certification path not found."))
+        assertFalse(report.contains("private.example"))
+        assertFalse(report.contains("192.0.2.1"))
+        assertFalse(report.contains("private certificate"))
+    }
+
+    @Test
+    fun `typed certificate causes provide fallback and explicit validator reasons take precedence`() {
+        val reasons = listOf(
+            CertificateExpiredException("private expiration date") to TlsFailureReason.EXPIRED,
+            CertificateNotYetValidException("private validity date") to TlsFailureReason.NOT_YET_VALID,
+            CertificateRevokedException(Date(0L), CRLReason.KEY_COMPROMISE,
+                X500Principal("CN=PrivateIssuer"), emptyMap()) to TlsFailureReason.REVOKED
+        )
+        reasons.forEach { (cause, expected) ->
+            val validator = CertPathValidatorException("private validator", cause, null, -1)
+            val (http, app) = recordTls(handshake(validator))
+            assertEquals(TlsFailureDetail(expected, TlsFailureReasonSource.EXCEPTION_TYPE), http.tlsFailure)
+            assertEquals(http.tlsFailure, app.tlsFailure)
+        }
+        val explicit = CertPathValidatorException("Trust anchor for certification path not found.",
+            CertificateExpiredException(), null, -1, BasicReason.INVALID_SIGNATURE)
+        val (http, _) = recordTls(handshake(explicit))
+        assertEquals(TlsFailureDetail(TlsFailureReason.INVALID_SIGNATURE, TlsFailureReasonSource.VALIDATOR_REASON),
+            http.tlsFailure)
+        val report = store.report("1.28.0", 36, false)
+        assertTrue(report.contains("CertificateExpiredException"))
+        assertTrue(report.contains("CertificateNotYetValidException"))
+        assertTrue(report.contains("CertificateRevokedException"))
+        assertFalse(report.contains("PrivateIssuer"))
+        assertFalse(report.contains("private validity date"))
+        assertFalse(report.contains("private expiration date"))
+    }
+
+    @Test
+    fun `unrecognized messages and provider reasons do not leak or invent a TLS cause`() {
+        val privateReason = object : CertPathValidatorException.Reason {
+            override fun toString(): String = "PrivateProviderReason secret-token"
+        }
+        val unknownErrors = listOf(
+            CertPathValidatorException("Trust anchor for certification path not found. at private.example"),
+            CertPathValidatorException("private reason", null, null, -1, privateReason),
+            CertificateException("Trust anchor for certification path not found."),
+            SSLHandshakeException("no additional certificate details")
+        )
+        unknownErrors.forEach { error ->
+            val (http, app) = recordTls(handshake(error))
+            assertEquals(TlsFailureDetail(TlsFailureReason.UNSPECIFIED, TlsFailureReasonSource.UNAVAILABLE), http.tlsFailure)
+            assertEquals(http.tlsFailure, app.tlsFailure)
+        }
+        val report = store.report("1.28.0", 36, false)
+        assertTrue(report.contains("tlsReason=UNSPECIFIED | tlsReasonSource=UNAVAILABLE"))
+        listOf("private.example", "PrivateProviderReason", "secret-token", "private reason",
+            "Trust anchor for certification path not found.").forEach { assertFalse(it, report.contains(it)) }
+    }
+
+    @Test
+    fun `peer verification failure does not infer a hostname mismatch`() {
+        val (http, app) = recordTls(SSLPeerUnverifiedException("Hostname private.example not verified"))
+        assertEquals(TlsFailureDetail(TlsFailureReason.PEER_UNVERIFIED, TlsFailureReasonSource.EXCEPTION_TYPE), http.tlsFailure)
+        assertEquals(http.tlsFailure, app.tlsFailure)
+        assertFalse(store.report("1.28.0", 36, false).contains("private.example"))
+    }
+
+    @Test
+    fun `non TLS records do not have a TLS reason`() {
+        val trace = listener()
+        trace.callStart(call)
+        trace.dnsStart(call, "private.example")
+        trace.callFailed(call, UnknownHostException("private"))
+        store.recordApplicationFailure(NetworkService.GEOCODING, SocketTimeoutException())
+        store.record(NetworkDiagnostic(NetworkService.FORECAST, DiagnosticSource.HTTP_CALL,
+            NetworkPhase.COMPLETE, status = 200, tls = "TLSv1.3"))
+        assertTrue(store.snapshot().all { it.tlsFailure == null })
+        val report = store.report("1.28.0", 36, false)
+        assertTrue(report.contains("TLS=TLSv1.3"))
+        assertFalse(report.contains("tlsReason="))
+        assertFalse(report.contains("tlsReasonSource="))
     }
 
     @Test

@@ -30,6 +30,21 @@ class NetworkDiagnosticsContractTest(unittest.TestCase):
         for forbidden in (".message", ".stackTrace", ".url", ".request(", ".body", "latitude", "longitude"):
             self.assertNotIn(forbidden, report)
 
+    def test_tls_details_are_allowlisted_and_used_in_both_layers(self):
+        diagnostics = (MAIN / "core/network/NetworkDiagnostics.kt").read_text(encoding="utf-8")
+        self.assertIn("MeteoCompare network diagnostic v2", diagnostics)
+        self.assertIn("PKIXReason.NO_TRUST_ANCHOR -> TlsFailureReason.NO_TRUST_ANCHOR", diagnostics)
+        self.assertIn('it.message == "Trust anchor for certification path not found."', diagnostics)
+        self.assertIn("it.reason == BasicReason.UNSPECIFIED", diagnostics)
+        self.assertIn("TlsFailureReasonSource.KNOWN_PLATFORM_MESSAGE", diagnostics)
+        self.assertIn("TlsFailureReasonSource.UNAVAILABLE", diagnostics)
+        self.assertEqual(2, diagnostics.count("error.safeTlsFailureDetail(category)"))
+        report = diagnostics.split("fun report(", 1)[1].split("internal object NetworkDiagnostics", 1)[0]
+        self.assertIn("tlsReason=${it.reason.name}", report)
+        self.assertIn("tlsReasonSource=${it.source.name}", report)
+        for forbidden in (".certPath", ".certificate", ".subject", ".issuer", ".message", ".stackTrace"):
+            self.assertNotIn(forbidden, report)
+
     def test_protocol_exception_names_are_preserved_for_minified_release(self):
         diagnostics = (MAIN / "core/network/NetworkDiagnostics.kt").read_text(encoding="utf-8")
         rules = (ROOT / "app/proguard-rules.pro").read_text(encoding="utf-8")

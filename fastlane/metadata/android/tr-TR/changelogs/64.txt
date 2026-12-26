@@ -1,0 +1,1 @@
+Ağ tanılaması v2 (#78): anonim rapor artık TLS sertifika doğrulama hatasının nedenini ve tanı kaynağını gösteriyor. Yayın sürümlerinde de kullanılabilir; ek ağ isteği veya TLS güvenliğinde değişiklik yoktur.
