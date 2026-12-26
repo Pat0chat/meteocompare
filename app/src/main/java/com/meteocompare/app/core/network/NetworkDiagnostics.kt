@@ -99,7 +99,7 @@ private fun CertPathValidatorException.standardTlsReason(): TlsFailureReason? = 
     PKIXReason.INVALID_KEY_USAGE -> TlsFailureReason.INVALID_KEY_USAGE
     PKIXReason.INVALID_POLICY -> TlsFailureReason.INVALID_POLICY
     PKIXReason.UNRECOGNIZED_CRIT_EXT -> TlsFailureReason.UNRECOGNIZED_CRIT_EXT
-    PKIXReason.NOT_CA -> TlsFailureReason.NOT_CA
+    PKIXReason.NOT_CA_CERT -> TlsFailureReason.NOT_CA
     PKIXReason.PATH_TOO_LONG -> TlsFailureReason.PATH_TOO_LONG
     PKIXReason.INVALID_NAME -> TlsFailureReason.INVALID_NAME
     // Including UNSPECIFIED and any nonstandard provider reason.

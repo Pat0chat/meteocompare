@@ -139,7 +139,7 @@ class NetworkDiagnosticsTest {
             PKIXReason.INVALID_KEY_USAGE to TlsFailureReason.INVALID_KEY_USAGE,
             PKIXReason.INVALID_POLICY to TlsFailureReason.INVALID_POLICY,
             PKIXReason.UNRECOGNIZED_CRIT_EXT to TlsFailureReason.UNRECOGNIZED_CRIT_EXT,
-            PKIXReason.NOT_CA to TlsFailureReason.NOT_CA,
+            PKIXReason.NOT_CA_CERT to TlsFailureReason.NOT_CA,
             PKIXReason.PATH_TOO_LONG to TlsFailureReason.PATH_TOO_LONG,
             PKIXReason.INVALID_NAME to TlsFailureReason.INVALID_NAME
         )
