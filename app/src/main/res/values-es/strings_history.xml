@@ -46,8 +46,8 @@
     <string name="history_mode_weather">Tiempo histórico</string>
     <string name="history_mode_forecast">Pronósticos pasados</string>
     <string name="history_forecast_hint">Consenso guardado localmente antes de la fecha objetivo. Se conserva el último pronóstico disponible; no se reconstruyen datos pasados.</string>
-    <string name="history_snapshot_lead">Pronóstico D−%1$d</string>
-    <string name="history_snapshot_lead_short">D−%1$d</string>
+    <string name="history_snapshot_lead">Guardada %1$d d antes de la fecha objetivo</string>
+    <string name="history_day_offset_short">D−%1$d</string>
     <string name="history_snapshot_missing_short">Sin archivar</string>
     <string name="history_snapshot_missing">No hay consenso guardado para esta fecha. Abre regularmente los detalles de la ciudad para crear este historial.</string>
     <string name="history_snapshot_captured">Guardado el %1$s</string>

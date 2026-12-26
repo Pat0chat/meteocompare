@@ -3,7 +3,9 @@ package com.meteocompare.app.ui.citydetail
 import com.meteocompare.app.core.util.resolveZoneOrUtc
 import com.meteocompare.app.domain.model.ForecastDisplayHorizon
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 
 /**
  * Mode d'affichage des tableaux et graphes de la page détail :
@@ -60,6 +62,10 @@ internal fun resolveCityZone(timezone: String?): ZoneId = resolveZoneOrUtc(timez
 /** Date civile correspondant à [now] dans le fuseau de la ville. */
 internal fun cityLocalDate(timezone: String?, now: Instant): java.time.LocalDate =
     now.atZone(resolveCityZone(timezone)).toLocalDate()
+
+/** Calendar-day age relative to today in the city, not the archived forecast's lead time. */
+internal fun pastTimelineDayAge(date: LocalDate, today: LocalDate): Long? =
+    ChronoUnit.DAYS.between(date, today).takeIf { it > 0 }
 
 internal fun computeHourlyHorizon(
     timezone: String?,

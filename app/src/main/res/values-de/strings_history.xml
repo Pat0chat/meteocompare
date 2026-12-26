@@ -46,8 +46,8 @@
     <string name="history_mode_weather">Historisches Wetter</string>
     <string name="history_mode_forecast">Frühere Prognosen</string>
     <string name="history_forecast_hint">Der Konsens wird vor dem Zieldatum lokal gespeichert. Die letzte verfügbare Prognose bleibt erhalten; vergangene Daten werden nicht rekonstruiert.</string>
-    <string name="history_snapshot_lead">Prognose T−%1$d</string>
-    <string name="history_snapshot_lead_short">T−%1$d</string>
+    <string name="history_snapshot_lead">Speicherung %1$d T. vor dem Zieldatum</string>
+    <string name="history_day_offset_short">T−%1$d</string>
     <string name="history_snapshot_missing_short">Nicht archiviert</string>
     <string name="history_snapshot_missing">Für dieses Datum wurde kein Konsens gespeichert. Öffnen Sie regelmäßig die Stadtdetails, um den Verlauf aufzubauen.</string>
     <string name="history_snapshot_captured">Gespeichert am %1$s</string>

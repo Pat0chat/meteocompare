@@ -349,7 +349,7 @@ internal fun SimplifiedTimelineCard(
                         flingBehavior = snapFlingBehavior
                     ) {
                         if (history != null) itemsIndexed(pastDates, key = { _, date -> "history-$date" }) { index, date ->
-                            HistoricalDayColumn(date, historyByDate[date.toString()], columnWidth,
+                            HistoricalDayColumn(date, historyByDate[date.toString()], columnWidth, today = today,
                                 ranges = showDailyRanges, showRainPeak = showRainPeak, showCape = showCape,
                                 showThermal = showThermal, reserveUv = reserveDailyUv,
                                 thermalAnomalies = displayThermalAnomalies[date], thermalRanges = displayThermalRanges[date],
@@ -840,7 +840,7 @@ internal fun historicalTimelinePoint(date: LocalDate, day: HistoricalDay?): Simp
         historicalPrecipitationPeakMm = day?.precipitationPeakMm)
 
 @Composable
-internal fun HistoricalDayColumn(date: LocalDate, day: HistoricalDay?, width: Dp,
+internal fun HistoricalDayColumn(date: LocalDate, day: HistoricalDay?, width: Dp, today: LocalDate,
     ranges: Boolean = false, showRainPeak: Boolean = false, showCape: Boolean = false,
     showThermal: Boolean = false, reserveUv: Boolean = false, isFirst: Boolean = true,
     isLast: Boolean = true, endsHistory: Boolean = isLast, zone: ZoneId = ZoneId.of("UTC"),
@@ -853,9 +853,8 @@ internal fun HistoricalDayColumn(date: LocalDate, day: HistoricalDay?, width: Dp
     }
     val label = remember(date, locale) { date.format(DateTimeFormatter.ofPattern("EEE d", locale)).replaceFirstChar { it.uppercase() } }
     TimelinePointColumn(point = point, mode = DisplayMode.DAILY, label = label,
-        contextLabel = if (!forecastMode) stringResource(R.string.history_past) else
-            point.pastForecastLeadDays?.let { stringResource(R.string.history_snapshot_lead_short, it) }
-                ?: stringResource(R.string.history_snapshot_missing_short), events = emptyList(),
+        contextLabel = if (!forecastMode) stringResource(R.string.history_past)
+            else pastForecastDayLabel(date, today), events = emptyList(),
         precipitationAccent = precipitationMetricAccent(), windAccent = windMetricAccent(),
         isFirst = isFirst, isLast = isLast, isFocused = false, isToday = false,
         showDailyRanges = ranges, zone = zone, showRainPeak = showRainPeak, showCape = showCape,

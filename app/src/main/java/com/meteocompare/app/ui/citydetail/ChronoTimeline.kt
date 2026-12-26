@@ -250,7 +250,8 @@ internal fun ChronoTimelineView(
                         ChronoMoistureLane(points = points, humidity = true, mode = mode, showDailyRanges = showDailyRanges)
                         ChronoMoistureLane(points = points, humidity = false, mode = mode, showDailyRanges = showDailyRanges)
                         ChronoWindLane(points = points, mode = mode, showDailyRanges = showDailyRanges)
-                        ChronoAgreementLane(points = points, onConvergenceClick = onConvergenceClick, pastCount = pastCount, onPastDayClick = onPastDayClick)
+                        ChronoAgreementLane(points = points, onConvergenceClick = onConvergenceClick, pastCount = pastCount,
+                            onPastDayClick = onPastDayClick, pastForecastMode = pastForecastMode)
                     }
                 }
             }
@@ -611,10 +612,11 @@ private fun ChronoDateLane(
                 today = today,
                 currentHour = currentHour
             )
-            val pastDate = point.date?.takeIf { index < pastCount && onPastDayClick != null }
+            val pastDate = point.date?.takeIf { index < pastCount }
             ChronoCell(
                 modifier = if (pastDate != null) {
-                    Modifier.testTag("history_day_$pastDate").clickable(role = Role.Button) { onPastDayClick?.invoke(pastDate) }
+                    Modifier.testTag("history_day_$pastDate").then(if (onPastDayClick != null)
+                        Modifier.clickable(role = Role.Button) { onPastDayClick(pastDate) } else Modifier)
                 } else if (index == highlightedIndex) {
                     Modifier.testTag(TAG_TIMELINE_POINT_FOCUSED)
                 } else {
@@ -628,11 +630,11 @@ private fun ChronoDateLane(
                 ) {
                     (if (pastDate != null) {
                         if (!pastForecastMode) stringResource(R.string.history_past)
-                        else point.pastForecastLeadDays?.let { stringResource(R.string.history_snapshot_lead_short, it) }
-                            ?: stringResource(R.string.history_snapshot_missing_short)
+                        else pastForecastDayLabel(pastDate, today)
                     } else labels.contextLabel)?.let { context ->
                         Text(
                             text = context,
+                            modifier = if (pastDate != null) Modifier.testTag("history_past_label") else Modifier,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -1324,7 +1326,8 @@ private fun ChronoAgreementLane(
     points: List<SimplifiedTimelinePoint>,
     onConvergenceClick: (() -> Unit)? = null,
     pastCount: Int = 0,
-    onPastDayClick: ((LocalDate) -> Unit)? = null
+    onPastDayClick: ((LocalDate) -> Unit)? = null,
+    pastForecastMode: Boolean = false
 ) {
     val scheme = MaterialTheme.colorScheme
     val openInfoLabel = stringResource(R.string.timeline_convergence_open_info)
@@ -1338,7 +1341,15 @@ private fun ChronoAgreementLane(
                 val date = point.date
                 ChronoCell(modifier = if (date != null && onPastDayClick != null)
                     Modifier.clickable(role = Role.Button) { onPastDayClick(date) } else Modifier) {
-                    Icon(Icons.Outlined.Info, contentDescription = stringResource(R.string.history_verification), tint = scheme.onSurfaceVariant)
+                    if (pastForecastMode) {
+                        // Keep the missing-archive status distinct from the day offset at the top.
+                        Text(stringResource(R.string.history_snapshot_missing_short),
+                            modifier = Modifier.testTag("history_snapshot_missing_$date"),
+                            style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    } else {
+                        Icon(Icons.Outlined.Info, contentDescription = stringResource(R.string.history_verification), tint = scheme.onSurfaceVariant)
+                    }
                 }
                 return@forEachIndexed
             }

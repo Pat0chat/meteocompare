@@ -69,6 +69,12 @@ internal data class TimelineHistory(
     val loading: Boolean = false
 )
 
+/** The timeline labels the target date, never the archive's capture lead. */
+@Composable
+internal fun pastForecastDayLabel(date: LocalDate, today: LocalDate): String =
+    pastTimelineDayAge(date, today)?.let { stringResource(R.string.history_day_offset_short, it) }
+        ?: stringResource(R.string.history_past)
+
 @Composable
 private fun historySource(source: HistoricalSource?): String = stringResource(when (source) {
     HistoricalSource.ARCHIVE_REFERENCE -> R.string.history_reference
@@ -645,7 +651,8 @@ internal fun PastForecastDialog(state: HistoryUiState, onDismiss: () -> Unit, ti
                 if (snapshot != null) {
                     PastForecastSummary(snapshot.point)
                     HistoryPanel {
-                        Text(stringResource(R.string.history_snapshot_lead, snapshot.leadDays(zone)), fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.history_snapshot_lead, snapshot.leadDays(zone)),
+                            fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("history_snapshot_lead"))
                         Text(stringResource(R.string.history_snapshot_captured, formatter.format(Instant.ofEpochMilli(snapshot.capturedAtEpochMs))))
                         Text(stringResource(R.string.history_snapshot_fetched, formatter.format(Instant.ofEpochMilli(snapshot.fetchedAtEpochMs))))
                         Text(zone.id, style = MaterialTheme.typography.bodySmall)

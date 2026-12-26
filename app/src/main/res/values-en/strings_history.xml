@@ -46,8 +46,8 @@
     <string name="history_mode_weather">Historical weather</string>
     <string name="history_mode_forecast">Past forecasts</string>
     <string name="history_forecast_hint">Consensus saved locally before the target date. The latest available forecast is kept; past data is never reconstructed.</string>
-    <string name="history_snapshot_lead">Forecast at D−%1$d</string>
-    <string name="history_snapshot_lead_short">D−%1$d</string>
+    <string name="history_snapshot_lead">Saved %1$d d before the target date</string>
+    <string name="history_day_offset_short">D−%1$d</string>
     <string name="history_snapshot_missing_short">Not archived</string>
     <string name="history_snapshot_missing">No consensus was saved for this date. Open the city details regularly to build this history.</string>
     <string name="history_snapshot_captured">Saved on %1$s</string>

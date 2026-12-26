@@ -46,8 +46,8 @@
     <string name="history_mode_weather">Geçmiş hava durumu</string>
     <string name="history_mode_forecast">Geçmiş tahminler</string>
     <string name="history_forecast_hint">Uzlaşı hedef tarihten önce yerel olarak kaydedilir. Mevcut en son tahmin korunur; geçmiş veriler yeniden oluşturulmaz.</string>
-    <string name="history_snapshot_lead">Tahmin G−%1$d</string>
-    <string name="history_snapshot_lead_short">G−%1$d</string>
+    <string name="history_snapshot_lead">Hedef tarihten %1$d gün önce kaydedildi</string>
+    <string name="history_day_offset_short">G−%1$d</string>
     <string name="history_snapshot_missing_short">Arşivlenmedi</string>
     <string name="history_snapshot_missing">Bu tarih için kayıtlı uzlaşı yok. Geçmişi oluşturmak için şehir ayrıntılarını düzenli olarak açın.</string>
     <string name="history_snapshot_captured">Kaydedilme: %1$s</string>

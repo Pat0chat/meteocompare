@@ -6,11 +6,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
 import com.meteocompare.app.domain.model.*
+import com.meteocompare.app.R
 import com.meteocompare.app.ui.theme.MeteoCompareTheme
 import java.time.LocalDate
 import java.time.Instant
@@ -30,7 +32,7 @@ class HistoricalWeatherUiTest {
             MeteoCompareTheme(dynamicColor = false) {
                 var selected by remember { mutableStateOf<LocalDate?>(null) }
                 Column {
-                    HistoricalDayColumn(date, day, 100.dp) { selected = date }
+                    HistoricalDayColumn(date, day, 100.dp, today = date.plusDays(1)) { selected = date }
                     selected?.let {
                         HistoricalVerificationDialog(HistoryUiState(days = listOf(day), selected = it),
                             { selected = null }, {}, {}, {}, "Europe/Paris")
@@ -371,6 +373,71 @@ class HistoricalWeatherUiTest {
         checkSpacing(TAG_TIMELINE_CHRONO_VIEW)
         composeRule.runOnIdle { count = 0 }
         checkSpacing(TAG_TIMELINE_CHRONO_VIEW)
+    }
+
+    @Test fun pastForecastDayLabelsUseTargetDateNotCaptureLeadInBothLayouts() {
+        val today = LocalDate.of(2026, 12, 26)
+        val dates = historicalDates(today, 5)
+        // The displayed ages 3, 2, 1 must not become the stored leads 1, 2, 1.
+        val forecasts = dates.takeLast(3).zip(listOf(1L, 2L, 1L)).map { (date, lead) ->
+            val captured = date.minusDays(lead).atTime(12, 0).atZone(java.time.ZoneId.of("Europe/Paris")).toInstant().toEpochMilli()
+            PastForecastSnapshot(captured, captured - 60_000, SimplifiedTimelinePoint(date = date, tempMaxC = 12.0))
+        }
+        var count by mutableIntStateOf(3)
+        var layout by mutableStateOf(TimelineLayout.COLUMNS)
+        lateinit var labels: Map<Int, String>
+        lateinit var captureLabel: String
+        lateinit var missingLabel: String
+        composeRule.setContent {
+            MeteoCompareTheme(dynamicColor = false) {
+                val resources = LocalResources.current
+                labels = (1..5).associateWith { resources.getString(R.string.history_day_offset_short, it) }
+                captureLabel = resources.getString(R.string.history_snapshot_lead, 1)
+                missingLabel = resources.getString(R.string.history_snapshot_missing_short)
+                var selected by remember { mutableStateOf<LocalDate?>(null) }
+                SimplifiedTimelineCard(
+                    points = listOf(SimplifiedTimelinePoint(date = today, tempMaxC = 13.0)),
+                    mode = DisplayMode.DAILY, timezone = "Europe/Paris", layout = layout,
+                    now = Instant.parse("2026-12-25T23:30:00Z"), // Dec 26 in Paris, Dec 25 UTC
+                    history = TimelineHistory(historicalDates(today, count), emptyList(), count, { count = it }, {},
+                        { selected = it }, mode = HistoryMode.PAST_FORECASTS, forecasts = forecasts)
+                )
+                selected?.let {
+                    PastForecastDialog(HistoryUiState(mode = HistoryMode.PAST_FORECASTS, forecasts = forecasts, selected = it),
+                        { selected = null }, "Europe/Paris")
+                }
+            }
+        }
+        for (view in listOf(TimelineLayout.COLUMNS, TimelineLayout.CHRONO)) {
+            for (days in listOf(3, 5)) {
+                composeRule.runOnIdle { layout = view; count = days }
+                composeRule.onNodeWithTag("history_show_past").performClick()
+                composeRule.waitForIdle()
+                historicalDates(today, days).forEachIndexed { index, date ->
+                    if (view == TimelineLayout.COLUMNS) {
+                        composeRule.onNodeWithTag("timeline_columns_view").performScrollToIndex(index)
+                    } else {
+                        composeRule.onNodeWithTag("history_day_$date", useUnmergedTree = true).performScrollTo()
+                    }
+                    val ancestor = hasAnyAncestor(hasTestTag("history_day_$date"))
+                    composeRule.onNode(hasTestTag("history_past_label") and ancestor, useUnmergedTree = true)
+                        .assertTextEquals(labels.getValue(days - index))
+                    if (date in dates.take(2)) {
+                        if (view == TimelineLayout.COLUMNS) {
+                            composeRule.onNode(hasText(missingLabel) and ancestor, useUnmergedTree = true).assertExists()
+                        } else {
+                            composeRule.onNodeWithTag("history_snapshot_missing_$date", useUnmergedTree = true)
+                                .assertTextEquals(missingLabel)
+                        }
+                    }
+                }
+            }
+        }
+        // Opening the Dec 23 column preserves its true one-day advance capture.
+        val date = today.minusDays(3)
+        composeRule.onNodeWithTag("history_day_$date", useUnmergedTree = true).performScrollTo().performClick()
+        composeRule.onNodeWithTag("history_snapshot_lead", useUnmergedTree = true).performScrollTo()
+            .assertTextEquals(captureLabel)
     }
 
     @Test fun pastForecastPopupOnlyComparesCachedReferenceForTheSelectedDate() {

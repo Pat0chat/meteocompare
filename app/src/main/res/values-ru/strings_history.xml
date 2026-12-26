@@ -46,8 +46,8 @@
     <string name="history_mode_weather">История погоды</string>
     <string name="history_mode_forecast">Прошлые прогнозы</string>
     <string name="history_forecast_hint">Консенсус сохраняется локально до целевой даты. Хранится последний доступный прогноз; прошлые данные не восстанавливаются.</string>
-    <string name="history_snapshot_lead">Прогноз Д−%1$d</string>
-    <string name="history_snapshot_lead_short">Д−%1$d</string>
+    <string name="history_snapshot_lead">Сохранено за %1$d дн. до целевой даты</string>
+    <string name="history_day_offset_short">Д−%1$d</string>
     <string name="history_snapshot_missing_short">Нет в архиве</string>
     <string name="history_snapshot_missing">Для этой даты нет сохранённого консенсуса. Регулярно открывайте сведения о городе, чтобы накопить историю.</string>
     <string name="history_snapshot_captured">Сохранено %1$s</string>

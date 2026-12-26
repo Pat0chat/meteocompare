@@ -47,6 +47,19 @@ class HistoricalUiContract(unittest.TestCase):
         self.assertIn('21.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)', COLUMNS)
         self.assertIn('history_past_label', COLUMNS)
 
+    def test_past_forecast_headers_use_the_target_day_age_not_the_capture_lead(self):
+        adapter = COLUMNS.split('internal fun HistoricalDayColumn(', 1)[1].split('private fun TimelinePointColumn(', 1)[0]
+        self.assertIn('pastForecastDayLabel(date, today)', adapter)
+        chrono_header = CHRONO.split('private fun ChronoDateLane(', 1)[1].split('private fun ChronoTemperaturePlot(', 1)[0]
+        self.assertIn('pastForecastDayLabel(pastDate, today)', chrono_header)
+        for header in (adapter, chrono_header):
+            self.assertNotIn('pastForecastLeadDays?.let', header)
+            self.assertNotIn('history_snapshot_lead_short', header)
+        self.assertIn('ChronoUnit.DAYS.between(date, today)', (UI / 'DisplayMode.kt').read_text(encoding="utf-8"))
+        self.assertIn('R.string.history_day_offset_short', HISTORY)
+        self.assertIn('R.string.history_snapshot_lead, snapshot.leadDays(zone)', HISTORY)
+        self.assertIn('R.string.history_snapshot_missing_short', CHRONO.split('private fun ChronoAgreementLane(', 1)[1])
+
     def test_daily_axis_distinguishes_periods_without_replacing_event_markers(self):
         ruler = COLUMNS.split('private fun TimelineEventRulerSegment(', 1)[1].split('private fun eventMarkerLabel(', 1)[0]
         self.assertIn('PathEffect.dashPathEffect', ruler)

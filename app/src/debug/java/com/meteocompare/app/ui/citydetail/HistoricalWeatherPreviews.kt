@@ -14,7 +14,7 @@ private fun HistoricalDayPreview() {
     MeteoCompareTheme(dynamicColor = false) {
         val date = LocalDate.of(2026, 12, 10)
         HistoricalDayColumn(date, HistoricalDay(date.toString(), HistoricalSource.ARCHIVE_REFERENCE,
-            12.0, 7.0, 2.0, 20.0, 30.0, 7200.0, 61), 92.dp) {}
+            12.0, 7.0, 2.0, 20.0, 30.0, 7200.0, 61), 92.dp, today = date.plusDays(1)) {}
     }
 }
 
