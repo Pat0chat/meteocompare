@@ -249,6 +249,7 @@ dato</string>
     <string name="action_retry">Riprova</string>
     <string name="action_remove_from_favorites">Rimuovi dai preferiti</string>
     <string name="action_more_options">Opzioni</string>
+    <string name="action_default_startup_city">Località predefinita all’avvio</string>
     <string name="precip_dry">Secco</string>
     <string name="metric_home_temperature">Temperatura</string>
     <string name="metric_home_precipitation">Precipitazioni</string>

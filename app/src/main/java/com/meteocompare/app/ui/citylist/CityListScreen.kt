@@ -71,6 +71,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Air
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.LocationCity
 import androidx.compose.material.icons.outlined.Thermostat
@@ -78,6 +79,7 @@ import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material.icons.outlined.Waves
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -268,6 +270,7 @@ fun CityListScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val manualRefreshNeeded by viewModel.manualRefreshNeeded.collectAsStateWithLifecycle()
     val homeExpansion by viewModel.homeExpansion.collectAsStateWithLifecycle()
+    val startupCityId by viewModel.startupCityId.collectAsStateWithLifecycle()
     var showAddSheet by rememberSaveable { mutableStateOf(false) }
     var showDonationDialog by rememberSaveable { mutableStateOf(false) }
     var showReorderSheet by rememberSaveable { mutableStateOf(false) }
@@ -321,6 +324,8 @@ fun CityListScreen(
             onRemoveCity = viewModel::onRemoveCity,
             persistentCityIds = persistentWeather.settings.activeIds,
             onPersistentCityToggled = persistentWeather.toggleCity,
+            startupCityId = startupCityId,
+            onStartupCityToggled = viewModel::onStartupCityToggled,
             onExportCity = { card ->
                 viewModel.prepareForecastExport(card.city.id, card.forecast as? ForecastState.Loaded)?.let { fileName ->
                     try {
@@ -451,7 +456,9 @@ internal fun CityListContent(
     onManualRefresh: () -> Unit = {},
     onExportCity: ((CityCardState) -> Unit)? = null,
     persistentCityIds: Set<String> = emptySet(),
-    onPersistentCityToggled: ((String, Boolean) -> Unit)? = null
+    onPersistentCityToggled: ((String, Boolean) -> Unit)? = null,
+    startupCityId: String? = null,
+    onStartupCityToggled: ((String, Boolean) -> Unit)? = null
 ) {
     // Les actions flottantes ordinaires de Home partagent la même palette que
     // « Ajouter une ville », y compris avec Material You et le thème sombre.
@@ -577,6 +584,8 @@ internal fun CityListContent(
                         onExport = onExportCity,
                         persistentCityIds = persistentCityIds,
                         onPersistentCityToggled = onPersistentCityToggled,
+                        startupCityId = startupCityId,
+                        onStartupCityToggled = onStartupCityToggled,
                         onRetry = onRetry,
                         onMarineAction = onMarineAction,
                         currentLocationUpdatedAt = currentLocationUpdatedAt,
@@ -612,7 +621,9 @@ internal fun CityList(
     onHomeCityExpanded: ((String) -> Unit)? = null,
     onExport: ((CityCardState) -> Unit)? = null,
     persistentCityIds: Set<String> = emptySet(),
-    onPersistentCityToggled: ((String, Boolean) -> Unit)? = null
+    onPersistentCityToggled: ((String, Boolean) -> Unit)? = null,
+    startupCityId: String? = null,
+    onStartupCityToggled: ((String, Boolean) -> Unit)? = null
 ) {
     val cityIds = items.map { it.city.id }
     var knownCityIds by rememberSaveable { mutableStateOf<List<String>>(arrayListOf()) }
@@ -685,6 +696,9 @@ internal fun CityList(
                 onExport = onExport?.let { action -> { action(state) } },
                 persistentEnabled = persistentCityKey(state.city.id) in persistentCityIds,
                 onPersistentToggle = onPersistentCityToggled?.let { action -> { action(state.city.id, persistentCityKey(state.city.id) !in persistentCityIds) } },
+                startupCitySelected = state.city.id == startupCityId,
+                onStartupCityToggle = if (CurrentLocationStore.isCurrentCity(state.city.id)) null else
+                    onStartupCityToggled?.let { action -> { action(state.city.id, state.city.id != startupCityId) } },
                 onRetry = { onRetry(state.city) },
                 onMarineAction = { onMarineAction(state.city) },
                 currentLocationUpdatedAt = currentLocationUpdatedAt.takeIf { CurrentLocationStore.isCurrentCity(state.city.id) },
@@ -775,7 +789,9 @@ internal fun CityCard(
     units: WeatherUnits = LocalWeatherUnits.current,
     onExport: (() -> Unit)? = null,
     persistentEnabled: Boolean = false,
-    onPersistentToggle: (() -> Unit)? = null
+    onPersistentToggle: (() -> Unit)? = null,
+    startupCitySelected: Boolean = false,
+    onStartupCityToggle: (() -> Unit)? = null
 ) {
     val resources = LocalResources.current
     val loaded = state.forecast as? ForecastState.Loaded
@@ -960,7 +976,9 @@ internal fun CityCard(
                                 onExport = onExport,
                                 exportEnabled = loaded?.exportSnapshot != null,
                                 persistentEnabled = persistentEnabled,
-                                onPersistentToggle = onPersistentToggle
+                                onPersistentToggle = onPersistentToggle,
+                                startupCitySelected = startupCitySelected,
+                                onStartupCityToggle = onStartupCityToggle
                             )
 
                             AnimatedContent(
@@ -1327,7 +1345,9 @@ private fun CityCardHeader(
     onExport: (() -> Unit)? = null,
     exportEnabled: Boolean = false,
     persistentEnabled: Boolean = false,
-    onPersistentToggle: (() -> Unit)? = null
+    onPersistentToggle: (() -> Unit)? = null,
+    startupCitySelected: Boolean = false,
+    onStartupCityToggle: (() -> Unit)? = null
 ) {
     Row(
         modifier = modifier.padding(start = 24.dp).fillMaxWidth(),
@@ -1387,7 +1407,9 @@ private fun CityCardHeader(
             onExport = onExport,
             exportEnabled = exportEnabled,
             persistentEnabled = persistentEnabled,
-            onPersistentToggle = onPersistentToggle
+            onPersistentToggle = onPersistentToggle,
+            startupCitySelected = startupCitySelected,
+            onStartupCityToggle = onStartupCityToggle
         )
     }
 }
@@ -2344,7 +2366,9 @@ private fun CityCardMenu(
     onExport: (() -> Unit)?,
     exportEnabled: Boolean,
     persistentEnabled: Boolean,
-    onPersistentToggle: (() -> Unit)?
+    onPersistentToggle: (() -> Unit)?,
+    startupCitySelected: Boolean,
+    onStartupCityToggle: (() -> Unit)?
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box {
@@ -2415,6 +2439,17 @@ private fun CityCardMenu(
                     onRadarClick()
                 }
             )
+            if (onStartupCityToggle != null) {
+                DropdownMenuItem(
+                    modifier = menuItemModifier
+                        .testTag("city_startup_default_$cityId")
+                        .semantics { selected = startupCitySelected },
+                    text = { Text(stringResource(R.string.action_default_startup_city)) },
+                    leadingIcon = { Icon(Icons.Outlined.Home, contentDescription = null) },
+                    trailingIcon = { Checkbox(checked = startupCitySelected, onCheckedChange = null) },
+                    onClick = { expanded = false; onStartupCityToggle() }
+                )
+            }
             if (onPersistentToggle != null) {
                 DropdownMenuItem(
                     modifier = menuItemModifier.testTag("city_persistent_weather_$cityId"),

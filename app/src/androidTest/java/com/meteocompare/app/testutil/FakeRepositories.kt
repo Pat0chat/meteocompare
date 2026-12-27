@@ -41,6 +41,7 @@ import kotlinx.coroutines.flow.updateAndGet
 @Singleton
 class FakeCityRepository @Inject constructor() : CityRepository {
     private val favorites = MutableStateFlow<List<City>>(emptyList())
+    private val startupCityId = MutableStateFlow<String?>(null)
     private val searchResults = MutableStateFlow<List<City>>(listOf(TestFixtures.paris, TestFixtures.lyon))
     var searchError: String? = null
     val searchQueries = mutableListOf<String>()
@@ -58,6 +59,17 @@ class FakeCityRepository @Inject constructor() : CityRepository {
 
     override fun observeFavorites(): Flow<List<City>> = favorites
 
+    override fun observeStartupCityId(): Flow<String?> = startupCityId
+
+    override suspend fun setStartupCity(cityId: String, enabled: Boolean) {
+        if (com.meteocompare.app.data.repository.CurrentLocationStore.isCurrentCity(cityId)) return
+        if (enabled && favorites.value.any { it.id == cityId }) {
+            startupCityId.value = cityId
+        } else if (!enabled && startupCityId.value == cityId) {
+            startupCityId.value = null
+        }
+    }
+
     override suspend fun addFavorite(city: City) {
         favorites.value = (favorites.value + city).distinctBy(City::id)
     }
@@ -70,6 +82,7 @@ class FakeCityRepository @Inject constructor() : CityRepository {
 
     override suspend fun removeFavorite(cityId: String) {
         favorites.value = favorites.value.filterNot { it.id == cityId }
+        if (startupCityId.value == cityId) startupCityId.value = null
     }
 
     override suspend fun setMarineEnabled(cityId: String, enabled: Boolean) {
@@ -82,6 +95,7 @@ class FakeCityRepository @Inject constructor() : CityRepository {
 
     fun setFavorites(cities: List<City>) {
         favorites.value = cities
+        if (cities.none { it.id == startupCityId.value }) startupCityId.value = null
     }
 
     fun setSearchResults(cities: List<City>) {
@@ -89,6 +103,7 @@ class FakeCityRepository @Inject constructor() : CityRepository {
     }
 
     fun reset() {
+        startupCityId.value = null
         favorites.value = emptyList()
         searchResults.value = listOf(TestFixtures.paris, TestFixtures.lyon)
         searchError = null

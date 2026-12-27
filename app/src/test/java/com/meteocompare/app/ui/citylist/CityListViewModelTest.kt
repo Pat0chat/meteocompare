@@ -110,8 +110,11 @@ class CityListViewModelTest {
     private val notificationSettingsFlow = MutableStateFlow(NotificationSettings())
     private val appContext: Context = mockk(relaxed = true)
 
+    private val startupCityPreference = MutableStateFlow<String?>(null)
+
     private val cityRepo: CityRepository = mockk(relaxed = true) {
         coEvery { observeFavorites() } returns favoritesFlow
+        every { observeStartupCityId() } returns startupCityPreference
     }
     private val forecastRepo: ForecastRepository = mockk(relaxed = true)
     private val marineRepo: MarineRepository = mockk(relaxed = true)
@@ -199,6 +202,7 @@ class CityListViewModelTest {
         mockkObject(WeatherNotificationScheduler)
         every { WeatherNotificationScheduler.reschedule(any(), any(), any()) } returns Unit
         favoritesFlow.value = emptyList()
+        startupCityPreference.value = null
         notificationSettingsFlow.value = NotificationSettings()
         modelsFlow.value = WeatherModel.MVP_SELECTION
         refreshIntervalFlow.value = RefreshInterval.DEFAULT
@@ -228,6 +232,25 @@ class CityListViewModelTest {
     fun tearDown() {
         unmockkObject(WeatherNotificationScheduler)
         Dispatchers.resetMain()
+    }
+
+    @Test
+    fun `startup city follows stored selection and menu actions persist the explicit state`() = runViewModelTest {
+        viewModel.startupCityId.test {
+            assertEquals(null, awaitItem())
+            startupCityPreference.value = paris.id
+            assertEquals(paris.id, awaitItem())
+            viewModel.onStartupCityToggled(lyon.id, true)
+            runCurrent()
+            coVerify { cityRepo.setStartupCity(lyon.id, true) }
+            startupCityPreference.value = lyon.id
+            assertEquals(lyon.id, awaitItem())
+            viewModel.onStartupCityToggled(lyon.id, false)
+            runCurrent()
+            coVerify { cityRepo.setStartupCity(lyon.id, false) }
+            startupCityPreference.value = null
+            assertEquals(null, awaitItem())
+        }
     }
 
     @Test

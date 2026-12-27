@@ -213,6 +213,7 @@
     <string name="action_retry">Повторить</string>
     <string name="action_remove_from_favorites">Удалить из избранного</string>
     <string name="action_more_options">Параметры</string>
+    <string name="action_default_startup_city">Местоположение по умолчанию при запуске</string>
     <string name="precip_dry">Без осадков</string>
     <string name="metric_home_temperature">Температура</string>
     <string name="metric_home_precipitation">Осадки</string>

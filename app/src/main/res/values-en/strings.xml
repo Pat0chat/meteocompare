@@ -247,6 +247,7 @@
     <string name="action_retry">Retry</string>
     <string name="action_remove_from_favorites">Remove from favorites</string>
     <string name="action_more_options">Options</string>
+    <string name="action_default_startup_city">Default location on startup</string>
     <string name="precip_dry">Dry</string>
     <string name="metric_home_temperature">Temperature</string>
     <string name="metric_home_precipitation">Precipitation</string>

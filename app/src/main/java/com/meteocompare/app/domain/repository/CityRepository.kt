@@ -12,6 +12,12 @@ interface CityRepository {
     /** Flow des villes favorites (mise à jour automatique). */
     fun observeFavorites(): Flow<List<City>>
 
+    /** Optional favorite to open on a fresh app launch (not a foreground resume). */
+    fun observeStartupCityId(): Flow<String?>
+
+    /** Sets/clears the single startup favorite; clearing another city is a no-op. */
+    suspend fun setStartupCity(cityId: String, enabled: Boolean)
+
     /** Ajoute une ville aux favoris. Idempotent. */
     suspend fun addFavorite(city: City)
 

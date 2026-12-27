@@ -31,6 +31,7 @@ import com.meteocompare.app.data.repository.CurrentLocationController
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import com.meteocompare.app.widget.WidgetReceivers
 import com.meteocompare.app.widget.WidgetRefreshScheduler
 import dagger.hilt.android.AndroidEntryPoint
@@ -45,8 +46,10 @@ class MainActivity : ComponentActivity() {
     private var foregroundLocationJob: Job? = null
     @Inject lateinit var cities: CityRepository
     @Inject lateinit var networkMonitor: com.meteocompare.app.core.network.NetworkMonitor
+    // Existing one-shot navigation channel, shared by explicit links and the startup favorite.
     private var notificationCity by mutableStateOf<String?>(null)
     private var notificationNavigationJob: Job? = null
+    private var startupNavigationPending by mutableStateOf(false)
 
     /**
      * Applique la locale persistée AVANT que les ressources soient résolues.
@@ -59,11 +62,15 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
+        val splash = installSplashScreen()
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
-        if (savedInstanceState == null) openNotificationCity(intent)
+        if (savedInstanceState == null) {
+            startupNavigationPending = true
+            openLaunchCity(intent, coldStart = true)
+        }
+        splash.setKeepOnScreenCondition { startupNavigationPending }
         setContent {
             val themePreference by viewModel.themePreference.collectAsStateWithLifecycle()
             val unitSystem by viewModel.unitSystem.collectAsStateWithLifecycle()
@@ -74,7 +81,9 @@ class MainActivity : ComponentActivity() {
                 LocalClockFormatPreference provides clockFormat
             ) {
                 MeteoCompareTheme(themePreference = themePreference) {
-                    AppNavHost(notificationCity = notificationCity, onNotificationCityConsumed = { notificationCity = null })
+                    if (!startupNavigationPending) {
+                        AppNavHost(notificationCity = notificationCity, onNotificationCityConsumed = { notificationCity = null })
+                    }
                 }
             }
         }
@@ -83,15 +92,32 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        openNotificationCity(intent)
+        openLaunchCity(intent, coldStart = false)
     }
 
-    private fun openNotificationCity(intent: Intent?) {
-        if (intent?.action != PersistentWeatherReceiver.OPEN) return
-        val key = intent.data?.lastPathSegment ?: return
+    private fun openLaunchCity(intent: Intent?, coldStart: Boolean) {
+        val explicitCity = intent?.action == PersistentWeatherReceiver.OPEN
+        if (!coldStart && !explicitCity) return
         notificationNavigationJob?.cancel()
         notificationNavigationJob = lifecycleScope.launch {
-            notificationCity = cities.observeFavorites().first().firstOrNull { persistentCityKey(it.id) == key }?.id
+            try {
+                // An explicit city link takes priority over the local startup preference.
+                notificationCity = if (explicitCity) {
+                    intent.data?.lastPathSegment?.let { key ->
+                        cities.observeFavorites().first().firstOrNull { persistentCityKey(it.id) == key }?.id
+                    }
+                } else {
+                    cities.observeStartupCityId().first()
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                notificationCity = null
+                android.util.Log.w("MeteoCompare/Navigation", "Unable to resolve launch city", error)
+            } finally {
+                // A cancelled older request must not release the splash of its replacement.
+                if (isActive) startupNavigationPending = false
+            }
         }
     }
 

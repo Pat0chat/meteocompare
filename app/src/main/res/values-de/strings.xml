@@ -249,6 +249,7 @@ Daten</string>
     <string name="action_retry">Erneut versuchen</string>
     <string name="action_remove_from_favorites">Aus Favoriten entfernen</string>
     <string name="action_more_options">Optionen</string>
+    <string name="action_default_startup_city">Standardort beim Start</string>
     <string name="precip_dry">Trocken</string>
     <string name="metric_home_temperature">Temperatur</string>
     <string name="metric_home_precipitation">Niederschlag</string>

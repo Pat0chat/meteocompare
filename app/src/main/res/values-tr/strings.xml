@@ -246,6 +246,7 @@
     <string name="action_retry">Yeniden dene</string>
     <string name="action_remove_from_favorites">Favorilerden kaldır</string>
     <string name="action_more_options">Seçenekler</string>
+    <string name="action_default_startup_city">Başlangıçta varsayılan konum</string>
     <string name="precip_dry">Kuru</string>
     <string name="metric_home_temperature">Sıcaklık</string>
     <string name="metric_home_precipitation">Yağış</string>

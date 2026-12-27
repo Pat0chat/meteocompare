@@ -5,6 +5,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -51,6 +53,31 @@ class CityCardTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun startup_city_menu_is_toggleable_even_during_forecast_loading() {
+        val selected = mutableStateOf(false)
+        composeRule.setContent {
+            MeteoCompareTheme {
+                Surface {
+                    CityCard(
+                        state = CityCardState(TestFixtures.paris, ForecastState.Loading),
+                        onClick = {}, onRemove = {}, onRetry = {},
+                        startupCitySelected = selected.value,
+                        onStartupCityToggle = { selected.value = !selected.value }
+                    )
+                }
+            }
+        }
+        val more = context.getString(R.string.action_more_options)
+        val menuItem = composeRule.onNodeWithTag("city_startup_default_${TestFixtures.paris.id}")
+        composeRule.onNodeWithContentDescription(more).performClick()
+        menuItem.assertIsNotSelected().performClick()
+        composeRule.runOnIdle { assertTrue(selected.value) }
+        composeRule.onNodeWithContentDescription(more).performClick()
+        menuItem.assertIsSelected().performClick()
+        composeRule.runOnIdle { assertTrue(!selected.value) }
     }
 
     @Test

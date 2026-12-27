@@ -15,6 +15,7 @@ import com.meteocompare.app.core.network.apiCall
 import com.meteocompare.app.core.util.runSuspendCatching
 import com.meteocompare.app.data.mapper.toDomain
 import com.meteocompare.app.domain.util.FavoriteCityOrder
+import com.meteocompare.app.domain.util.StartupCitySelection
 import com.meteocompare.app.data.remote.GeocodingApi
 import com.meteocompare.app.di.IoDispatcher
 import com.meteocompare.app.domain.model.City
@@ -44,6 +45,7 @@ import kotlinx.serialization.json.Json
 private val Context.favoritesDataStore by preferencesDataStore(name = "favorites")
 private val FAVORITES_KEY = stringPreferencesKey("cities")
 private val HOME_ORDER_KEY = stringPreferencesKey("home_city_order")
+private val STARTUP_CITY_ID_KEY = stringPreferencesKey("startup_city_id")
 
 /** Destructive maintenance must never use the UI's empty-on-error fallback. */
 internal suspend fun readStorageCities(context: Context, json: Json): List<City> {
@@ -128,6 +130,34 @@ class CityRepositoryImpl @Inject constructor(
             .distinctUntilChanged()
             .flowOn(ioDispatcher)
 
+    override fun observeStartupCityId(): Flow<String?> = safeFavorites
+        .map { prefs ->
+            val selected = prefs[STARTUP_CITY_ID_KEY] ?: return@map null
+            val favorites = prefs[FAVORITES_KEY]?.let { raw ->
+                runCatching { json.decodeFromString(cityListSerializer, raw) }.getOrNull()
+            }.orEmpty()
+            StartupCitySelection.valid(selected, favorites.map(City::id))
+        }
+        .distinctUntilChanged()
+        .flowOn(ioDispatcher)
+
+    override suspend fun setStartupCity(cityId: String, enabled: Boolean) = withContext(ioDispatcher) {
+        if (CurrentLocationStore.isCurrentCity(cityId)) return@withContext
+        context.favoritesDataStore.edit { prefs ->
+            val favoriteIds = if (enabled) {
+                prefs[FAVORITES_KEY]?.let { json.decodeFromString(cityListSerializer, it) }
+                    .orEmpty().map(City::id)
+            } else emptyList()
+            val storedId = prefs[STARTUP_CITY_ID_KEY]
+            val updated = StartupCitySelection.toggle(storedId, cityId, enabled, favoriteIds)
+            if (updated != storedId) {
+                if (updated == null) prefs.remove(STARTUP_CITY_ID_KEY)
+                else prefs[STARTUP_CITY_ID_KEY] = updated
+            }
+        }
+        Unit
+    }
+
     override suspend fun addFavorite(city: City) = withContext(ioDispatcher) {
         if (CurrentLocationStore.isCurrentCity(city.id)) return@withContext
         storageWrites.exclusive {
@@ -173,6 +203,11 @@ class CityRepositoryImpl @Inject constructor(
                         ?.let { json.decodeFromString(cityListSerializer, it) }
                         ?: emptyList()
                     prefs[FAVORITES_KEY] = json.encodeToString(cityListSerializer, current.filterNot { it.id == cityId })
+                    // Clear the startup choice in the same transaction as the favorite.
+                    val storedId = prefs[STARTUP_CITY_ID_KEY]
+                    if (storedId != StartupCitySelection.afterRemoval(storedId, cityId)) {
+                        prefs.remove(STARTUP_CITY_ID_KEY)
+                    }
                     // An explicitly deleted favorite must not regain its old position
                     // if the user chooses to add it back later.
                     prefs[HOME_ORDER_KEY]?.let { raw ->

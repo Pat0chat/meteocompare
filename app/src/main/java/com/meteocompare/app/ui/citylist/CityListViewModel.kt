@@ -159,6 +159,9 @@ class CityListViewModel @Inject constructor(
     private val favorites = cityRepository.observeFavorites()
         .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
 
+    val startupCityId: StateFlow<String?> = cityRepository.observeStartupCityId()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     /** UI-only signal: the clock can expose the action, but never starts a network request. */
     val manualRefreshNeeded: StateFlow<Boolean> = combine(
         favorites,
@@ -848,6 +851,13 @@ class CityListViewModel @Inject constructor(
             }
             _searchQuery.value = ""
             _actionFeedback.send(AppToastEvent.success(R.string.toast_city_added, city.name))
+        }
+    }
+
+    fun onStartupCityToggled(cityId: String, enabled: Boolean) {
+        viewModelScope.launch {
+            runSuspendCatching { cityRepository.setStartupCity(cityId, enabled) }
+                .onFailure { _actionFeedback.send(AppToastEvent.error(R.string.toast_action_error)) }
         }
     }
 

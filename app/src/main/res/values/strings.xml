@@ -247,6 +247,7 @@
     <string name="action_retry">Réessayer</string>
     <string name="action_remove_from_favorites">Retirer des favoris</string>
     <string name="action_more_options">Options</string>
+    <string name="action_default_startup_city">Ville par défaut au démarrage</string>
     <string name="precip_dry">Sec</string>
     <string name="metric_home_temperature">Température</string>
     <string name="metric_home_precipitation">Précipitations</string>
