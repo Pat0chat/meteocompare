@@ -5,6 +5,7 @@
     <string name="history_reference">Исторический эталон</string>
     <string name="history_provisional">Предварительная оценка модели</string>
     <string name="history_calibration">Эталон калибровки</string>
+    <string name="history_station">Измерение станции</string>
     <string name="history_missing">Нет данных</string>
     <string name="history_reference_explanation">Расчётный эталон, не измерение станции. Предварительные оценки исключены из расчёта ошибок.</string>
     <string name="history_load">Загрузить / обновить</string>

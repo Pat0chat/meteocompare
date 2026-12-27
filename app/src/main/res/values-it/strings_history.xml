@@ -5,6 +5,7 @@
     <string name="history_reference">Riferimento storico</string>
     <string name="history_provisional">Stima recente provvisoria</string>
     <string name="history_calibration">Riferimento di calibrazione</string>
+    <string name="history_station">Misura di stazione</string>
     <string name="history_missing">Dati non disponibili</string>
     <string name="history_reference_explanation">Riferimento stimato, non una misura di stazione. Le stime provvisorie sono escluse dagli errori.</string>
     <string name="history_load">Carica / aggiorna</string>

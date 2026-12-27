@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 
 /** Separate from operational forecasts; never fed back into their aggregation. */
 @Serializable
-enum class HistoricalSource { ARCHIVE_REFERENCE, RECENT_MODEL_ESTIMATE, CALIBRATION_REFERENCE }
+enum class HistoricalSource { ARCHIVE_REFERENCE, RECENT_MODEL_ESTIMATE, CALIBRATION_REFERENCE, STATION_OBSERVATION }
 
 @Serializable
 data class HistoricalDay(
@@ -56,7 +56,7 @@ data class HistoricalPair(
     val referenceSource: HistoricalSource? = null,
     val referenceFetchedAtEpochMs: Long? = null
 ) {
-    val error: Double? get() = reference?.takeIf { referenceSource == HistoricalSource.ARCHIVE_REFERENCE || referenceSource == HistoricalSource.CALIBRATION_REFERENCE }?.let { forecast - it }
+    val error: Double? get() = reference?.takeIf { referenceSource != null && referenceSource != HistoricalSource.RECENT_MODEL_ESTIMATE }?.let { forecast - it }
 }
 
 @Serializable
@@ -90,6 +90,8 @@ data class HistoricalDayReport(
     val schemaVersion: Int = 1,
     val timezone: String? = null,
     val locality: String? = null,
+    /** ICAO id of the station whose measurements are the Tmax reference, when there is one. */
+    val referenceStation: String? = null,
     val units: Map<String, String> = mapOf("TEMPERATURE" to "degC", "PRECIPITATION" to "mm", "WIND_SPEED" to "km/h", "WIND" to "km/h", "sunshineSeconds" to "s")
 )
 

@@ -9,6 +9,9 @@ import com.meteocompare.app.data.local.ForecastSampleEntity
 import com.meteocompare.app.data.local.MeteoCompareDatabase
 import com.meteocompare.app.data.local.ObservationSampleEntity
 import com.meteocompare.app.data.remote.ClimateArchiveApi
+import com.meteocompare.app.data.remote.ElevationApi
+import com.meteocompare.app.data.remote.MetarArchiveApi
+import com.meteocompare.app.data.remote.dto.ElevationDto
 import com.meteocompare.app.data.remote.PreviousRunsApi
 import com.meteocompare.app.data.remote.dto.ArchiveDailyDto
 import com.meteocompare.app.data.remote.dto.ArchiveHourlyDto
@@ -62,8 +65,17 @@ class HistoricalWeatherRepositoryTest {
         repository = newRepository()
     }
 
+    // No station is ever stored for the test city: the METAR and elevation APIs are never reached.
+    private val stationTmax = StationTmaxSource(object : MetarArchiveApi {
+        override suspend fun hourly(station: String, startYear: Int, startMonth: Int, startDay: Int,
+                                    endYear: Int, endMonth: Int, endDay: Int): okhttp3.ResponseBody = error("unused")
+    }, clock)
     private fun newRepository() = HistoricalWeatherRepository(context, api, db.biasSampleDao(), db.forecastEvolutionDao(),
-        BootstrapBiasHistoryUseCase(previous, bias, Dispatchers.IO, clock), NetworkMonitor(context), clock, json, Dispatchers.IO)
+        BootstrapBiasHistoryUseCase(previous, bias, Dispatchers.IO, clock),
+        CalibrationPointRepository(context, object : ElevationApi {
+            override suspend fun getElevation(latitude: Double, longitude: Double): ElevationDto = error("unused")
+        }, stationTmax, clock, Dispatchers.IO),
+        NetworkMonitor(context), clock, json, Dispatchers.IO)
 
     @After fun cleanup() { db.close(); directory.deleteRecursively() }
 
@@ -164,7 +176,7 @@ class HistoricalWeatherRepositoryTest {
             date.minusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(), 1.0, WeatherModel.GFS.apiKey))
         repository.days(city, 3, true)
         assertTrue(db.biasSampleDao().historyReferences(city.id, day, day).isEmpty())
-        val worker = FetchBiasObservationsUseCase(api, bias, Dispatchers.IO, Lazy { repository }, clock)
+        val worker = FetchBiasObservationsUseCase(api, stationTmax, bias, Dispatchers.IO, Lazy { repository }, clock)
         assertEquals(1, worker(city, today))
         assertEquals(3, db.biasSampleDao().historyReferences(city.id, day, day).size)
         assertEquals(1, api.calls.size)

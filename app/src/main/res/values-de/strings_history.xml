@@ -5,6 +5,7 @@
     <string name="history_reference">Historische Referenz</string>
     <string name="history_provisional">Vorläufige Modellschätzung</string>
     <string name="history_calibration">Kalibrierungsreferenz</string>
+    <string name="history_station">Stationsmessung</string>
     <string name="history_missing">Daten nicht verfügbar</string>
     <string name="history_reference_explanation">Geschätzte Referenz, keine Stationsmessung. Vorläufige Schätzungen werden nicht zur Fehlerberechnung verwendet.</string>
     <string name="history_load">Laden / aktualisieren</string>

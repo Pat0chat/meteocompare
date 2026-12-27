@@ -162,4 +162,11 @@ interface BiasSampleRepository {
      * refresh pour maintenir la DB dans un budget de 35 jours de données.
      */
     suspend fun purgeOlderThan(beforeDate: LocalDate)
+
+    /**
+     * Deletes a city's whole history (forecasts and references). Called when
+     * its calibration reference changes, so that two references are never
+     * mixed in the same window.
+     */
+    suspend fun deleteCity(cityId: String)
 }

@@ -5,6 +5,7 @@
     <string name="history_reference">Tarihsel referans</string>
     <string name="history_provisional">Geçici model tahmini</string>
     <string name="history_calibration">Kalibrasyon referansı</string>
+    <string name="history_station">İstasyon ölçümü</string>
     <string name="history_missing">Veri yok</string>
     <string name="history_reference_explanation">Tahmini referans, istasyon ölçümü değil. Geçici tahminler hata hesabına katılmaz.</string>
     <string name="history_load">Yükle / yenile</string>

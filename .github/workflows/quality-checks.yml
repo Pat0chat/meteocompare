@@ -51,6 +51,7 @@ jobs:
           python3 scripts/generate_temporal_windows_corpus.py --check
           python3 scripts/generate_civil_day_coverage_corpus.py --check
           python3 scripts/generate_era5_reference_corpus.py --check
+          python3 -m scripts.backtest.parity --check
 
       - name: Validate all Python checks (no pytest required)
         run: |
